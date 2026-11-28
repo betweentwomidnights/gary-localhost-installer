@@ -354,6 +354,13 @@ async fn forward(
             "The request path isn't valid.",
         );
     };
+    if service == Service::Yuey && (uri.path() == "/training" || uri.path().starts_with("/training/")) {
+        return problem(
+            StatusCode::FORBIDDEN,
+            "local_training_only",
+            "Use Yuey training from the local Control Center.",
+        );
+    }
     strip_hop_by_hop(&mut parts.headers);
     parts.headers.remove(header::AUTHORIZATION);
     parts.headers.insert(

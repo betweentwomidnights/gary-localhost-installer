@@ -669,6 +669,50 @@ pub async fn label_sa3_dataset(
     Ok(())
 }
 
+fn yuey_caption(audio: &Path, result: &serde_json::Value, options: &Options) -> Result<String, String> {
+    let genre = sa3_genre(result)?;
+    let (bpm, key) = tempo_and_key(audio, result, options);
+    let bpm = bpm.bpm.filter(|bpm| (20..=400).contains(bpm))
+        .ok_or("Yuey needs a tempo between 20 and 400 BPM")?;
+    let key = normalize_keyscale(&key.keyscale);
+    if key.is_empty() {
+        return Err("Yuey needs a major or minor key".into());
+    }
+    Ok(sa3_sidecar(false, &genre, Some(bpm), &key))
+}
+
+/// Generate Yuey's plain genre, tempo and key sidecars with the SA3 captioner.
+/// Existing captions are preserved, including if one appears during captioning.
+pub async fn label_yuey_dataset(
+    server: &CaptionEndpoint<'_>,
+    options: &Options,
+    files: &[PathBuf],
+    scratch: &Path,
+    mut progress: impl FnMut(Progress<'_>),
+    cancelled: impl Fn() -> bool,
+) -> Result<(), String> {
+    for (index, audio) in files.iter().enumerate() {
+        if cancelled() {
+            return Err("Auto-label cancelled.".into());
+        }
+        let name = audio.file_name().unwrap_or_default().to_string_lossy();
+        progress(Progress { index: index + 1, total: files.len(), name: &name });
+        let what = format!("Labeling {name}");
+        let result = caption_checked(
+            server, options, audio, scratch, &what,
+            |result| yuey_caption(audio, result, options).err(), &cancelled,
+        ).await.map_err(JobError::message)?;
+        if cancelled() {
+            return Err("Auto-label cancelled.".into());
+        }
+        let sidecar = audio.with_extension("txt");
+        let text = yuey_caption(audio, &result, options)? + "\n";
+        write_sidecar(&sidecar, &text, false)
+            .map_err(|error| format!("Cannot write {}: {error}", sidecar.display()))?;
+    }
+    Ok(())
+}
+
 fn write_sidecar(path: &Path, text: &str, overwrite: bool) -> std::io::Result<()> {
     use std::io::Write;
     if overwrite {
@@ -698,6 +742,38 @@ mod tests {
             Arc,
         },
     };
+
+    #[test]
+    fn yuey_sidecars_match_the_native_genre_tempo_key_contract() {
+        let options = Options {
+            dataset: PathBuf::new(),
+            lm: String::new(),
+            dit: String::new(),
+            vae: String::new(),
+            overwrite: false,
+            bpm_analysis: true,
+            key_analysis: true,
+            trigger: String::new(),
+        };
+        let recording = Path::new("my-recording_bpm88.wav");
+        let result = json!({
+            "genre": "glitch hop, intricate breakbeat",
+            "caption": "A long description of the piece.",
+            "bpm": 176,
+            "keyscale": "Bb minor",
+        });
+        assert_eq!(
+            yuey_caption(recording, &result, &options).unwrap(),
+            "glitch hop, intricate breakbeat, 88 bpm, A# minor"
+        );
+        assert!(yuey_caption(recording, &json!({"genre": "glitch hop"}), &options).is_err());
+        assert!(yuey_caption(Path::new("no-tempo.flac"), &result, &options).is_ok());
+        assert!(yuey_caption(
+            Path::new("no-tempo.flac"),
+            &json!({"genre": "glitch hop", "bpm": 10, "keyscale": "D minor"}),
+            &options,
+        ).is_err());
+    }
 
     #[tokio::test]
     async fn retries_when_the_caption_job_fails_without_a_result() {

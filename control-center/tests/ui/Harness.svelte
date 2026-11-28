@@ -5,9 +5,10 @@
   import StorageSettingsModal from '../../src/lib/StorageSettingsModal.svelte';
   import ServiceRow from '../../src/lib/ServiceRow.svelte';
   import Sa3DatasetSidecarModal from '../../src/lib/Sa3DatasetSidecarModal.svelte';
+  import YueyLoraTrainingModal from '../../src/lib/YueyLoraTrainingModal.svelte';
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  let { serviceId, controls, showRow, initialService, captioning } = $props();
+  let { serviceId, controls, showRow, initialService, captioning, yueyTraining } = $props();
   let service = $state(initialService);
   onMount(() => {
     const listener = listen('services-updated', (event) => service = event.payload[0]);
@@ -20,7 +21,9 @@
     configuredRoot: null, configPath: `${root}/settings.json`, pendingRestart: false, usingLegacyDefault: false, defaultRootIsLegacy: false };
 </script>
 
-{#if captioning}
+{#if yueyTraining}
+  <YueyLoraTrainingModal open={true} onClose={noop} onShowModels={noop} />
+{:else if captioning}
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
 {:else if controls}
   <YueyGenerationPanel settings={{ instrumentalMethod: 'transfer', instrumentalAdapter: true, naturalMaxSeconds: 96 }} serviceStatus="stopped" onUpdated={noop} />

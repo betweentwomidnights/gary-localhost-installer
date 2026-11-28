@@ -1,0 +1,706 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import { Channel, invoke } from "@tauri-apps/api/core";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
+  import { rememberDialogSelection, rememberedDialogDirectory } from "./dialogMemory";
+
+  type Track = { name: string; caption: string | null };
+  type DatasetRow = { path: string; split: string; caption: string; seconds: number };
+  type Metric = { step: number; heldout_group_mean: number };
+  type Evaluation = { selected?: Metric; best_so_far?: Metric; evaluations?: Metric[] };
+  type StorageEstimate = { disk_gib: number; model_vram_gib?: number };
+  type Progress = {
+    step?: number; current?: number; total?: number; target_steps?: number; track?: string;
+    activity?: string; phase_current?: number; phase_total?: number; phase_unit?: string;
+    evaluation_history?: Evaluation; teacher_current?: number; teacher_total?: number;
+  };
+  type Run = {
+    id: string; active: boolean;
+    request: { name: string; dataset: string; trigger: string; teacher_storage?: string; conditioning_storage?: string; companion?: string };
+    state: {
+      status?: string; stage?: string; error?: string; progress?: Progress; dataset?: DatasetRow[];
+      examples?: number; train_examples?: number; validation_examples?: number; excluded?: number;
+      estimated_peak_disk_gib?: number; free_disk_gib?: number; estimated_ar_host_ram_gib?: number;
+      estimated_teacher_disk_gib?: number; estimated_conditioning_gib?: number;
+      storage_options?: { teacher_storage: Record<string, StorageEstimate>; conditioning_storage: Record<string, StorageEstimate> };
+      ar_selection?: Evaluation; nar_selection?: Evaluation; log?: string;
+      settings?: Record<string, unknown>; export?: { name: string; adapter: string };
+      caches_released?: { gib: number };
+    };
+  };
+  type Status = {
+    configured: boolean; running: boolean; supervising: boolean; captioning: boolean;
+    supervisingId?: string | null; stopping?: boolean;
+    runs: Run[]; message?: string; base?: string; device?: string; companion?: boolean;
+  };
+  type Mode = { supported: boolean | null; trade_off: string };
+  type Capabilities = {
+    base: string; request_settings?: string[];
+    storage: { teacher_storage: Record<string, Mode>; conditioning_storage: Record<string, Mode> };
+  };
+  type CaptionProgress = { index: number; total: number; name: string };
+  type Action = "start" | "stop" | "resume";
+
+  let { open, onClose, onShowModels }: {
+    open: boolean;
+    onClose: () => void;
+    onShowModels: (service: "yuey" | "carey") => void;
+  } = $props();
+
+  let status = $state<Status>();
+  let capabilities = $state<Capabilities>();
+  let capabilityError = $state("");
+  let connectionError = $state("");
+  let error = $state("");
+  let busy = $state(false);
+  let startingTraining = $state(false);
+  let selectedId = $state("");
+  let runs = $derived([...(status?.runs ?? [])].sort((a, b) => a.request.name.localeCompare(b.request.name)));
+  let run = $derived(runs.find((item) => item.id === selectedId));
+  let progress = $derived(run?.state.progress);
+  let active = $derived(runs.some((item) => item.active) || !!status?.supervising);
+  let canTrain = $derived(!!status?.configured && !status.running && !connectionError);
+
+  let folder = $state("");
+  let name = $state("");
+  let trigger = $state("");
+  let tracks = $state<Track[]>([]);
+  let tracksFolder = $state("");
+  let trackName = $state("");
+  let captionDraft = $state("");
+  let captioning = $state(false);
+  let captionProgress = $state<CaptionProgress>();
+  let captionModel = $state("1.7B");
+  let captionsOpen = $state(false);
+  let loadingTracks = $state(false);
+  let missing = $derived(tracks.filter((track) => track.caption == null).length);
+  let pendingTracks = $derived(tracks.filter((track) => !track.caption?.trim()).length);
+  let captionBusy = $derived(captioning || !!status?.captioning);
+
+  let windowSeconds = $state(30);
+  let family = $state("dora");
+  let rank = $state(32);
+  let arSteps = $state(800);
+  let narSteps = $state(400);
+  let arLr = $state(0.00002);
+  let narLr = $state(0.00003);
+  let kl = $state(0.2);
+  let seed = $state(831001);
+  let evalEvery = $state(100);
+  let evalScope = $state("heldout");
+  let teacher = $state("cache");
+  let conditioning = $state("cache");
+  let keepCaches = $state(false);
+  // Off: the style trains on the bare base and takes any request. Yuey before
+  // v0.3.5 cannot make that choice and always trains on the companion.
+  let onCompanion = $state(false);
+  let companionChoice = $derived(!!capabilities?.request_settings?.includes("companion"));
+  let companionLocked = $derived(!!capabilities && !companionChoice);
+  let usesCompanion = $derived(onCompanion || companionLocked);
+  let companionMissing = $derived(usesCompanion && status?.companion === false);
+  let runSection: HTMLElement | undefined = $state();
+  let logOutput: HTMLPreElement | undefined = $state();
+  let latestLog = $state("");
+  let displayedLog = $state("");
+  let followLog = $state(true);
+  let logMessage = $state("");
+  let revealFirstLog = false;
+
+  const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+  const describe = (value: unknown) => value instanceof Error ? value.message : String(value);
+  const gib = (value: number) => `${value.toFixed(1)} GiB`;
+  const metric = (value: number) => value.toPrecision(4);
+  const phase = (stage?: string) => {
+    if (stage === "dataset-review") return "Dataset ready";
+    if (stage === "listening-and-publication") return "Fit complete";
+    if (stage === "published") return "Registered";
+    if (stage === "vae-targets-native") return "Encoding audio targets";
+    if (stage === "semantic") return "Encoding semantic tokens";
+    if (stage === "scores") return "Transcribing scores";
+    return stage?.replaceAll("-", " ").replace(/^(ar|nar)\b/, (expert) => expert.toUpperCase()) ?? "Starting";
+  };
+  const outcome = (item: Run) => {
+    const state = item.state.status;
+    if (state === "running" && !item.active) return "Interrupted";
+    if (state === "published") return "Registered";
+    if (state === "review") return "Fit complete";
+    return state ?? "Starting";
+  };
+  function runStatus(item: Run) {
+    const supervised = status?.supervisingId === item.id;
+    if (supervised && item.state.status === "review") return "Registering the selected pair";
+    if (supervised && status?.stopping) return "Stopping after the current update or preparation item";
+    if (supervised && item.state.status === "ready") return "Starting AR training";
+    if (!item.active && item.state.status === "running") return `Interrupted during ${phase(item.state.stage)}`;
+    if (item.state.status === "stopped") return `Stopped during ${phase(item.state.stage)}`;
+    if (item.state.status === "failed") return `Failed during ${phase(item.state.stage)}`;
+    return phase(item.state.stage);
+  }
+
+  function report(item: Run, expert: "ar" | "nar") {
+    const state = item.state;
+    if (state.stage?.startsWith(expert + "-") && state.progress?.evaluation_history) {
+      return state.progress.evaluation_history;
+    }
+    return expert === "ar" ? state.ar_selection : state.nar_selection;
+  }
+
+  let refreshing = false;
+  let selectActive = false;
+  async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      const next = await invoke<Status>("yuey_training_status");
+      status = next;
+      connectionError = "";
+      if (selectActive && next.configured) {
+        selectedId ||= next.supervisingId ?? next.runs.find((item) => item.active)?.id ?? "";
+        selectActive = false;
+      }
+      if (!next.configured && !captioning) capabilities = undefined;
+      if (next.configured && !capabilities && !capabilityError) {
+        try {
+          capabilities = await invoke<Capabilities>("yuey_training_capabilities");
+        } catch (e) {
+          capabilityError = describe(e);
+        }
+      }
+    } catch (e) {
+      connectionError = describe(e);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  $effect(() => {
+    if (!open) return;
+    selectActive = true;
+    capabilityError = "";
+    void refresh();
+    const timer = setInterval(() => void refresh(), 1800);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    if (!open || !selectedId) return;
+    const id = selectedId;
+    let disposed = false;
+    let reading = false;
+    followLog = true;
+    latestLog = "";
+    displayedLog = "";
+    logMessage = "";
+    async function refreshLog() {
+      if (reading) return;
+      reading = true;
+      try {
+        const text = await invoke<string>("yuey_training_log", { id });
+        if (!disposed) {
+          latestLog = text;
+          if (followLog && displayedLog !== text) await scrollToLatest();
+          if (!disposed && revealFirstLog && text && followLog) {
+            revealFirstLog = false;
+            runSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }
+      } catch (cause) {
+        if (!disposed) logMessage = describe(cause);
+      } finally {
+        reading = false;
+      }
+    }
+    void refreshLog();
+    const timer = setInterval(() => void refreshLog(), 1800);
+    return () => { disposed = true; clearInterval(timer); };
+  });
+
+  async function scrollToLatest() {
+    followLog = true;
+    displayedLog = latestLog;
+    await tick();
+    if (logOutput && followLog) logOutput.scrollTop = logOutput.scrollHeight;
+  }
+
+  function selectLog() {
+    if (!logOutput || !displayedLog) return;
+    followLog = false;
+    logOutput.focus({ preventScroll: true });
+    const range = document.createRange();
+    range.selectNodeContents(logOutput);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+
+  async function copyLog() {
+    try {
+      await navigator.clipboard.writeText(displayedLog);
+      logMessage = "Log copied";
+    } catch {
+      selectLog();
+      logMessage = "Log selected. Press Ctrl+C or ⌘C to copy.";
+    }
+  }
+
+  function handleLogScroll() {
+    if (logOutput && logOutput.scrollHeight - logOutput.scrollTop - logOutput.clientHeight > 50) {
+      followLog = false;
+    }
+  }
+
+  async function stopGeneration() {
+    busy = true;
+    error = "";
+    try {
+      await invoke("stop_service", { serviceId: "yuey" });
+      await refresh();
+    } catch (e) {
+      error = describe(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function selectTrack(value: string) {
+    trackName = value;
+    captionDraft = tracks.find((track) => track.name === value)?.caption ?? "";
+  }
+
+  async function loadTracks() {
+    const dataset = folder.trim();
+    if (!dataset) return;
+    loadingTracks = true;
+    error = "";
+    try {
+      const result = await invoke<Track[]>("yuey_dataset_tracks", { dataset });
+      if (dataset !== folder.trim()) return;
+      tracks = result;
+      tracksFolder = dataset;
+      selectTrack(result.find((track) => track.name === trackName)?.name ?? result[0]?.name ?? "");
+    } catch (e) {
+      if (dataset === folder.trim()) {
+        tracks = [];
+        tracksFolder = "";
+        error = describe(e);
+      }
+    } finally {
+      loadingTracks = false;
+    }
+  }
+
+  function suggestName() {
+    if (!name.trim()) name = basename(folder);
+    if (!trigger.trim()) trigger = name.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
+  }
+
+  async function browse() {
+    try {
+      const picked = await openDialog({ directory: true, defaultPath: rememberedDialogDirectory("yuey-training-dataset") });
+      if (typeof picked !== "string") return;
+      rememberDialogSelection("yuey-training-dataset", picked, "directory");
+      folder = picked;
+      suggestName();
+      await loadTracks();
+    } catch (e) {
+      error = describe(e);
+    }
+  }
+
+  async function saveCaption() {
+    busy = true;
+    error = "";
+    try {
+      await invoke("yuey_save_caption", { dataset: folder.trim(), name: trackName, caption: captionDraft });
+      await loadTracks();
+    } catch (e) {
+      error = describe(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function autoLabel() {
+    captioning = true;
+    captionProgress = undefined;
+    error = "";
+    const channel = new Channel<CaptionProgress>((event) => { captionProgress = event; });
+    let failure = "";
+    try {
+      await invoke<number>("yuey_label_missing", { dataset: folder.trim(), lmSize: captionModel, progress: channel });
+    } catch (e) {
+      failure = describe(e);
+    } finally {
+      captioning = false;
+      await loadTracks();
+      if (failure) error = failure;
+    }
+  }
+
+  async function cancelCaption() {
+    try {
+      await invoke("yuey_cancel_caption");
+    } catch (e) {
+      error = describe(e);
+    }
+  }
+
+  async function runAction(action: Action) {
+    busy = true;
+    error = "";
+    if (action !== "stop") {
+      startingTraining = true;
+      revealFirstLog = true;
+      if (action === "start") {
+        selectedId = "";
+        displayedLog = "";
+      }
+      await tick();
+      runSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    try {
+      const request = action === "start" ? {
+        name: name.trim(), dataset: folder.trim(), trigger: trigger.trim(), window_seconds: windowSeconds,
+        family, rank, ar_steps: arSteps, nar_steps: narSteps, ar_lr: arLr, nar_lr: narLr, kl_weight: kl,
+        seed, eval_every: evalEvery, evaluation_scope: evalScope, keep_caches: keepCaches,
+        ...(companionChoice && { companion: onCompanion ? "instrumental" : "none" }),
+        ...(capabilities?.storage.teacher_storage[teacher]?.supported && { teacher_storage: teacher }),
+        ...(capabilities?.storage.conditioning_storage[conditioning]?.supported && { conditioning_storage: conditioning }),
+      } : undefined;
+      const reply = await invoke<{ id?: string }>("yuey_training_action", {
+        action, id: selectedId || undefined, request,
+      });
+      if (reply.id) selectedId = reply.id;
+      await refresh();
+    } catch (e) {
+      error = describe(e);
+    } finally {
+      busy = false;
+      startingTraining = false;
+    }
+  }
+
+  function editRunCaptions(item: Run) {
+    folder = item.request.dataset;
+    selectedId = "";
+    captionsOpen = true;
+    void loadTracks();
+  }
+</script>
+
+<svelte:window onkeydown={(event) => { if (open && event.key === "Escape") onClose(); }} />
+
+{#if open}
+  <div class="overlay">
+    <button class="backdrop" aria-label="Close Yuey LoRA trainer" onclick={onClose}></button>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="yuey-train-title">
+      <header>
+        <h2 id="yuey-train-title">Train a local Yuey LoRA</h2>
+        <button type="button" onclick={onClose}>Close</button>
+      </header>
+      <p>Train an instrumental style. AR learns the style from scores and semantic tokens. NAR refines the audio using the selected AR checkpoint.</p>
+
+      {#if !status}
+        <p role="status">Checking Yuey training availability…</p>
+      {:else if !status.configured && !captionBusy}
+        <div class="notice">
+          <span>{status.message}</span>
+          <div class="actions">
+            <button type="button" onclick={() => onShowModels("yuey")}>Yuey models</button>
+          </div>
+        </div>
+      {:else if status.configured}
+        <p class="meta">Training on {capabilities?.base?.toUpperCase() ?? basename(status.base ?? "")} · {status.device?.toUpperCase()}</p>
+      {/if}
+      {#if status?.running}
+        <div class="notice">
+          <span>Stop Yuey generation before preparing or training a LoRA.</span>
+          <button type="button" disabled={busy} onclick={() => void stopGeneration()}>Stop Yuey generation</button>
+        </div>
+      {/if}
+      {#if connectionError && !captionBusy}<p class="warning" role="status">{connectionError}</p>{/if}
+
+        <form onsubmit={(event) => { event.preventDefault(); void runAction("start"); }}>
+          <fieldset disabled={busy || active || captionBusy}>
+            <legend>Dataset</legend>
+            <div class="grid">
+              <label class="field"><span>LoRA name</span><input bind:value={name} required maxlength="80" /></label>
+              <label class="field"><span>Trigger word</span><input bind:value={trigger} required maxlength="80" pattern="[A-Za-z0-9_\x2D]+" /></label>
+            </div>
+            <label class="field"><span>Dataset folder</span><span class="path-picker">
+              <input bind:value={folder} required onchange={() => { suggestName(); void loadTracks(); }} />
+              <button type="button" onclick={() => void browse()}>Browse</button>
+            </span></label>
+            <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Put matching UTF-8 TXT captions beside them with genre tags, BPM and a major or minor key.</p>
+            <details bind:open={captionsOpen}>
+              <summary>Review captions and auto-label{#if tracksFolder === folder.trim() && tracks.length}{" · "}{tracks.length - pendingTracks}/{tracks.length} labeled{/if}</summary>
+              <p class="meta">Try “glitch hop, intricate breakbeat, 88 bpm, D minor”.</p>
+              <div class="actions">
+                <button type="button" disabled={!folder.trim() || loadingTracks} onclick={() => void loadTracks()}>Reload captions</button>
+              </div>
+              {#if tracksFolder === folder.trim() && tracks.length}
+                <label class="field"><span>Recording</span><select value={trackName} onchange={(event) => selectTrack(event.currentTarget.value)}>
+                  {#each tracks as track (track.name)}
+                    <option value={track.name}>{track.name} · {track.caption?.trim() ? "TXT" : "Needs caption"}</option>
+                  {/each}
+                </select></label>
+                <label class="field"><span>Caption</span><textarea rows="2" bind:value={captionDraft}></textarea></label>
+                <div class="actions">
+                  <button type="button" disabled={!captionDraft.trim() || captionDraft === tracks.find((track) => track.name === trackName)?.caption} onclick={() => void saveCaption()}>Save caption</button>
+                </div>
+                <div class="actions">
+                  <label class="inline">ACE-Step caption model <select bind:value={captionModel}>
+                    <option>0.6B</option><option>1.7B</option><option>4B</option>
+                  </select></label>
+                  <button type="button" disabled={!missing || !!status?.running} onclick={() => void autoLabel()}>Auto-label missing ({missing})</button>
+                  <button type="button" onclick={() => onShowModels("carey")}>Carey models</button>
+                </div>
+                <p class="meta">Auto-labeling preserves existing TXT files. It stops a running Carey service to free VRAM. Review the suggested tempo and key before preparing the dataset.</p>
+              {:else if tracksFolder && !tracks.length}
+                <p class="warning">No WAV or FLAC recordings found in this folder.</p>
+              {/if}
+            </details>
+
+            <details>
+              <summary>Advanced training</summary>
+              <p class="meta">Default recipe from the Koan Sound run. Both experts use the same rank. NAR uses LoRA.</p>
+              <label class="check"><input type="checkbox" checked={usesCompanion} disabled={companionLocked}
+                onchange={(event) => onCompanion = event.currentTarget.checked} /> Train on the instrumental companion</label>
+              {#if companionLocked}
+                <p class="meta">This Yuey runtime always trains on the companion. Update Yuey to train on the base model.</p>
+              {:else}
+                <p class="meta">Off by default: the style learns from the base model and takes any request, instrumental or with lyrics. Turn this on if an instrumental style keeps adding vocals. The style then renders only instrumental requests.</p>
+              {/if}
+              {#if companionMissing}
+                <p class="warning">Download Yuey’s instrumental companion to train on it.</p>
+              {/if}
+              <div class="grid">
+                <label class="field"><span>Window length (seconds)</span><input type="number" min="2" max="60" required bind:value={windowSeconds} /></label>
+                <label class="field"><span>Rank</span><input type="number" min="2" max="128" required bind:value={rank} /></label>
+              </div>
+              <div class="grid">
+                <div>
+                  <h3>AR · style</h3>
+                  <label class="field"><span>Adapter family</span><select bind:value={family}><option value="dora">DoRA</option><option value="lora">LoRA</option></select></label>
+                  <label class="field"><span>Update ceiling</span><input type="number" min="1" max="10000" required bind:value={arSteps} /></label>
+                  <label class="field"><span>Learning rate</span><input type="number" min="0.0000001" max="0.001" step="any" required bind:value={arLr} /></label>
+                  <label class="field"><span>Teacher KL weight</span><input type="number" min="0" max="5" step="any" required bind:value={kl} /></label>
+                </div>
+                <div>
+                  <h3>NAR · audio</h3>
+                  <label class="field"><span>Updates</span><input type="number" min="1" max="10000" required bind:value={narSteps} /></label>
+                  <label class="field"><span>Learning rate</span><input type="number" min="0.0000001" max="0.001" step="any" required bind:value={narLr} /></label>
+                </div>
+              </div>
+              <div class="grid">
+                <label class="field"><span>Save and validate every (updates)</span><input type="number" min="1" max="1000" required bind:value={evalEvery} /></label>
+                <label class="field"><span>Seed</span><input type="number" min="0" max="4294967295" required bind:value={seed} /></label>
+                <label class="field"><span>Validation scope</span><select bind:value={evalScope}><option value="heldout">Heldout recordings</option><option value="full">Training and heldout recordings</option></select></label>
+              </div>
+            </details>
+
+            <details>
+              <summary>Training storage</summary>
+              <div class="grid">
+                <label class="field"><span>AR teacher distributions</span>
+                  <select bind:value={teacher}>
+                    <option value="cache">Disk cache · fastest updates</option>
+                    <option value="online" disabled={!capabilities?.storage.teacher_storage.online?.supported}>Compute per update · save disk</option>
+                  </select>
+                  <small>{capabilities?.storage.teacher_storage[teacher]?.trade_off ?? "Native defaults use a disk cache."}</small>
+                </label>
+                <label class="field"><span>NAR conditioning</span>
+                  <select bind:value={conditioning}>
+                    <option value="cache">Disk cache · fastest fit</option>
+                    <option value="rolling" disabled={!capabilities?.storage.conditioning_storage.rolling?.supported}>Rolling cache · save disk</option>
+                    <option value="resident" disabled={!capabilities?.storage.conditioning_storage.resident?.supported}>Resident AR · use more VRAM</option>
+                  </select>
+                  <small>{conditioning === "resident" && capabilities?.base?.toLowerCase() === "q4_k_m"
+                    ? "Keeps both experts in VRAM. With the Q4_K_M base and 30-second windows, resident conditioning measured 4.36 GiB peak VRAM on the 8 GB test GPU."
+                    : capabilities?.storage.conditioning_storage[conditioning]?.trade_off ?? "Native defaults use a disk cache."}</small>
+                </label>
+              </div>
+              {#if conditioning === "rolling" && evalScope === "full"}
+                <p class="warning">Evaluating the full dataset requires all conditioning windows at each evaluation.</p>
+              {/if}
+              {#if capabilityError}<p class="warning">{capabilityError}</p>{/if}
+              <label class="check"><input type="checkbox" bind:checked={keepCaches} /> Keep caches and optimizer checkpoints after registration</label>
+              <p class="meta">Preparation estimates peak disk use. By default registration releases temporary caches and keeps the selected adapters, metrics and logs.</p>
+            </details>
+            <div class="actions">
+              <button type="submit" class="primary" disabled={!canTrain || companionMissing || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
+            </div>
+          </fieldset>
+        </form>
+      {#if captionBusy}
+        <div class="notice" role="status">
+          <span>{captionProgress ? `Auto-labeling ${captionProgress.index} / ${captionProgress.total} · ${captionProgress.name}` : "Starting the ACE-Step captioner…"}</span>
+          <button type="button" onclick={() => void cancelCaption()}>Cancel auto-label</button>
+        </div>
+      {/if}
+      {#if error}<p class="warning" role="alert">{error}</p>{/if}
+      <section class="run-output" aria-label="Current job" bind:this={runSection}>
+      <div class="history">
+        <label class="field">
+          <span>Run history</span>
+          <select bind:value={selectedId} onchange={() => error = ""} disabled={busy || captionBusy}>
+            <option value="">Select a run</option>
+            {#each runs as item (item.id)}
+              <option value={item.id}>{item.request.name} · {outcome(item)}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+
+      {#if run}
+        {@const state = run.state}
+        <div class="job-card">
+          <h3>{run.request.name}</h3>
+          <p class="meta">{run.request.dataset} · {run.request.companion === "none" ? "base model" : "instrumental companion"}</p>
+          <p role="status">{runStatus(run)}</p>
+          {#if progress}
+            {@const current = progress.phase_current ?? progress.step ?? progress.current ?? 0}
+            {@const total = progress.phase_total ?? progress.target_steps ?? progress.total}
+            {#if total && total > 0}
+              <progress value={current} max={total} aria-label="Training stage progress"></progress>
+              <p class="meta">{current} / {total} {progress.phase_unit ?? ""} {progress.track ?? ""}</p>
+            {/if}
+            {#if progress.activity}<p class="meta">{progress.activity}{#if progress.teacher_total} · {progress.teacher_current ?? 0} / {progress.teacher_total}{/if}</p>{/if}
+          {/if}
+          {#if state.error}<pre class="warning" role="alert">{state.error}</pre>{/if}
+
+          {#if state.estimated_peak_disk_gib !== undefined && state.free_disk_gib !== undefined}
+            <p class="meta">Estimated peak disk {gib(state.estimated_peak_disk_gib)} · {gib(state.free_disk_gib)} free at dataset review</p>
+            <p class="meta">AR teacher cache {gib(state.estimated_teacher_disk_gib ?? 0)} · NAR conditioning {gib(state.estimated_conditioning_gib ?? 0)} · estimated AR system RAM {gib(state.estimated_ar_host_ram_gib ?? 0)}</p>
+            {#if state.estimated_peak_disk_gib > state.free_disk_gib}
+              <p class="warning">The run may need more space. Free disk space before training or start a new run with a smaller storage mode.</p>
+            {/if}
+          {/if}
+          {#if state.storage_options}
+            <details>
+              <summary>Compare storage estimates for this dataset</summary>
+              <p class="meta">AR teacher disk · cached {gib(state.storage_options.teacher_storage.cache.disk_gib)} · online {gib(state.storage_options.teacher_storage.online.disk_gib)}</p>
+              <div class="table">
+                <table>
+                  <thead><tr><th>NAR conditioning</th><th>Cache disk</th><th>Model weights in VRAM</th></tr></thead>
+                  <tbody>
+                    {#each Object.entries(state.storage_options.conditioning_storage) as [mode, estimate] (mode)}
+                      <tr><td>{mode}</td><td>{gib(estimate.disk_gib)}</td><td>{estimate.model_vram_gib === undefined ? "—" : gib(estimate.model_vram_gib)}</td></tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+              <p class="meta">Changing storage modes requires a new run. VRAM estimates here cover weights only.</p>
+            </details>
+          {/if}
+          {#if state.dataset?.length}
+            <details>
+              <summary>Dataset review{#if state.examples !== undefined}{" · "}{state.train_examples} training windows · {state.validation_examples} heldout · {state.excluded} excluded{/if}</summary>
+              <div class="table">
+                <table>
+                  <thead><tr><th>Recording</th><th>Split</th><th>Caption</th></tr></thead>
+                  <tbody>
+                    {#each state.dataset as entry (entry.path)}
+                      <tr><td>{basename(entry.path)}</td><td>{entry.split === "validation" ? "Heldout" : "Train"}</td><td>{entry.caption}</td></tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          {/if}
+
+          {#if report(run, "ar") || report(run, "nar")}
+            <div class="grid metrics">
+              {#each ["ar", "nar"] as const as expert}
+                {@const evaluation = report(run, expert)}
+                {@const best = evaluation?.selected ?? evaluation?.best_so_far}
+                <div>
+                  <strong>{expert === "ar" ? "AR heldout cross-entropy" : "NAR heldout flow MSE"}</strong>
+                  {#if best}
+                    <p class="meta">{evaluation?.selected ? "Selected" : "Best so far"} step {best.step} · {metric(best.heldout_group_mean)} · {evaluation?.evaluations?.length ?? 0} evaluations</p>
+                  {:else}
+                    <p class="meta">Waiting for evaluation</p>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
+          {#if state.settings || state.log}
+            <details><summary>Resolved settings and log path</summary><pre>{JSON.stringify(state.settings, null, 2)}{state.log ? "\n\n" + state.log : ""}</pre></details>
+          {/if}
+          {#if state.export}
+            <p class="success" role="status">{state.export.name} is available in Yuey’s LoRA list.{#if state.caches_released?.gib} Released {gib(state.caches_released.gib)} of run data.{/if}</p>
+          {/if}
+          <div class="actions">
+            {#if (run.active || status?.supervisingId === run.id) && state.status !== "review" && state.status !== "published"}
+              <button type="button" disabled={busy || !!status?.stopping} onclick={() => void runAction("stop")}>Stop and checkpoint</button>
+            {:else if !active && state.status !== "published"}
+              <button type="button" class="primary" disabled={busy || !canTrain} onclick={() => void runAction("resume")}>Continue run</button>
+              {#if !state.dataset?.length}<button type="button" disabled={active || busy} onclick={() => editRunCaptions(run)}>Review source captions</button>{/if}
+            {/if}
+          </div>
+        </div>
+        {:else if startingTraining || selectedId}
+          <p role="status">Starting Yuey training…</p>
+        {/if}
+        {#if run || startingTraining || selectedId}
+          <div class="log-section">
+            <div class="log-header">
+              <h3 id="yuey-log-title">Log output</h3>
+              <div class="log-actions">
+                <button type="button" disabled={!displayedLog} onclick={selectLog}>Select all</button>
+                <button type="button" disabled={!displayedLog} onclick={() => void copyLog()}>Copy log</button>
+                {#if !followLog}<button type="button" onclick={() => void scrollToLatest()}>Scroll to bottom</button>{/if}
+              </div>
+            </div>
+            {#if logMessage}<p class="meta" role="status">{logMessage}</p>{/if}
+            <pre class="log-output" aria-labelledby="yuey-log-title" tabindex="-1" bind:this={logOutput}
+              onpointerdown={() => { if (displayedLog) followLog = false; }}
+              onscroll={handleLogScroll}>{displayedLog || "No output yet."}</pre>
+          </div>
+        {/if}
+      </section>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .overlay { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; padding: 20px; }
+  .backdrop { position: absolute; inset: 0; background: #000a; border: 0; }
+  .modal { position: relative; width: min(780px, 100%); max-height: 88vh; box-sizing: border-box; overflow: auto; border: 1px solid var(--border); padding: 20px; background: linear-gradient(180deg, #222, #121212); box-shadow: 0 22px 64px #0008; color: var(--text-primary); font-size: 13px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  h2 { font-size: 20px; margin: 0; }
+  h3 { font-size: 14px; margin: 0; }
+  p { line-height: 1.5; margin: 8px 0; }
+  .meta, small { color: var(--text-secondary); overflow-wrap: anywhere; }
+  .warning { color: #ffcb8f; }
+  .success { color: #9bd8aa; }
+  .notice { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); margin-top: 12px; justify-items: start; }
+  .history { margin: 14px 0; }
+  fieldset, .job-card { min-inline-size: 0; border: 1px solid var(--border); padding: 12px; margin: 0; }
+  legend { padding: 0 5px; color: var(--text-secondary); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; min-width: 0; }
+  .path-picker, .actions, .inline, .check { display: flex; align-items: center; gap: 8px; }
+  .check { margin-top: 10px; }
+  .path-picker input { flex: 1; min-width: 0; }
+  .actions { flex-wrap: wrap; margin-top: 8px; }
+  input, select, textarea, button { color: inherit; font: inherit; border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; background: var(--bg-secondary); }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .55; }
+  button.primary { background: var(--accent, #af2424); color: white; }
+  details { padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--border); }
+  summary { cursor: pointer; font-weight: 600; }
+  .table, pre { max-height: 220px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; text-align: left; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .run-output { margin-top: 16px; }
+  .log-section { margin-top: 12px; }
+  .log-header, .log-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .log-header { justify-content: space-between; margin-bottom: 8px; }
+  .log-output { min-height: 112px; max-height: 230px; margin: 0; padding: 10px; border: 1px solid var(--border); background: #101010; user-select: text; }
+  .metrics { margin: 10px 0; }
+  progress { width: 100%; accent-color: var(--accent); }
+  @media (max-width: 620px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>

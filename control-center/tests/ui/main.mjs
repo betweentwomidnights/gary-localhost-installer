@@ -44,10 +44,48 @@ function serviceInfo() {
     start_blocker: sharedMissing ? 'download the required shared components' : !legacy && !selected && ready.length > 1 ? 'choose a precision and click Use in Models: multiple generation precisions are downloaded' : null };
 }
 const downloads = [];
+let yueyGenerationRunning = query.has('yuey-generation-running');
+let yueyRuns = yueyGenerationRunning ? [{
+  id: 'prior', active: false, request: { name: 'Prior run', dataset: '/test/dataset' },
+  state: { status: 'ready', stage: 'dataset-review' },
+}] : [];
+const yueyMode = { supported: true, trade_off: 'Tested mode' };
 window.testCalls = [];
 mockIPC(async (command, args) => {
   window.testCalls.push({ command, args });
   switch (command) {
+    case 'yuey_training_status':
+      return { running: yueyGenerationRunning, configured: true, supervising: yueyRuns.some((run) => run.active), supervisingId: yueyRuns.find((run) => run.active)?.id, captioning: false, runs: yueyRuns, device: 'cuda', companion: !query.has('yuey-no-companion') };
+    case 'yuey_training_log':
+      return 'Preparing semantic tokens\nAR fit step 28 / 800\n';
+    case 'yuey_training_capabilities':
+      return { base: 'q4_k_m',
+        request_settings: query.has('yuey-old-runtime') ? ['name', 'family'] : ['name', 'family', 'companion'],
+        storage: {
+        teacher_storage: { cache: yueyMode, online: yueyMode },
+        conditioning_storage: { cache: yueyMode, rolling: yueyMode, resident: yueyMode },
+      } };
+    case 'yuey_dataset_tracks':
+      return ['piano.wav', 'drums.flac'].map((name) => ({ name, caption: 'glitch hop, 88 bpm, D minor' }));
+    case 'yuey_training_action':
+      if (args.action === 'start') {
+        yueyRuns = [{ id: 'test', active: true, request: args.request, state: {
+          status: 'running', stage: 'ar-fit', examples: 4, train_examples: 2, validation_examples: 2, excluded: 0,
+          progress: { step: 28, target_steps: 800 },
+          estimated_peak_disk_gib: 2.5, free_disk_gib: 42,
+          dataset: [{ path: '/test/dataset/piano.wav', split: 'validation', caption: 'glitch hop, 88 bpm, D minor' }],
+        } }];
+        window.finishYueyTraining = () => {
+          const run = yueyRuns[0];
+          run.active = false;
+          run.state = { ...run.state, status: 'published', stage: 'published',
+            ar_selection: { selected: { step: 500, heldout_group_mean: 1.7 }, evaluations: [] },
+            nar_selection: { selected: { step: 400, heldout_group_mean: 0.23 }, evaluations: [] },
+            export: { name: run.request.name, adapter: 'test.gguf' }, caches_released: { gib: 2.1 },
+          };
+        };
+      }
+      return { id: args.id ?? 'test' };
     case 'get_sa3_dataset_sidecars': return [{ audioPath: '/test/dataset/song.wav', relativePath: 'song.wav', sidecarPath: '/test/dataset/song.txt', content: '', exists: false, jsonSidecarExists: false }];
     case 'get_sa3_autolabel_state': return { status: '', phase: '', message: '', total: 0, done: 0, currentPath: '', style: 'bare', error: null, pid: null };
     case 'get_sa3_autolabel_availability':
@@ -92,6 +130,10 @@ mockIPC(async (command, args) => {
       return;
     case 'save_app_settings': selected = args.settings.yueyEncoding ?? selected; return {};
     case 'restart_service': return;
+    case 'stop_service':
+      if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
+      yueyGenerationRunning = false;
+      return;
     case 'download_model': {
       models = models.map((entry) => entry.id === args.modelId ? { ...entry, status: 'downloading' } : entry);
       downloads.push({ model_id: args.modelId, progress: 0.4, status: 'downloading', message: 'Downloading model', error: null });
@@ -102,4 +144,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training') } });

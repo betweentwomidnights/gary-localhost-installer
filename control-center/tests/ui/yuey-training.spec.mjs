@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test';
+
+test('Yuey trains and registers from one click with live logs in the setup dialog', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/tests/ui/?yuey-training');
+  await expect(page.getByRole('dialog')).toContainText('Q4_K_M');
+  await page.getByLabel('LoRA name').fill('Koan test');
+  await page.getByLabel('Dataset folder').fill('/test/dataset');
+  await page.getByLabel('Dataset folder').press('Tab');
+  await expect(page.getByLabel('Trigger word')).toHaveValue('koan_test');
+  await page.getByText('Training storage', { exact: true }).click();
+  await page.getByLabel('AR teacher distributions').selectOption('online');
+  await page.getByLabel('NAR conditioning').selectOption('rolling');
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Training stage progress' })).toHaveAttribute('value', '28');
+  await expect(page.getByLabel('LoRA name')).toHaveValue('Koan test');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect.poll(() => page.getByRole('dialog').evaluate((dialog) => dialog.scrollTop)).toBeGreaterThan(0);
+  await expect(page.getByText(/Estimated peak disk 2.5 GiB/)).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'Dataset review' }).click();
+  await expect(page.getByRole('row', { name: /piano.wav Heldout/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Select all' }).click();
+  expect(await page.evaluate(() => window.getSelection().toString())).toContain('AR fit step 28 / 800');
+  await page.evaluate(() => window.finishYueyTraining());
+  await expect(page.getByText(/Koan test is available in Yuey/)).toBeVisible();
+  await expect(page.getByText(/Selected step 500/)).toBeVisible();
+  await expect(page.getByText(/Selected step 400/)).toBeVisible();
+  const actions = await page.evaluate(() => window.testCalls.filter((call) => call.command === 'yuey_training_action').map((call) => call.args));
+  expect(actions[0].request).toMatchObject({
+    teacher_storage: 'online', conditioning_storage: 'rolling', family: 'dora',
+    window_seconds: 30, rank: 32, ar_steps: 800, nar_steps: 400, companion: 'none',
+  });
+  expect(actions).toHaveLength(1);
+  expect(actions[0].action).toBe('start');
+  expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'start_service'))).toBe(false);
+});
+
+test('Yuey keeps history open while generation is running and enables training after Stop', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/tests/ui/?yuey-training&yuey-generation-running');
+  await page.getByLabel('Run history').selectOption('prior');
+  await expect(page.getByRole('heading', { name: 'Prior run' })).toBeVisible();
+  const train = page.getByRole('button', { name: 'Continue run' });
+  await expect(train).toBeDisabled();
+  await page.getByRole('button', { name: 'Stop Yuey generation' }).click();
+  await expect(train).toBeEnabled();
+  await expect(page.getByRole('heading', { name: 'Prior run' })).toBeVisible();
+});
+
+async function startTraining(page, query, configure = async () => {}) {
+  await page.goto(`/tests/ui/?yuey-training${query}`);
+  await expect(page.getByRole('dialog')).toContainText('Q4_K_M');
+  await page.getByLabel('LoRA name').fill('Koan test');
+  await page.getByLabel('Dataset folder').fill('/test/dataset');
+  await page.getByLabel('Dataset folder').press('Tab');
+  await page.getByText('Advanced training', { exact: true }).click();
+  await configure(page.getByLabel('Train on the instrumental companion'));
+}
+
+const startRequest = (page) => page.evaluate(() =>
+  window.testCalls.find((call) => call.command === 'yuey_training_action')?.args.request);
+
+test('Yuey trains on the base model unless the companion is ticked', async ({ page }) => {
+  await startTraining(page, '', async (companion) => {
+    await expect(companion).not.toBeChecked();
+    await companion.check();
+  });
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect.poll(() => startRequest(page)).toMatchObject({ companion: 'instrumental' });
+  await expect(page.getByText(/dataset · instrumental companion/)).toBeVisible();
+});
+
+test('Yuey blocks a companion run when the companion is not downloaded', async ({ page }) => {
+  await startTraining(page, '&yuey-no-companion', (companion) => companion.check());
+  await expect(page.getByText('Download Yuey’s instrumental companion to train on it.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Train LoRA' })).toBeDisabled();
+});
+
+test('An older Yuey runtime keeps the companion and sends no choice', async ({ page }) => {
+  await startTraining(page, '&yuey-old-runtime', async (companion) => {
+    await expect(companion).toBeChecked();
+    await expect(companion).toBeDisabled();
+  });
+  await expect(page.getByText(/Update Yuey to train on the base model/)).toBeVisible();
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect.poll(() => startRequest(page)).toBeTruthy();
+  expect(await startRequest(page)).not.toHaveProperty('companion');
+});

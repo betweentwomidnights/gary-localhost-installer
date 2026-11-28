@@ -45,6 +45,7 @@
     onManageSa3Loras = () => {},
     hasSa3LoraTraining = false,
     onTrainSa3Lora = () => {},
+    onTrainYueyLora,
     hasMigration = false,
     trainingBlocker = null,
     onMigrateRuntime = () => {},
@@ -63,6 +64,7 @@
     onManageSa3Loras?: () => void;
     hasSa3LoraTraining?: boolean;
     onTrainSa3Lora?: () => void;
+    onTrainYueyLora?: () => void;
     hasMigration?: boolean;
     trainingBlocker?: string | null;
     onMigrateRuntime?: () => void;
@@ -204,6 +206,9 @@
       <button class="lora-btn" onclick={(e) => { e.stopPropagation(); onManageSa3Loras(); }}>
         add lora
       </button>
+    {/if}
+    {#if onTrainYueyLora}
+      <button class="lora-btn" onclick={(event) => { event.stopPropagation(); onTrainYueyLora?.(); }}>train lora</button>
     {/if}
     {#if hasSa3LoraTraining || hasMigration}<div class="runtime-actions">
     {#if hasSa3LoraTraining}

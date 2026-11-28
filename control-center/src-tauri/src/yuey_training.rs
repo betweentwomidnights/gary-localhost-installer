@@ -1,0 +1,967 @@
+//! Desktop integration for Yuey's durable native training workflow.
+use crate::{
+    carey_caption, migration_verify::PrivateServer, native_runtime::NativeLaunch, ManagerState,
+};
+use gary4local_core::{carey_caption as caption, dataset};
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
+use tauri::{ipc::Channel, AppHandle, Emitter, State};
+
+pub const TRAINING: &str = "yuey-training";
+pub const CAPTION: &str = "yuey-caption";
+static CAPTION_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static CANCEL_CAPTION: AtomicBool = AtomicBool::new(false);
+
+pub(crate) struct Session {
+    id: String,
+    server: Option<PrivateServer>,
+    stopping: bool,
+    stop_pending: bool,
+}
+
+pub fn runtime_path(root: &Path) -> PathBuf {
+    root.join("yuey/training/runtime.json")
+}
+
+fn run_root(root: &Path) -> PathBuf {
+    root.join("yuey/training/runs")
+}
+
+pub fn configuration(
+    root: &Path,
+    bin: &Path,
+    models: &Path,
+    device: &str,
+    current_tier: Option<&str>,
+) -> Result<Value, String> {
+    if !cfg!(any(target_os = "windows", target_os = "linux")) {
+        return Err("This Yuey runtime supports training on Windows and Linux.".into());
+    }
+    for tool in [
+        "yue2-train-run",
+        "yue2-ar-train",
+        "yue2-train",
+        "yue2-score",
+        "yue2-transcribe",
+        "yue2-semantic-tokenize",
+        "yue2-vae-encode",
+    ] {
+        if !bin
+            .join(format!("{tool}{}", std::env::consts::EXE_SUFFIX))
+            .is_file()
+        {
+            return Err(format!(
+                "Yuey training needs {tool}. Update or reinstall the Yuey runtime."
+            ));
+        }
+    }
+    let model = |filename: &str| {
+        let path = models.join(filename);
+        fs::metadata(&path)
+            .is_ok_and(|m| m.is_file() && m.len() > 0)
+            .then_some(path)
+    };
+    let bf16 = model("yue2-3.6B-v1.0-BF16.gguf");
+    let q4 = model("yue2-3.6B-v1.0-Q4_K_M.gguf");
+    let base = if current_tier == Some("BF16") {
+        bf16.or(q4)
+    } else {
+        q4.or(bf16)
+    }
+    .ok_or("Download Yuey's Q4_K_M or BF16 model for training.")?;
+    let required = |filename| {
+        model(filename).ok_or_else(|| format!("Download Yuey's shared models. Missing {filename}."))
+    };
+    let mut config = json!({
+        "bin": bin, "run_root": run_root(root), "models_dir": models,
+        "device": device, "threads": 6,
+        "models": {
+            "base": base, "vae": required("yue2-vae-v1.0-F16.gguf")?,
+            "semantic": required("yue2-semantic-tokenizer-0.7B-v1.0-F16.gguf")?,
+            "transcriber": required("sheetsage2-mert2-0.7B-v1.0-F16.gguf")?,
+            "tokenizer": required("yue2-qwen.tiktoken")?,
+        }
+    });
+    // Only a run trained on top of the instrumental companion reads it, and
+    // that is no longer the default, so a missing companion blocks just those.
+    if let Some(companion) = model(COMPANION) {
+        config["models"]["companion"] = json!(companion);
+    }
+    Ok(config)
+}
+
+const COMPANION: &str = "yue2-instrumental-cot-full-v1.0-F16-LoRA.gguf";
+
+/// A request without the key trains on the companion, as yuey does.
+fn trains_on_companion(request: &Value) -> bool {
+    request["companion"].as_str() != Some("none")
+}
+
+fn has_companion(config: &Value) -> bool {
+    config["models"]["companion"].is_string()
+}
+
+pub fn write_configuration(root: &Path, config: &Value) -> Result<PathBuf, String> {
+    gary4local_core::lora_library::checked_dir(root, &["yuey", "training", "runs"])?;
+    let path = runtime_path(root);
+    gary4local_core::sa3_prompts::save_with_policy(&path, config, true)?;
+    Ok(path)
+}
+
+async fn api(server: &PrivateServer, route: &str, body: Option<Value>) -> Result<Value, String> {
+    let url = format!("{}/training/api/runs{route}", server.base);
+    let request = match body {
+        Some(value) => server.client.post(url).json(&value),
+        None => server.client.get(url),
+    };
+    let response = request
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Yuey: {e}"))?;
+    let status = response.status();
+    let result: Value = response
+        .json()
+        .await
+        .map_err(|e| format!("Yuey returned {status}: {e}"))?;
+    if status.is_success() {
+        Ok(result)
+    } else {
+        let error = result["error"]["message"]
+            .as_str()
+            .or_else(|| result["error"].as_str())
+            .or_else(|| result["message"].as_str())
+            .unwrap_or("Yuey rejected the request");
+        Err(error.into())
+    }
+}
+
+fn has_active(status: &Value) -> bool {
+    status["runs"]
+        .as_array()
+        .is_some_and(|runs| runs.iter().any(|run| run["active"] == true))
+}
+
+fn read_run_file(path: &Path) -> Result<Option<Value>, String> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(|error| format!("Cannot read {}: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("Cannot read {}: {error}", path.display())),
+    }
+}
+
+fn read_history(root: &Path) -> Result<Vec<Value>, String> {
+    let dir = run_root(root);
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("Cannot read {}: {error}", dir.display())),
+    };
+    let mut runs = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name();
+        let Some(id) = name.to_str().filter(|id| id_segment(id).is_ok()) else {
+            continue;
+        };
+        if !entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            continue;
+        }
+        let path = entry.path();
+        if let Some(request) = read_run_file(&path.join("request.json"))? {
+            let state = read_run_file(&path.join("state.json"))?.unwrap_or_else(|| json!({}));
+            runs.push(json!({"id": id, "request": request, "state": state, "active": false}));
+        }
+    }
+    Ok(runs)
+}
+
+fn training_log(run: &Path) -> Result<String, String> {
+    const MAX_BYTES: usize = 24 * 1024;
+    let entries = match fs::read_dir(run) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(error) => return Err(format!("Cannot read Yuey training logs: {error}")),
+    };
+    let mut logs = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "log")
+            && entry.file_type().is_ok_and(|file_type| file_type.is_file())
+        {
+            let modified = entry
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .ok();
+            logs.push((modified, path));
+        }
+    }
+    logs.sort();
+    let mut chunks = Vec::new();
+    let mut remaining = MAX_BYTES;
+    for (_, path) in logs.iter().rev() {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let header = format!("── {name} ──\n");
+        let text = crate::read_text_tail(path, remaining.saturating_sub(header.len() + 2));
+        if text.is_empty() {
+            continue;
+        }
+        remaining = remaining.saturating_sub(header.len() + text.len() + 2);
+        chunks.push(format!("{header}{}", text.trim_end()));
+        if remaining < 256 {
+            break;
+        }
+    }
+    chunks.reverse();
+    let mut output = chunks.join("\n\n");
+    if let Some(state) = read_run_file(&run.join("state.json"))? {
+        if let Some(error) = state["error"]
+            .as_str()
+            .filter(|error| !error.is_empty() && !output.contains(error))
+        {
+            if !output.is_empty() {
+                output.push_str("\n\n");
+            }
+            output.push_str(error);
+        }
+    }
+    Ok(output)
+}
+
+#[tauri::command]
+pub async fn yuey_training_log(root: State<'_, PathBuf>, id: String) -> Result<String, String> {
+    let parent = run_root(root.inner());
+    let run = parent.join(id_segment(&id)?);
+    if !fs::symlink_metadata(&run).is_ok_and(|metadata| metadata.is_dir()) {
+        return Ok(String::new());
+    }
+    if run
+        .canonicalize()
+        .ok()
+        .and_then(|path| path.parent().map(Path::to_owned))
+        != parent.canonicalize().ok()
+    {
+        return Err("Yuey training log is outside the run directory.".into());
+    }
+    training_log(&run)
+}
+
+#[tauri::command]
+pub async fn yuey_training_status(
+    manager: State<'_, ManagerState>,
+    root: State<'_, PathBuf>,
+) -> Result<Value, String> {
+    let services = manager.lock().await;
+    let session = services.yuey_training.as_ref();
+    let mut value = if let Some(server) = session.and_then(|session| session.server.as_ref()) {
+        api(server, "", None).await?
+    } else {
+        json!({"runs": read_history(root.inner())?})
+    };
+    match services.yuey_training_context() {
+        Ok((_, config)) => {
+            value["configured"] = json!(true);
+            value["base"] = config["models"]["base"].clone();
+            value["device"] = config["device"].clone();
+            value["companion"] = json!(has_companion(&config));
+        }
+        Err(message) => {
+            value["configured"] = json!(false);
+            value["message"] = json!(message);
+        }
+    }
+    value["running"] = json!(services.is_running("yuey"));
+    value["supervising"] = json!(services.has_native_workload("yuey", TRAINING));
+    value["supervisingId"] = json!(session.map(|session| &session.id));
+    value["stopping"] = json!(session.is_some_and(|session| session.stopping));
+    value["captioning"] = json!(services.has_native_workload("yuey", CAPTION));
+    Ok(value)
+}
+
+#[tauri::command]
+pub async fn yuey_training_capabilities(
+    manager: State<'_, ManagerState>,
+    root: State<'_, PathBuf>,
+) -> Result<Value, String> {
+    let (mut launch, config_path) = {
+        let services = manager.lock().await;
+        let (launch, config) = services.yuey_training_context()?;
+        let path = if services.has_native_workload("yuey", TRAINING) {
+            runtime_path(root.inner())
+        } else {
+            crate::storage::ensure_mutations_allowed(root.inner())?;
+            write_configuration(root.inner(), &config)?
+        };
+        (launch, path)
+    };
+    launch
+        .program
+        .set_file_name(gary4local_core::runtime::executable_name(
+            "yue2-train-run.exe",
+        ));
+    launch.args.clear();
+    let mut command = launch.tokio_command();
+    command
+        .args(["capabilities", "--runtime"])
+        .arg(config_path)
+        .kill_on_drop(true);
+    crate::hide_console_window(&mut command);
+    let output = tokio::time::timeout(Duration::from_secs(15), command.output())
+        .await
+        .map_err(|_| "Yuey's training capability check timed out")?
+        .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(format!(
+            "Could not check Yuey training modes. {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+fn run_id(name: &str) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    if name.is_empty() || name.len() > 80 {
+        return Err("Enter a LoRA name up to 80 bytes long.".into());
+    }
+    // The native catalog derives its lookup key from the filename. Keep the
+    // display name in the sidecar and avoid its -vVERSION filename convention.
+    let slug: String = name
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .take(40)
+        .collect();
+    let hash = format!("{:x}", Sha256::digest(name.to_lowercase().as_bytes()));
+    Ok(format!("style_{}_{}", slug.trim_matches('_'), &hash[..12]))
+}
+
+fn id_segment(id: &str) -> Result<&str, String> {
+    if (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+    {
+        Ok(id)
+    } else {
+        Err("Invalid Yuey run ID".into())
+    }
+}
+
+#[tauri::command]
+pub async fn yuey_training_action(
+    manager: State<'_, ManagerState>,
+    root: State<'_, PathBuf>,
+    action: String,
+    id: Option<String>,
+    request: Option<Value>,
+) -> Result<Value, String> {
+    let (route, body, id) = match action.as_str() {
+        "start" => {
+            let mut body = request.ok_or("Missing Yuey training settings")?;
+            if !body.is_object() {
+                return Err("Yuey training settings must be an object.".into());
+            }
+            let name = body["name"].as_str().unwrap_or_default().trim().to_owned();
+            let id = run_id(&name)?;
+            let dataset = dataset_root(body["dataset"].as_str().unwrap_or_default())?;
+            let files = audio_files(&dataset)?;
+            if files.len() < 2 {
+                return Err(
+                    "Choose a folder with at least two distinct WAV or FLAC recordings.".into(),
+                );
+            }
+            for audio in files {
+                if read_caption(&audio)?.is_none_or(|caption| caption.is_empty()) {
+                    return Err(format!(
+                        "Add a TXT caption for {}.",
+                        audio.file_name().unwrap_or_default().to_string_lossy()
+                    ));
+                }
+            }
+            body["name"] = json!(name);
+            body["id"] = json!(id);
+            body["dataset"] = json!(dataset::user_facing_windows_path(&dataset));
+            (String::new(), body, id)
+        }
+        "stop" | "resume" => {
+            let id = id_segment(id.as_deref().unwrap_or_default())?.to_owned();
+            let native_action = if action == "resume" {
+                let path = run_root(root.inner()).join(&id).join("state.json");
+                match read_run_file(&path)?
+                    .as_ref()
+                    .and_then(|state| state["status"].as_str())
+                {
+                    Some("ready") => "train",
+                    Some("review") => "publish",
+                    Some("published") => return Err("This run is already registered.".into()),
+                    _ => "resume",
+                }
+            } else {
+                "stop"
+            };
+            (format!("/{id}/{native_action}"), json!({}), id)
+        }
+        _ => return Err("Unknown Yuey training action".into()),
+    };
+    let mut services = manager.lock().await;
+    if action == "stop" {
+        let session = services
+            .yuey_training
+            .as_mut()
+            .filter(|session| session.id == id)
+            .ok_or("This Yuey run is not active.")?;
+        if let Some(server) = &session.server {
+            let status = api(server, "", None).await?;
+            if let Some(run) = find_run(&status, &id) {
+                if matches!(
+                    run["state"]["status"].as_str(),
+                    Some("review" | "published")
+                ) {
+                    return Err("Wait for Yuey to finish registering this LoRA.".into());
+                }
+                if run["active"] == true {
+                    if let Err(error) = api(server, &route, Some(body)).await {
+                        // The worker can finish between the status read and the stop request.
+                        let status = api(server, "", None).await?;
+                        if find_run(&status, &id).is_some_and(|run| run["active"] == true) {
+                            return Err(error);
+                        }
+                    }
+                }
+            }
+        } else {
+            session.stop_pending = true;
+        }
+        session.stopping = true;
+        return Ok(json!({"id": id}));
+    }
+    if services.is_running("yuey") {
+        return Err("Stop Yuey generation before training.".into());
+    }
+    if services.has_native_workload("yuey", TRAINING) {
+        return Err("Wait for the current Yuey training stage to finish.".into());
+    }
+    if services.has_native_workload("yuey", CAPTION) {
+        return Err("Wait for Yuey auto-labeling to finish.".into());
+    }
+    crate::storage::ensure_mutations_allowed(root.inner())?;
+    let (mut launch, config) = services.yuey_training_context()?;
+    if action == "start" && trains_on_companion(&body) && !has_companion(&config) {
+        return Err(format!(
+            "Training on the instrumental companion needs {COMPANION}. Download it from Yuey's models, or train on the base model."
+        ));
+    }
+    let runtime = write_configuration(root.inner(), &config)?;
+    let logs = runtime
+        .parent()
+        .ok_or("Missing Yuey training directory")?
+        .to_owned();
+    launch.args.extend([
+        "--training-config".into(),
+        runtime.to_string_lossy().into_owned(),
+    ]);
+    services.begin_native_workload("yuey", TRAINING, "Yuey training")?;
+    services.yuey_training = Some(Session {
+        id: id.clone(),
+        server: None,
+        stopping: false,
+        stop_pending: false,
+    });
+    drop(services);
+    let manager = manager.inner().clone();
+    let run = run_root(root.inner()).join(&id);
+    tauri::async_runtime::spawn(async move {
+        let server = match start_trainer(&launch, &logs).await {
+            Ok(server) => server,
+            Err(error) => {
+                let mut services = manager.lock().await;
+                services.yuey_training = None;
+                services.end_native_workload("yuey", TRAINING);
+                return Err(error);
+            }
+        };
+        let mut services = manager.lock().await;
+        let session = services
+            .yuey_training
+            .as_mut()
+            .ok_or("Yuey training session is missing")?;
+        let result = if session.stopping {
+            Err("Yuey training was stopped before launch.".into())
+        } else {
+            api(&server, &route, Some(body)).await
+        };
+        session.server = Some(server);
+        drop(services);
+        // A lost response can still have started a worker. Consult the native
+        // registry before releasing the runtime and storage reservation.
+        let first_stage = route
+            .rsplit('/')
+            .next()
+            .filter(|stage| matches!(*stage, "train" | "publish"))
+            .map(str::to_owned);
+        tauri::async_runtime::spawn(watch(
+            manager,
+            launch,
+            logs,
+            run,
+            id,
+            result.is_ok(),
+            first_stage,
+        ));
+        result
+    })
+    .await
+    .map_err(|error| format!("Yuey trainer launch failed: {error}"))?
+}
+
+async fn start_trainer(launch: &NativeLaunch, logs: &Path) -> Result<PrivateServer, String> {
+    let server = PrivateServer::start(launch, logs, "Yuey training", &[])
+        .await
+        .map_err(|e| {
+            format!(
+                "Could not start Yuey's training coordinator. See logs in {}. {e}",
+                logs.display()
+            )
+        })?;
+    if api(&server, "", None).await?["configured"] != true {
+        return Err("The installed Yuey runtime did not activate its trainer.".into());
+    }
+    Ok(server)
+}
+
+fn find_run<'a>(status: &'a Value, id: &str) -> Option<&'a Value> {
+    status["runs"]
+        .as_array()?
+        .iter()
+        .find(|run| run["id"] == id)
+}
+
+fn follow_up(state: Option<&str>) -> Option<&'static str> {
+    match state {
+        Some("ready") => Some("train"),
+        Some("review") => Some("publish"),
+        _ => None,
+    }
+}
+
+fn next_stage(
+    run: Option<&Value>,
+    last_post: Option<&str>,
+    can_advance: bool,
+) -> Option<&'static str> {
+    let run = run.filter(|run| can_advance && run["active"] != true)?;
+    follow_up(run["state"]["status"].as_str()).filter(|next| Some(*next) != last_post)
+}
+
+fn log_coordinator_error(run: &Path, message: &str) {
+    use std::io::Write;
+    log::warn!("{message}");
+    if let Ok(mut file) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(run.join("control-center.log"))
+    {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
+async fn watch(
+    manager: ManagerState,
+    launch: NativeLaunch,
+    logs: PathBuf,
+    run_dir: PathBuf,
+    id: String,
+    advance: bool,
+    mut last_post: Option<String>,
+) {
+    let mut attempts = 0;
+    loop {
+        let mut services = manager.lock().await;
+        let Some(session) = &mut services.yuey_training else {
+            return;
+        };
+        let Some(server) = &mut session.server else {
+            // The coordinator can adopt a worker if its original server
+            // exited. Hold the reservation until the registry is reachable.
+            drop(services);
+            match start_trainer(&launch, &logs).await {
+                Ok(server) => {
+                    if let Some(session) = &mut manager.lock().await.yuey_training {
+                        session.server = Some(server);
+                    }
+                }
+                Err(error) => log::warn!("{error}"),
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            continue;
+        };
+        if let Ok(status) = api(server, "", None).await {
+            let run = find_run(&status, &id);
+            if session.stop_pending
+                && run.is_some_and(|run| {
+                    run["active"] == true
+                        && !matches!(
+                            run["state"]["status"].as_str(),
+                            Some("review" | "published")
+                        )
+                })
+                && api(server, &format!("/{id}/stop"), Some(json!({})))
+                    .await
+                    .is_ok()
+            {
+                session.stop_pending = false;
+            }
+            if !has_active(&status) {
+                // A stop near the end of fitting can arrive after both experts finished.
+                let fit_complete = run.is_some_and(|run| run["state"]["status"] == "review");
+                let can_advance = advance && (!session.stopping || fit_complete);
+                if let Some(next) = next_stage(run, last_post.as_deref(), can_advance) {
+                    match api(server, &format!("/{id}/{next}"), Some(json!({}))).await {
+                        Ok(_) => {
+                            last_post = Some(next.into());
+                            attempts = 0;
+                        }
+                        Err(error) => {
+                            attempts += 1;
+                            if attempts == 5 {
+                                log_coordinator_error(
+                                    &run_dir,
+                                    &format!("Yuey could not start {next} for {id}. {error}"),
+                                );
+                                last_post = Some(next.into());
+                            }
+                        }
+                    }
+                } else {
+                    if let Some(server) = services
+                        .yuey_training
+                        .take()
+                        .and_then(|session| session.server)
+                    {
+                        if let Err(error) = server.stop().await {
+                            log::warn!("Stopping Yuey's training coordinator: {error}");
+                        }
+                    }
+                    services.end_native_workload("yuey", TRAINING);
+                    return;
+                }
+            }
+        } else if server.has_exited().unwrap_or(false) {
+            session.server = None;
+        }
+        drop(services);
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+#[derive(Serialize)]
+pub struct Track {
+    name: String,
+    caption: Option<String>,
+}
+
+fn dataset_root(path: &str) -> Result<PathBuf, String> {
+    if path.trim().is_empty() || !Path::new(path.trim()).is_absolute() {
+        return Err("Choose an absolute dataset folder path.".into());
+    }
+    dataset::canonical_sa3_dataset_root(path)
+}
+
+fn audio_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    let mut stems = HashSet::new();
+    for path in dataset::read_dir_sorted(root)? {
+        let extension = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or_default();
+        if !matches!(extension.to_ascii_lowercase().as_str(), "wav" | "flac") {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or("A recording name is not UTF-8")?;
+        if !fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
+            return Err(format!(
+                "{name} must be a regular recording in the dataset folder."
+            ));
+        }
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let stem = if cfg!(any(windows, target_os = "macos")) {
+            stem.to_lowercase()
+        } else {
+            stem.into_owned()
+        };
+        if !stems.insert(stem) {
+            return Err(format!(
+                "{name} shares a TXT sidecar with another recording."
+            ));
+        }
+        files.push(path);
+    }
+    Ok(files)
+}
+
+fn read_caption(audio: &Path) -> Result<Option<String>, String> {
+    let path = audio.with_extension("txt");
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.is_file() => fs::read_to_string(&path)
+            .map(|text| Some(text.trim_start_matches('\u{feff}').trim().to_owned()))
+            .map_err(|error| format!("Could not read {}: {error}", path.display())),
+        Ok(_) => Err(format!("{} must be a regular TXT file.", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+#[tauri::command]
+pub async fn yuey_dataset_tracks(dataset: String) -> Result<Vec<Track>, String> {
+    audio_files(&dataset_root(&dataset)?)?
+        .into_iter()
+        .map(|audio| {
+            Ok(Track {
+                name: audio
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into(),
+                caption: read_caption(&audio)?,
+            })
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub async fn yuey_save_caption(
+    manager: State<'_, ManagerState>,
+    dataset: String,
+    name: String,
+    caption: String,
+) -> Result<(), String> {
+    let caption = caption.trim();
+    if caption.is_empty() {
+        return Err("Enter genre tags, BPM and a major or minor key.".into());
+    }
+    let root = dataset_root(&dataset)?;
+    let audio = audio_files(&root)?
+        .into_iter()
+        .find(|path| path.file_name().is_some_and(|file| file == name.as_str()))
+        .ok_or("The recording is missing from the dataset")?;
+    let services = manager.lock().await;
+    if services.has_native_workload("yuey", CAPTION)
+        || services.has_native_workload("yuey", TRAINING)
+    {
+        return Err("Wait for Yuey's active job to finish before editing captions.".into());
+    }
+    let sidecar = audio.with_extension("txt");
+    dataset::check_writable_sidecar(&sidecar).map_err(|e| e.to_string())?;
+    fs::write(&sidecar, format!("{caption}\n"))
+        .map_err(|e| format!("Could not save {}: {e}", sidecar.display()))
+}
+
+#[derive(Clone, Serialize)]
+pub struct CaptionProgress {
+    index: usize,
+    total: usize,
+    name: String,
+}
+
+#[tauri::command]
+pub async fn yuey_label_missing(
+    dataset: String,
+    lm_size: String,
+    progress: Channel<CaptionProgress>,
+    app: AppHandle,
+    root: State<'_, PathBuf>,
+    manager: State<'_, ManagerState>,
+) -> Result<usize, String> {
+    let _caption = CAPTION_LOCK
+        .try_lock()
+        .map_err(|_| "Yuey auto-labeling is already running.")?;
+    CANCEL_CAPTION.store(false, Ordering::Relaxed);
+    let root = root.inner();
+    crate::storage::ensure_mutations_allowed(root)?;
+    let dataset = dataset_root(&dataset)?;
+    let mut files = Vec::new();
+    for file in audio_files(&dataset)? {
+        if read_caption(&file)?.is_none() {
+            files.push(file);
+        }
+    }
+    if files.is_empty() {
+        return Ok(0);
+    }
+    if !matches!(lm_size.as_str(), "0.6B" | "1.7B" | "4B") {
+        return Err("Choose an ACE-Step caption model.".into());
+    }
+    if matches!(
+        crate::read_carey_ace_lora_training_state().status.as_str(),
+        "starting" | "running"
+    ) {
+        return Err("Wait for Carey's training to finish before auto-labeling.".into());
+    }
+    let options = caption::Options {
+        dataset,
+        lm: carey_caption::lm_file(root, &lm_size)?,
+        dit: carey_caption::caption_dit(root)?,
+        vae: carey_caption::caption_vae(root)?,
+        overwrite: false,
+        bpm_analysis: true,
+        key_analysis: true,
+        trigger: String::new(),
+    };
+    let scratch =
+        gary4local_core::lora_library::checked_dir(root, &["yuey", "training", "caption"])?;
+    let launch = {
+        let mut services = manager.lock().await;
+        if services.is_running("yuey") {
+            return Err("Stop Yuey generation before auto-labeling.".into());
+        }
+        if services.has_native_workload("yuey", TRAINING) {
+            return Err("Wait for Yuey's active run to finish before auto-labeling.".into());
+        }
+        let (_, _, launch) = services.migration_launch("carey", crate::carey_models::TIERS[0])?;
+        if services.is_running("carey") {
+            services.stop("carey")?;
+        }
+        if let Some(blocker) = services.native_mutation_blocker("carey") {
+            return Err(format!("Cannot auto-label: {blocker}."));
+        }
+        services.begin_native_workload("yuey", CAPTION, "Yuey auto-label")?;
+        if let Err(error) =
+            services.begin_native_workload("carey", "native-autolabel", "Yuey auto-label")
+        {
+            services.end_native_workload("yuey", CAPTION);
+            return Err(error);
+        }
+        let _ = app.emit("services-updated", services.get_service_info());
+        launch
+    };
+    let manager = manager.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        let _caption = _caption;
+        let result = async {
+            let server = PrivateServer::start(&launch, &scratch, "Yuey captioner", &[]).await?;
+            let endpoint = caption::CaptionEndpoint {
+                client: &server.client,
+                base: &server.base,
+            };
+            let labeled = caption::label_yuey_dataset(
+                &endpoint,
+                &options,
+                &files,
+                &scratch,
+                |event| {
+                    let _ = progress.send(CaptionProgress {
+                        index: event.index,
+                        total: event.total,
+                        name: event.name.into(),
+                    });
+                },
+                || CANCEL_CAPTION.load(Ordering::Relaxed),
+            )
+            .await;
+            let stopped = server.stop().await;
+            labeled.and(stopped)
+        }
+        .await;
+        let mut services = manager.lock().await;
+        services.end_native_workload("carey", "native-autolabel");
+        services.end_native_workload("yuey", CAPTION);
+        let _ = app.emit("services-updated", services.get_service_info());
+        result.map(|_| files.len())
+    })
+    .await
+    .map_err(|error| format!("Yuey captioning job failed: {error}"))?
+}
+
+#[tauri::command]
+pub fn yuey_cancel_caption() {
+    CANCEL_CAPTION.store(true, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_run_advances_through_idle_boundaries_and_honors_stop() {
+        let mut run = json!({"active": true, "state": {"status": "ready"}});
+        assert_eq!(next_stage(Some(&run), None, true), None);
+        run["active"] = json!(false);
+        assert_eq!(next_stage(Some(&run), None, true), Some("train"));
+        assert_eq!(next_stage(Some(&run), None, false), None);
+        assert_eq!(next_stage(Some(&run), Some("train"), true), None);
+        run["state"]["status"] = json!("review");
+        assert_eq!(next_stage(Some(&run), Some("train"), true), Some("publish"));
+        assert_eq!(next_stage(Some(&run), Some("publish"), true), None);
+        for status in ["failed", "stopped", "published"] {
+            run["state"]["status"] = json!(status);
+            assert_eq!(next_stage(Some(&run), None, true), None);
+        }
+    }
+
+    #[test]
+    fn only_an_explicit_none_trains_without_the_companion() {
+        assert!(!trains_on_companion(&json!({"companion": "none"})));
+        assert!(trains_on_companion(&json!({"companion": "instrumental"})));
+        // Older runtimes ignore the key and always train on the companion.
+        assert!(trains_on_companion(&json!({})));
+        assert!(has_companion(&json!({"models": {"companion": "/m/c.gguf"}})));
+        assert!(!has_companion(&json!({"models": {}})));
+    }
+
+    #[test]
+    fn history_is_readable_without_a_running_server_or_installed_runtime() {
+        let root = std::env::temp_dir().join(format!(
+            "gary-yuey-offline-history-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+        ));
+        assert!(read_history(&root).unwrap().is_empty());
+        let run = run_root(&root).join("saved_style");
+        fs::create_dir_all(&run).unwrap();
+        fs::write(run.join("request.json"), r#"{"name":"Saved style"}"#).unwrap();
+        fs::write(
+            run.join("state.json"),
+            r#"{"status":"ready","stage":"dataset-review"}"#,
+        )
+        .unwrap();
+        let history = read_history(&root).unwrap();
+        assert_eq!(
+            history,
+            vec![json!({
+                "id": "saved_style",
+                "request": {"name": "Saved style"},
+                "state": {"status": "ready", "stage": "dataset-review"},
+                "active": false,
+            })]
+        );
+        fs::write(run.join("ar-fit-1.log"), "AR step 28\n").unwrap();
+        fs::write(
+            run.join("state.json"),
+            r#"{"status":"failed","error":"Native checkpoint failed"}"#,
+        )
+        .unwrap();
+        let log = training_log(&run).unwrap();
+        assert!(log.contains("ar-fit-1.log"));
+        assert!(log.contains("AR step 28"));
+        assert!(log.ends_with("Native checkpoint failed"));
+        fs::remove_dir_all(root).unwrap();
+    }
+}
