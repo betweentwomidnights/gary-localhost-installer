@@ -9,10 +9,13 @@ use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        LazyLock, Mutex,
+    },
     time::Duration,
 };
-use tauri::{ipc::Channel, AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, State};
 
 pub const TRAINING: &str = "yuey-training";
 pub const CAPTION: &str = "yuey-caption";
@@ -743,68 +746,162 @@ pub async fn yuey_dataset_tracks(dataset: String) -> Result<Vec<Track>, String> 
         .collect()
 }
 
-#[tauri::command]
-pub async fn yuey_save_caption(
-    manager: State<'_, ManagerState>,
-    dataset: String,
-    name: String,
-    caption: String,
-) -> Result<(), String> {
-    let caption = caption.trim();
-    if caption.is_empty() {
-        return Err("Enter genre tags, BPM and a major or minor key.".into());
-    }
-    let root = dataset_root(&dataset)?;
-    let audio = audio_files(&root)?
+// The prompt editor is SA3's, so these speak its sidecar and auto-label
+// shapes. Yuey reads only the WAV and FLAC files at the top of the folder.
+
+fn sidecar_entries(dataset: &Path) -> Result<Vec<dataset::Sa3DatasetSidecarEntry>, String> {
+    audio_files(dataset)?
         .into_iter()
-        .find(|path| path.file_name().is_some_and(|file| file == name.as_str()))
-        .ok_or("The recording is missing from the dataset")?;
+        .map(|audio| {
+            let sidecar = audio.with_extension("txt");
+            let content = read_caption(&audio)?;
+            Ok(dataset::Sa3DatasetSidecarEntry {
+                relative_path: audio
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into(),
+                audio_path: dataset::user_facing_windows_path(&audio),
+                sidecar_path: dataset::user_facing_windows_path(&sidecar),
+                exists: content.is_some(),
+                content: content.unwrap_or_default(),
+                json_sidecar_exists: false,
+            })
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub async fn yuey_dataset_sidecars(
+    dataset_path: String,
+) -> Result<Vec<dataset::Sa3DatasetSidecarEntry>, String> {
+    sidecar_entries(&dataset_root(&dataset_path)?)
+}
+
+#[tauri::command]
+pub async fn yuey_save_dataset_sidecars(
+    manager: State<'_, ManagerState>,
+    dataset_path: String,
+    sidecars: Vec<crate::Sa3DatasetSidecarUpdate>,
+) -> Result<crate::Sa3DatasetSidecarSaveResult, String> {
+    let root = dataset_root(&dataset_path)?;
+    let files = audio_files(&root)?;
     let services = manager.lock().await;
     if services.has_native_workload("yuey", CAPTION)
         || services.has_native_workload("yuey", TRAINING)
     {
         return Err("Wait for Yuey's active job to finish before editing captions.".into());
     }
-    let sidecar = audio.with_extension("txt");
-    dataset::check_writable_sidecar(&sidecar).map_err(|e| e.to_string())?;
-    fs::write(&sidecar, format!("{caption}\n"))
-        .map_err(|e| format!("Could not save {}: {e}", sidecar.display()))
+    let (mut saved, mut removed) = (0, 0);
+    for update in sidecars {
+        let name = Path::new(update.audio_path.trim()).file_name();
+        let audio = files
+            .iter()
+            .find(|path| name.is_some() && path.file_name() == name)
+            .ok_or("The recording is missing from the dataset")?;
+        let sidecar = audio.with_extension("txt");
+        dataset::check_writable_sidecar(&sidecar)
+            .map_err(|e| format!("Cannot update {}: {e}", sidecar.display()))?;
+        let content = update.content.trim();
+        if content.is_empty() {
+            if sidecar.is_file() {
+                fs::remove_file(&sidecar)
+                    .map_err(|e| format!("Cannot remove {}: {e}", sidecar.display()))?;
+                removed += 1;
+            }
+            continue;
+        }
+        fs::write(&sidecar, format!("{content}\n"))
+            .map_err(|e| format!("Could not save {}: {e}", sidecar.display()))?;
+        saved += 1;
+    }
+    drop(services);
+    Ok(crate::Sa3DatasetSidecarSaveResult {
+        saved,
+        removed,
+        entries: sidecar_entries(&root)?,
+    })
 }
 
-#[derive(Clone, Serialize)]
-pub struct CaptionProgress {
-    index: usize,
-    total: usize,
-    name: String,
+static AUTOLABEL: LazyLock<Mutex<crate::Sa3AutolabelState>> = LazyLock::new(Default::default);
+
+fn autolabel_state() -> crate::Sa3AutolabelState {
+    AUTOLABEL.lock().map(|state| state.clone()).unwrap_or_default()
+}
+
+fn update_autolabel(update: impl FnOnce(&mut crate::Sa3AutolabelState)) {
+    if let Ok(mut state) = AUTOLABEL.lock() {
+        update(&mut state);
+    }
 }
 
 #[tauri::command]
-pub async fn yuey_label_missing(
-    dataset: String,
-    lm_size: String,
-    progress: Channel<CaptionProgress>,
+pub async fn yuey_autolabel_availability(
+    caption_lm_model: String,
+    manager: State<'_, ManagerState>,
+    root: State<'_, PathBuf>,
+) -> Result<crate::Sa3AutolabelAvailability, String> {
+    let model = crate::validate_carey_caption_lm_model(&caption_lm_model)?;
+    let mut availability = crate::native_sa3_autolabel_availability(root.inner(), model);
+    if manager
+        .lock()
+        .await
+        .migration_launch("carey", crate::carey_models::TIERS[0])
+        .is_err()
+    {
+        availability.carey_built = false;
+        availability.available = false;
+        availability.blocker =
+            Some("Install Carey's C++ runtime from Carey before auto-labeling.".into());
+    }
+    Ok(availability)
+}
+
+#[tauri::command]
+pub fn yuey_autolabel_state() -> crate::Sa3AutolabelState {
+    autolabel_state()
+}
+
+#[tauri::command]
+pub fn yuey_cancel_autolabel() -> crate::Sa3AutolabelState {
+    if matches!(autolabel_state().status.as_str(), "starting" | "running") {
+        CANCEL_CAPTION.store(true, Ordering::Relaxed);
+        update_autolabel(|state| state.message = "Cancelling after the current recording".into());
+    }
+    autolabel_state()
+}
+
+/// Caption every recording, replacing its sidecar, as SA3's "auto-label all"
+/// does. The editor polls `yuey_autolabel_state` for progress.
+#[tauri::command]
+pub async fn yuey_start_autolabel(
+    dataset_path: String,
+    caption_lm_model: String,
     app: AppHandle,
     root: State<'_, PathBuf>,
     manager: State<'_, ManagerState>,
-) -> Result<usize, String> {
-    let _caption = CAPTION_LOCK
+) -> Result<crate::Sa3AutolabelState, String> {
+    let caption = CAPTION_LOCK
         .try_lock()
         .map_err(|_| "Yuey auto-labeling is already running.")?;
     CANCEL_CAPTION.store(false, Ordering::Relaxed);
     let root = root.inner();
     crate::storage::ensure_mutations_allowed(root)?;
-    let dataset = dataset_root(&dataset)?;
-    let mut files = Vec::new();
-    for file in audio_files(&dataset)? {
-        if read_caption(&file)?.is_none() {
-            files.push(file);
-        }
-    }
+    let lm_size = crate::carey_caption_lm_size(crate::validate_carey_caption_lm_model(
+        &caption_lm_model,
+    )?)
+    .to_owned();
+    let dataset = dataset_root(&dataset_path)?;
+    let files = audio_files(&dataset)?;
     if files.is_empty() {
-        return Ok(0);
-    }
-    if !matches!(lm_size.as_str(), "0.6B" | "1.7B" | "4B") {
-        return Err("Choose an ACE-Step caption model.".into());
+        let state = crate::Sa3AutolabelState {
+            status: "completed".into(),
+            phase: "done".into(),
+            message: "No WAV or FLAC recordings found".into(),
+            ..Default::default()
+        };
+        update_autolabel(|current| *current = state.clone());
+        return Ok(state);
     }
     if matches!(
         crate::read_carey_ace_lora_training_state().status.as_str(),
@@ -817,7 +914,7 @@ pub async fn yuey_label_missing(
         lm: carey_caption::lm_file(root, &lm_size)?,
         dit: carey_caption::caption_dit(root)?,
         vae: carey_caption::caption_vae(root)?,
-        overwrite: false,
+        overwrite: true,
         bpm_analysis: true,
         key_analysis: true,
         trigger: String::new(),
@@ -849,9 +946,19 @@ pub async fn yuey_label_missing(
         let _ = app.emit("services-updated", services.get_service_info());
         launch
     };
+    let total = files.len() as u32;
+    update_autolabel(|state| {
+        *state = crate::Sa3AutolabelState {
+            status: "running".into(),
+            phase: "loading-model".into(),
+            message: "Loading caption models".into(),
+            total,
+            ..Default::default()
+        }
+    });
     let manager = manager.inner().clone();
     tauri::async_runtime::spawn(async move {
-        let _caption = _caption;
+        let _caption = caption;
         let result = async {
             let server = PrivateServer::start(&launch, &scratch, "Yuey captioner", &[]).await?;
             let endpoint = caption::CaptionEndpoint {
@@ -864,10 +971,15 @@ pub async fn yuey_label_missing(
                 &files,
                 &scratch,
                 |event| {
-                    let _ = progress.send(CaptionProgress {
-                        index: event.index,
-                        total: event.total,
-                        name: event.name.into(),
+                    if CANCEL_CAPTION.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let current = dataset::user_facing_windows_path(&files[event.index - 1]);
+                    update_autolabel(|state| {
+                        state.phase = "analyzing".into();
+                        state.message = format!("Analyzing {}", event.name);
+                        state.current_path = current;
+                        state.done = (event.index - 1) as u32;
                     });
                 },
                 || CANCEL_CAPTION.load(Ordering::Relaxed),
@@ -877,19 +989,36 @@ pub async fn yuey_label_missing(
             labeled.and(stopped)
         }
         .await;
+        let cancelled = CANCEL_CAPTION.load(Ordering::Relaxed);
+        update_autolabel(|state| {
+            state.current_path.clear();
+            match result {
+                _ if cancelled => {
+                    state.status = "cancelled".into();
+                    state.phase = "cancelled".into();
+                    state.message = "Auto-label cancelled".into();
+                }
+                Ok(()) => {
+                    state.status = "completed".into();
+                    state.phase = "done".into();
+                    state.message =
+                        format!("Auto-labeled {total} recording{}", if total == 1 { "" } else { "s" });
+                    state.done = total;
+                }
+                Err(error) => {
+                    state.status = "failed".into();
+                    state.phase = "error".into();
+                    state.message = error.clone();
+                    state.error = Some(error);
+                }
+            }
+        });
         let mut services = manager.lock().await;
         services.end_native_workload("carey", "native-autolabel");
         services.end_native_workload("yuey", CAPTION);
         let _ = app.emit("services-updated", services.get_service_info());
-        result.map(|_| files.len())
-    })
-    .await
-    .map_err(|error| format!("Yuey captioning job failed: {error}"))?
-}
-
-#[tauri::command]
-pub fn yuey_cancel_caption() {
-    CANCEL_CAPTION.store(true, Ordering::Relaxed);
+    });
+    Ok(autolabel_state())
 }
 
 #[cfg(test)]

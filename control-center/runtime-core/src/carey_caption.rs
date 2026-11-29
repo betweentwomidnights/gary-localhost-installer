@@ -682,7 +682,9 @@ fn yuey_caption(audio: &Path, result: &serde_json::Value, options: &Options) -> 
 }
 
 /// Generate Yuey's plain genre, tempo and key sidecars with the SA3 captioner.
-/// Existing captions are preserved, including if one appears during captioning.
+/// With `options.overwrite` each one replaces the recording's sidecar, as
+/// SA3's "auto-label all" does; without it an existing caption is kept,
+/// including one that appears during captioning.
 pub async fn label_yuey_dataset(
     server: &CaptionEndpoint<'_>,
     options: &Options,
@@ -707,7 +709,7 @@ pub async fn label_yuey_dataset(
         }
         let sidecar = audio.with_extension("txt");
         let text = yuey_caption(audio, &result, options)? + "\n";
-        write_sidecar(&sidecar, &text, false)
+        write_sidecar(&sidecar, &text, options.overwrite)
             .map_err(|error| format!("Cannot write {}: {error}", sidecar.display()))?;
     }
     Ok(())

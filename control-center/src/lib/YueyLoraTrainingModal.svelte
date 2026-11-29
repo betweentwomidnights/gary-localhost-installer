@@ -1,8 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Channel, invoke } from "@tauri-apps/api/core";
+  import { invoke } from "@tauri-apps/api/core";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { rememberDialogSelection, rememberedDialogDirectory } from "./dialogMemory";
+  import Sa3DatasetSidecarModal from "./Sa3DatasetSidecarModal.svelte";
+  import { yueyCaptionUsable } from "./yueyCaptions";
 
   type Track = { name: string; caption: string | null };
   type DatasetRow = { path: string; split: string; caption: string; seconds: number };
@@ -38,7 +40,6 @@
     base: string; request_settings?: string[];
     storage: { teacher_storage: Record<string, Mode>; conditioning_storage: Record<string, Mode> };
   };
-  type CaptionProgress = { index: number; total: number; name: string };
   type Action = "start" | "stop" | "resume";
 
   let { open, onClose, onShowModels }: {
@@ -66,16 +67,11 @@
   let trigger = $state("");
   let tracks = $state<Track[]>([]);
   let tracksFolder = $state("");
-  let trackName = $state("");
-  let captionDraft = $state("");
-  let captioning = $state(false);
-  let captionProgress = $state<CaptionProgress>();
-  let captionModel = $state("1.7B");
-  let captionsOpen = $state(false);
+  // SA3's prompt editor, pointed at yuey's sidecars; it owns auto-labeling.
+  let promptsOpen = $state(false);
   let loadingTracks = $state(false);
-  let missing = $derived(tracks.filter((track) => track.caption == null).length);
-  let pendingTracks = $derived(tracks.filter((track) => !track.caption?.trim()).length);
-  let captionBusy = $derived(captioning || !!status?.captioning);
+  let pendingTracks = $derived(tracks.filter((track) => !yueyCaptionUsable(track.caption ?? "")).length);
+  let captionBusy = $derived(!!status?.captioning);
 
   let windowSeconds = $state(30);
   let family = $state("dora");
@@ -158,7 +154,7 @@
         selectedId ||= next.supervisingId ?? next.runs.find((item) => item.active)?.id ?? "";
         selectActive = false;
       }
-      if (!next.configured && !captioning) capabilities = undefined;
+      if (!next.configured && !captionBusy) capabilities = undefined;
       if (next.configured && !capabilities && !capabilityError) {
         try {
           capabilities = await invoke<Capabilities>("yuey_training_capabilities");
@@ -262,11 +258,6 @@
     }
   }
 
-  function selectTrack(value: string) {
-    trackName = value;
-    captionDraft = tracks.find((track) => track.name === value)?.caption ?? "";
-  }
-
   async function loadTracks() {
     const dataset = folder.trim();
     if (!dataset) return;
@@ -277,7 +268,6 @@
       if (dataset !== folder.trim()) return;
       tracks = result;
       tracksFolder = dataset;
-      selectTrack(result.find((track) => track.name === trackName)?.name ?? result[0]?.name ?? "");
     } catch (e) {
       if (dataset === folder.trim()) {
         tracks = [];
@@ -302,44 +292,6 @@
       folder = picked;
       suggestName();
       await loadTracks();
-    } catch (e) {
-      error = describe(e);
-    }
-  }
-
-  async function saveCaption() {
-    busy = true;
-    error = "";
-    try {
-      await invoke("yuey_save_caption", { dataset: folder.trim(), name: trackName, caption: captionDraft });
-      await loadTracks();
-    } catch (e) {
-      error = describe(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function autoLabel() {
-    captioning = true;
-    captionProgress = undefined;
-    error = "";
-    const channel = new Channel<CaptionProgress>((event) => { captionProgress = event; });
-    let failure = "";
-    try {
-      await invoke<number>("yuey_label_missing", { dataset: folder.trim(), lmSize: captionModel, progress: channel });
-    } catch (e) {
-      failure = describe(e);
-    } finally {
-      captioning = false;
-      await loadTracks();
-      if (failure) error = failure;
-    }
-  }
-
-  async function cancelCaption() {
-    try {
-      await invoke("yuey_cancel_caption");
     } catch (e) {
       error = describe(e);
     }
@@ -383,14 +335,20 @@
   function editRunCaptions(item: Run) {
     folder = item.request.dataset;
     selectedId = "";
-    captionsOpen = true;
+    promptsOpen = true;
+    void loadTracks();
+  }
+
+  function closePrompts() {
+    promptsOpen = false;
     void loadTracks();
   }
 </script>
 
-<svelte:window onkeydown={(event) => { if (open && event.key === "Escape") onClose(); }} />
+<svelte:window onkeydown={(event) => { if (open && !promptsOpen && event.key === "Escape") onClose(); }} />
 
 {#if open}
+  <Sa3DatasetSidecarModal open={promptsOpen} datasetPath={folder.trim()} service="yuey" {trigger} onClose={closePrompts} />
   <div class="overlay">
     <button class="backdrop" aria-label="Close Yuey LoRA trainer" onclick={onClose}></button>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="yuey-train-title">
@@ -398,6 +356,14 @@
         <h2 id="yuey-train-title">Train a local Yuey LoRA</h2>
         <button type="button" onclick={onClose}>Close</button>
       </header>
+      <div class="experimental" role="note">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M12 2.5 22.5 21h-21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          <path d="M12 9v5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <circle cx="12" cy="17.6" r="1.2" fill="currentColor" />
+        </svg>
+        <span><strong>Experimental.</strong> We're still not happy with any of the LoRAs we've trained for this model. You might have more fun trying SA3 or ACE-Step first.</span>
+      </div>
       <p>Train an instrumental style. AR learns the style from scores and semantic tokens. NAR refines the audio using the selected AR checkpoint.</p>
 
       {#if !status}
@@ -430,36 +396,15 @@
             <label class="field"><span>Dataset folder</span><span class="path-picker">
               <input bind:value={folder} required onchange={() => { suggestName(); void loadTracks(); }} />
               <button type="button" onclick={() => void browse()}>Browse</button>
+              <button type="button" disabled={!folder.trim()} onclick={() => promptsOpen = true}>Edit prompts</button>
             </span></label>
-            <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Put matching UTF-8 TXT captions beside them with genre tags, BPM and a major or minor key.</p>
-            <details bind:open={captionsOpen}>
-              <summary>Review captions and auto-label{#if tracksFolder === folder.trim() && tracks.length}{" · "}{tracks.length - pendingTracks}/{tracks.length} labeled{/if}</summary>
-              <p class="meta">Try “glitch hop, intricate breakbeat, 88 bpm, D minor”.</p>
-              <div class="actions">
-                <button type="button" disabled={!folder.trim() || loadingTracks} onclick={() => void loadTracks()}>Reload captions</button>
-              </div>
-              {#if tracksFolder === folder.trim() && tracks.length}
-                <label class="field"><span>Recording</span><select value={trackName} onchange={(event) => selectTrack(event.currentTarget.value)}>
-                  {#each tracks as track (track.name)}
-                    <option value={track.name}>{track.name} · {track.caption?.trim() ? "TXT" : "Needs caption"}</option>
-                  {/each}
-                </select></label>
-                <label class="field"><span>Caption</span><textarea rows="2" bind:value={captionDraft}></textarea></label>
-                <div class="actions">
-                  <button type="button" disabled={!captionDraft.trim() || captionDraft === tracks.find((track) => track.name === trackName)?.caption} onclick={() => void saveCaption()}>Save caption</button>
-                </div>
-                <div class="actions">
-                  <label class="inline">ACE-Step caption model <select bind:value={captionModel}>
-                    <option>0.6B</option><option>1.7B</option><option>4B</option>
-                  </select></label>
-                  <button type="button" disabled={!missing || !!status?.running} onclick={() => void autoLabel()}>Auto-label missing ({missing})</button>
-                  <button type="button" onclick={() => onShowModels("carey")}>Carey models</button>
-                </div>
-                <p class="meta">Auto-labeling preserves existing TXT files. It stops a running Carey service to free VRAM. Review the suggested tempo and key before preparing the dataset.</p>
-              {:else if tracksFolder && !tracks.length}
-                <p class="warning">No WAV or FLAC recordings found in this folder.</p>
-              {/if}
-            </details>
+            <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Each needs a same-name TXT caption with genre tags, a tempo and a major or minor key. Use Edit prompts to write them or auto-label them all.</p>
+            {#if tracksFolder === folder.trim() && tracks.length}
+              <p class="meta">{tracks.length - pendingTracks} of {tracks.length} recordings have a usable caption</p>
+              {#if pendingTracks}<p class="warning">Add a tempo and a key to every caption in Edit prompts before training.</p>{/if}
+            {:else if tracksFolder && !tracks.length}
+              <p class="warning">No WAV or FLAC recordings found in this folder.</p>
+            {/if}
 
             <details>
               <summary>Advanced training</summary>
@@ -532,10 +477,10 @@
             </div>
           </fieldset>
         </form>
-      {#if captionBusy}
+      {#if captionBusy && !promptsOpen}
         <div class="notice" role="status">
-          <span>{captionProgress ? `Auto-labeling ${captionProgress.index} / ${captionProgress.total} · ${captionProgress.name}` : "Starting the ACE-Step captioner…"}</span>
-          <button type="button" onclick={() => void cancelCaption()}>Cancel auto-label</button>
+          <span>Yuey is auto-labeling this dataset.</span>
+          <button type="button" onclick={() => promptsOpen = true}>Edit prompts</button>
         </div>
       {/if}
       {#if error}<p class="warning" role="alert">{error}</p>{/if}
@@ -674,6 +619,10 @@
   p { line-height: 1.5; margin: 8px 0; }
   .meta, small { color: var(--text-secondary); overflow-wrap: anywhere; }
   .warning { color: #ffcb8f; }
+  .experimental { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid #f2c94c66; border-radius: 4px; background: #f2c94c14; color: #f2c94c; line-height: 1.5; }
+  .experimental svg { flex-shrink: 0; margin-top: 1px; }
+  .experimental span { color: var(--text-primary); }
+  .experimental strong { color: #f2c94c; }
   .success { color: #9bd8aa; }
   .notice { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); margin-top: 12px; justify-items: start; }
   .history { margin: 14px 0; }
@@ -681,11 +630,11 @@
   legend { padding: 0 5px; color: var(--text-secondary); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
   .field { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; min-width: 0; }
-  .path-picker, .actions, .inline, .check { display: flex; align-items: center; gap: 8px; }
+  .path-picker, .actions, .check { display: flex; align-items: center; gap: 8px; }
   .check { margin-top: 10px; }
   .path-picker input { flex: 1; min-width: 0; }
   .actions { flex-wrap: wrap; margin-top: 8px; }
-  input, select, textarea, button { color: inherit; font: inherit; border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; background: var(--bg-secondary); }
+  input, select, button { color: inherit; font: inherit; border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; background: var(--bg-secondary); }
   button { cursor: pointer; }
   button:disabled { cursor: default; opacity: .55; }
   button.primary { background: var(--accent, #af2424); color: white; }

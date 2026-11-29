@@ -4,6 +4,7 @@ test('Yuey trains and registers from one click with live logs in the setup dialo
   test.setTimeout(60_000);
   await page.goto('/tests/ui/?yuey-training');
   await expect(page.getByRole('dialog')).toContainText('Q4_K_M');
+  await expect(page.getByRole('note')).toContainText("We're still not happy with any of the LoRAs we've trained for this model.");
   await page.getByLabel('LoRA name').fill('Koan test');
   await page.getByLabel('Dataset folder').fill('/test/dataset');
   await page.getByLabel('Dataset folder').press('Tab');
@@ -85,4 +86,32 @@ test('An older Yuey runtime keeps the companion and sends no choice', async ({ p
   await page.getByRole('button', { name: 'Train LoRA' }).click();
   await expect.poll(() => startRequest(page)).toBeTruthy();
   expect(await startRequest(page)).not.toHaveProperty('companion');
+});
+
+test('Yuey edits and auto-labels captions in the SA3 prompt editor', async ({ page }) => {
+  await page.goto('/tests/ui/?yuey-training');
+  await expect(page.getByRole('dialog')).toContainText('Q4_K_M');
+  await page.getByLabel('LoRA name').fill('Koan test');
+  await page.getByLabel('Dataset folder').fill('/test/dataset');
+  await page.getByLabel('Dataset folder').press('Tab');
+  await expect(page.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit prompts' }).click();
+  const editor = page.getByRole('dialog', { name: 'edit Yuey text sidecars' });
+  await expect(editor).toBeVisible();
+  await expect(editor.getByText('official SA3')).toHaveCount(0);
+  await expect(editor.getByText('koan_test. Instrumental music. glitch hop.')).toBeVisible();
+  await editor.getByLabel('caption', { exact: true }).fill('glitch hop, D minor');
+  await expect(editor.getByText(/Yuey needs a tempo such as/)).toBeVisible();
+  await expect(editor.getByText('bpm/key?')).toBeVisible();
+  await editor.getByRole('button', { name: 'save sidecars' }).click();
+  await expect(editor.getByText('1 of 2 recordings have a usable caption')).toBeVisible();
+  const saves = await page.evaluate(() => window.testCalls.filter((call) => call.command === 'yuey_save_dataset_sidecars').map((call) => call.args));
+  expect(saves).toEqual([{ datasetPath: '/test/dataset', sidecars: [{ audioPath: '/test/dataset/drums.flac', content: 'glitch hop, D minor' }] }]);
+  await editor.getByRole('button', { name: 'auto-label all' }).click();
+  await expect(editor.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
+  const starts = await page.evaluate(() => window.testCalls.filter((call) => call.command === 'yuey_start_autolabel').map((call) => call.args));
+  expect(starts).toEqual([{ datasetPath: '/test/dataset', captionLmModel: 'acestep-5Hz-lm-1.7B' }]);
+  await editor.getByRole('button', { name: 'close' }).click();
+  await expect(page.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Train LoRA' })).toBeEnabled();
 });

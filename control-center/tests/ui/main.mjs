@@ -50,6 +50,11 @@ let yueyRuns = yueyGenerationRunning ? [{
   state: { status: 'ready', stage: 'dataset-review' },
 }] : [];
 const yueyMode = { supported: true, trade_off: 'Tested mode' };
+const yueySidecars = ['drums.flac', 'piano.wav'].map((name) => ({
+  audioPath: `/test/dataset/${name}`, relativePath: name, sidecarPath: `/test/dataset/${name.replace(/\.\w+$/, '.txt')}`,
+  content: 'glitch hop, 88 bpm, D minor', exists: true, jsonSidecarExists: false,
+}));
+let yueyAutolabel = { status: '', phase: '', message: '', total: 0, done: 0, currentPath: '', style: '', error: null, pid: null };
 window.testCalls = [];
 mockIPC(async (command, args) => {
   window.testCalls.push({ command, args });
@@ -66,7 +71,24 @@ mockIPC(async (command, args) => {
         conditioning_storage: { cache: yueyMode, rolling: yueyMode, resident: yueyMode },
       } };
     case 'yuey_dataset_tracks':
-      return ['piano.wav', 'drums.flac'].map((name) => ({ name, caption: 'glitch hop, 88 bpm, D minor' }));
+      return yueySidecars.map(({ relativePath, content }) => ({ name: relativePath, caption: content || null }));
+    case 'yuey_dataset_sidecars':
+      return yueySidecars;
+    case 'yuey_save_dataset_sidecars':
+      for (const { audioPath, content } of args.sidecars) {
+        const entry = yueySidecars.find((item) => item.audioPath === audioPath);
+        entry.content = content.trim();
+        entry.exists = !!entry.content;
+      }
+      return { saved: args.sidecars.filter(({ content }) => content.trim()).length, removed: 0, entries: yueySidecars };
+    case 'yuey_autolabel_availability':
+      return { available: true, careyBuilt: true, captionerDownloaded: true, blocker: null };
+    case 'yuey_autolabel_state':
+      return yueyAutolabel;
+    case 'yuey_start_autolabel':
+      for (const entry of yueySidecars) entry.content = 'breakbeat, 92 bpm, E minor';
+      yueyAutolabel = { status: 'completed', phase: 'done', message: 'Auto-labeled 2 recordings', total: 2, done: 2, currentPath: '', style: '', error: null, pid: null };
+      return yueyAutolabel;
     case 'yuey_training_action':
       if (args.action === 'start') {
         yueyRuns = [{ id: 'test', active: true, request: args.request, state: {
