@@ -78,8 +78,11 @@
   let rank = $state(32);
   let arSteps = $state(800);
   let narSteps = $state(400);
-  let arLr = $state(0.00002);
-  let narLr = $state(0.00003);
+  // Written as SA3 and Carey write them, 2e-5, with the decimal shown below.
+  let arLrText = $state("2e-5");
+  let narLrText = $state("3e-5");
+  let arLr = $derived(Number(arLrText.trim()));
+  let narLr = $derived(Number(narLrText.trim()));
   let kl = $state(0.2);
   let seed = $state(831001);
   let evalEvery = $state(100);
@@ -99,6 +102,11 @@
   let logMessage = $state("");
   let revealFirstLog = false;
 
+  const lrValid = (value: number) => Number.isFinite(value) && value >= 1e-7 && value <= 1e-3;
+  function formatLearningRate(value: number): string {
+    if (!lrValid(value)) return "use a rate from 1e-7 to 1e-3";
+    return `decimal: ${value.toFixed(12).replace(/0+$/, "").replace(/\.$/, "")}`;
+  }
   const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
   const describe = (value: unknown) => value instanceof Error ? value.message : String(value);
   const gib = (value: number) => `${value.toFixed(1)} GiB`;
@@ -415,13 +423,13 @@
                   <h3>AR · style</h3>
                   <label class="field"><span>Adapter family</span><select bind:value={family}><option value="dora">DoRA</option><option value="lora">LoRA</option></select></label>
                   <label class="field"><span>Update ceiling</span><input type="number" min="1" max="10000" required bind:value={arSteps} /></label>
-                  <label class="field"><span>Learning rate</span><input type="number" min="0.0000001" max="0.001" step="any" required bind:value={arLr} /></label>
+                  <label class="field"><span>Learning rate</span><input type="text" inputmode="decimal" spellcheck="false" required bind:value={arLrText} aria-label="AR learning rate" /><small class:invalid={!lrValid(arLr)}>{formatLearningRate(arLr)}</small></label>
                   <label class="field"><span>Teacher KL weight</span><input type="number" min="0" max="5" step="any" required bind:value={kl} /></label>
                 </div>
                 <div>
                   <h3>NAR · audio</h3>
                   <label class="field"><span>Updates</span><input type="number" min="1" max="10000" required bind:value={narSteps} /></label>
-                  <label class="field"><span>Learning rate</span><input type="number" min="0.0000001" max="0.001" step="any" required bind:value={narLr} /></label>
+                  <label class="field"><span>Learning rate</span><input type="text" inputmode="decimal" spellcheck="false" required bind:value={narLrText} aria-label="NAR learning rate" /><small class:invalid={!lrValid(narLr)}>{formatLearningRate(narLr)}</small></label>
                 </div>
               </div>
               <div class="grid">
@@ -460,7 +468,7 @@
               <p class="meta">Preparation estimates peak disk use. By default registration releases temporary caches and keeps the selected adapters, metrics and logs.</p>
             </details>
             <div class="actions">
-              <button type="submit" class="primary" disabled={!canTrain || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
+              <button type="submit" class="primary" disabled={!canTrain || !lrValid(arLr) || !lrValid(narLr) || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
             </div>
           </fieldset>
         </form>
@@ -606,6 +614,7 @@
   p { line-height: 1.5; margin: 8px 0; }
   .meta, small { color: var(--text-secondary); overflow-wrap: anywhere; }
   .warning { color: #ffcb8f; }
+  small.invalid { color: #ff8f8f; }
   .experimental { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid #f2c94c66; border-radius: 4px; background: #f2c94c14; color: #f2c94c; line-height: 1.5; }
   .experimental svg { flex-shrink: 0; margin-top: 1px; }
   .experimental span { color: var(--text-primary); }
