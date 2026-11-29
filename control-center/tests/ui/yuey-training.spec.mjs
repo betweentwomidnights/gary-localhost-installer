@@ -86,7 +86,7 @@ test('Yuey edits and auto-labels captions in the SA3 prompt editor', async ({ pa
   const editor = page.getByRole('dialog', { name: 'edit Yuey text sidecars' });
   await expect(editor).toBeVisible();
   await expect(editor.getByText('official SA3')).toHaveCount(0);
-  await expect(editor.getByText('koan_test. Instrumental music. glitch hop.')).toBeVisible();
+  await expect(editor.getByText('koan_test. glitch hop.')).toBeVisible();
   await editor.getByLabel('caption', { exact: true }).fill('glitch hop, D minor');
   await expect(editor.getByText(/Yuey needs a tempo such as/)).toBeVisible();
   await expect(editor.getByText('bpm/key?')).toBeVisible();
@@ -101,4 +101,19 @@ test('Yuey edits and auto-labels captions in the SA3 prompt editor', async ({ pa
   await editor.getByRole('button', { name: 'close' }).click();
   await expect(page.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Train LoRA' })).toBeEnabled();
+});
+
+test('Yuey learning rates are written like 2e-5 and sent as numbers', async ({ page }) => {
+  await startTraining(page, '');
+  const ar = page.getByLabel('AR learning rate', { exact: true });
+  await expect(ar).toHaveValue('2e-5');
+  await expect(page.getByLabel('NAR learning rate')).toHaveValue('3e-5');
+  await expect(page.getByText('decimal: 0.00002', { exact: true })).toBeVisible();
+  await ar.fill('fast');
+  await expect(page.getByText('use a rate from 1e-7 to 1e-3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Train LoRA' })).toBeDisabled();
+  await ar.fill('1e-4');
+  await expect(page.getByText('decimal: 0.0001', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect.poll(() => startRequest(page)).toMatchObject({ ar_lr: 0.0001, nar_lr: 0.00003 });
 });

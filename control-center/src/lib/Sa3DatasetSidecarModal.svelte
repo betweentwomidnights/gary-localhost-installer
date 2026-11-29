@@ -149,7 +149,7 @@
     const style = yueyCaptionStyle(text);
     if (!style) return "";
     const word = trigger.trim();
-    return `${word ? `${word}. ` : ""}Instrumental music. ${style}.`;
+    return `${word ? `${word}. ` : ""}${style}.`;
   }
 
   function captionReady(text: string): boolean {
