@@ -28,6 +28,8 @@
       ar_selection?: Evaluation; nar_selection?: Evaluation; log?: string;
       settings?: Record<string, unknown>; export?: { name: string; adapter: string };
       caches_released?: { gib: number };
+      ar_positions?: number; estimated_ar_vram_gib?: number;
+      skipped?: { path: string; seconds: number; reason: string }[];
     };
   };
   type Status = {
@@ -38,6 +40,7 @@
   type Mode = { supported: boolean | null; trade_off: string };
   type Capabilities = {
     base: string; request_settings?: string[];
+    lyrics?: { ar_vram?: { points: { positions: number; peak_gib: number }[] } };
     storage: { teacher_storage: Record<string, Mode>; conditioning_storage: Record<string, Mode> };
   };
   type Action = "start" | "stop" | "resume";
@@ -94,6 +97,29 @@
   // adapter at inference when asked. Yuey before v0.3.5 can't skip the
   // companion, so the choice is sent only to a runtime that lists it.
   let companionChoice = $derived(!!capabilities?.request_settings?.includes("companion"));
+
+  // Full tracks: the planner (AR) trains on each recording from its start, up
+  // to this many seconds, instead of on each window. The audio expert keeps
+  // its windows. Off by default: each update takes several times longer.
+  let fullTracks = $state(false);
+  let arSeconds = $state(240);
+  let fullTracksOffered = $derived(!!capabilities?.request_settings?.includes("ar_seconds"));
+  let arSecondsValid = $derived(Number.isFinite(arSeconds) && arSeconds >= windowSeconds && arSeconds <= 600);
+  // About how many positions a whole-song AR example holds: 25 frames a
+  // second plus its lyrics and score, fitted to yuey's measured 1,899 at 30 s
+  // and 9,999 at 240 s.
+  const positionsFor = (seconds: number) => 700 + 39 * seconds;
+  function peakGib(positions: number): number | null {
+    const points = capabilities?.lyrics?.ar_vram?.points ?? [];
+    if (!points.length) return null;
+    if (positions <= points[0].positions) return points[0].peak_gib;
+    for (let i = 1; i < points.length; ++i) {
+      const [a, b] = [points[i - 1], points[i]];
+      if (positions <= b.positions) return a.peak_gib + (b.peak_gib - a.peak_gib) * (positions - a.positions) / (b.positions - a.positions);
+    }
+    return points[points.length - 1].peak_gib;
+  }
+  let fullTrackGib = $derived(arSecondsValid ? peakGib(positionsFor(arSeconds)) : null);
   let runSection: HTMLElement | undefined = $state();
   let logOutput: HTMLPreElement | undefined = $state();
   let latestLog = $state("");
@@ -321,6 +347,7 @@
         family, rank, ar_steps: arSteps, nar_steps: narSteps, ar_lr: arLr, nar_lr: narLr, kl_weight: kl,
         seed, eval_every: evalEvery, evaluation_scope: evalScope, keep_caches: keepCaches,
         ...(companionChoice && { companion: "none" }),
+        ...(fullTracks && fullTracksOffered && { ar_seconds: arSeconds }),
         ...(capabilities?.storage.teacher_storage[teacher]?.supported && { teacher_storage: teacher }),
         ...(capabilities?.storage.conditioning_storage[conditioning]?.supported && { conditioning_storage: conditioning }),
       } : undefined;
@@ -411,6 +438,27 @@
               <p class="warning">No WAV or FLAC recordings found in this folder.</p>
             {/if}
 
+            {#if fullTracksOffered}
+              <label class="check full-tracks">
+                <input type="checkbox" bind:checked={fullTracks} />
+                <span>
+                  <strong>train on full tracks</strong>
+                  <small>The planner learns each recording from its first second, up to the length below, the way it writes a whole song. The audio expert keeps its windows. Uses more GPU memory, and each update takes several times longer, so a run takes hours. Off, the planner learns from each window.</small>
+                </span>
+              </label>
+              {#if fullTracks}
+                <label class="field">
+                  <span>Up to (seconds)</span>
+                  <input type="number" min={windowSeconds} max="600" step="10" required bind:value={arSeconds} aria-label="Full track length in seconds" />
+                  <small class:invalid={!arSecondsValid}>{arSecondsValid
+                    ? fullTrackGib === null
+                      ? "A recording longer than this trains on its first part; a shorter one trains whole."
+                      : `About ${fullTrackGib.toFixed(1)} GiB of GPU memory for the planner, measured on CUDA (Vulkan uses about 1 GiB more). A recording longer than this trains on its first part; a shorter one trains whole.`
+                    : `Use ${windowSeconds} to 600 seconds.`}</small>
+                </label>
+              {/if}
+            {/if}
+
             <details>
               <summary>Advanced training</summary>
               <p class="meta">Default recipe from the Koan Sound run. Both experts use the same rank. NAR uses LoRA.</p>
@@ -468,7 +516,7 @@
               <p class="meta">Preparation estimates peak disk use. By default registration releases temporary caches and keeps the selected adapters, metrics and logs.</p>
             </details>
             <div class="actions">
-              <button type="submit" class="primary" disabled={!canTrain || !lrValid(arLr) || !lrValid(narLr) || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
+              <button type="submit" class="primary" disabled={!canTrain || (fullTracks && fullTracksOffered && !arSecondsValid) || !lrValid(arLr) || !lrValid(narLr) || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
             </div>
           </fieldset>
         </form>
@@ -512,9 +560,23 @@
           {#if state.estimated_peak_disk_gib !== undefined && state.free_disk_gib !== undefined}
             <p class="meta">Estimated peak disk {gib(state.estimated_peak_disk_gib)} · {gib(state.free_disk_gib)} free at dataset review</p>
             <p class="meta">AR teacher cache {gib(state.estimated_teacher_disk_gib ?? 0)} · NAR conditioning {gib(state.estimated_conditioning_gib ?? 0)} · estimated AR system RAM {gib(state.estimated_ar_host_ram_gib ?? 0)}</p>
+            {#if state.estimated_ar_vram_gib !== undefined}
+              <p class="meta">Estimated planner GPU memory {gib(state.estimated_ar_vram_gib)}{#if state.ar_positions} for its longest example ({state.ar_positions.toLocaleString()} positions){/if}</p>
+            {/if}
             {#if state.estimated_peak_disk_gib > state.free_disk_gib}
               <p class="warning">The run may need more space. Free disk space before training or start a new run with a smaller storage mode.</p>
             {/if}
+          {/if}
+          {#if state.skipped?.length}
+            <details>
+              <summary>Skipped {state.skipped.length} recording{state.skipped.length === 1 ? "" : "s"}</summary>
+              <ul class="skipped">
+                {#each state.skipped as entry (entry.path)}
+                  <li>{basename(entry.path)} · {Math.round(entry.seconds)} s · {entry.reason}</li>
+                {/each}
+              </ul>
+              <p class="meta">Train on full tracks to use them, or choose a shorter training window.</p>
+            </details>
           {/if}
           {#if state.storage_options}
             <details>
@@ -615,6 +677,10 @@
   .meta, small { color: var(--text-secondary); overflow-wrap: anywhere; }
   .warning { color: #ffcb8f; }
   small.invalid { color: #ff8f8f; }
+  .full-tracks { align-items: flex-start; margin-top: 12px; }
+  .full-tracks span { display: grid; gap: 4px; }
+  .full-tracks input { margin: 2px 0 0; padding: 0; flex-shrink: 0; }
+  .skipped { margin: 8px 0; padding-left: 18px; color: var(--text-secondary); }
   .experimental { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid #f2c94c66; border-radius: 4px; background: #f2c94c14; color: #f2c94c; line-height: 1.5; }
   .experimental svg { flex-shrink: 0; margin-top: 1px; }
   .experimental span { color: var(--text-primary); }

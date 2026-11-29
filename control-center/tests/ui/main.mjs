@@ -75,7 +75,8 @@ mockIPC(async (command, args) => {
       return 'Preparing semantic tokens\nAR fit step 28 / 800\n';
     case 'yuey_training_capabilities':
       return { base: 'q4_k_m',
-        request_settings: query.has('yuey-old-runtime') ? ['name', 'family'] : ['name', 'family', 'companion'],
+        request_settings: query.has('yuey-old-runtime') ? ['name', 'family'] : ['name', 'family', 'companion', 'lyrics', 'ar_seconds'],
+        lyrics: { ar_vram: { points: [{ positions: 1899, peak_gib: 3.39 }, { positions: 9999, peak_gib: 5.48 }, { positions: 14999, peak_gib: 7.18 }] } },
         storage: {
         teacher_storage: { cache: yueyMode, online: yueyMode },
         conditioning_storage: { cache: yueyMode, rolling: yueyMode, resident: yueyMode },
@@ -129,6 +130,8 @@ mockIPC(async (command, args) => {
           progress: { step: 28, target_steps: 800 },
           estimated_peak_disk_gib: 2.5, free_disk_gib: 42,
           dataset: [{ path: '/test/dataset/piano.wav', split: 'validation', caption: 'glitch hop, 88 bpm, D minor' }],
+          ...(args.request.ar_seconds && { ar_positions: 10060, estimated_ar_vram_gib: 5.5 }),
+          skipped: [{ path: '/test/dataset/intro.wav', seconds: 12.4, reason: 'shorter than the 30-second training window' }],
         } }];
         window.finishYueyTraining = () => {
           const run = yueyRuns[0];

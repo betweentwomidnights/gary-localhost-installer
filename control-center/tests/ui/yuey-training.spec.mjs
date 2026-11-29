@@ -65,11 +65,13 @@ test('Yuey always trains on the base model and never offers the companion', asyn
   await expect(page.getByText(/instrumental companion/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Train LoRA' }).click();
   await expect.poll(() => startRequest(page)).toMatchObject({ companion: 'none' });
+  expect(await startRequest(page)).not.toHaveProperty('ar_seconds');
 });
 
 test('An older Yuey runtime is sent no companion choice', async ({ page }) => {
   await startTraining(page, '&yuey-old-runtime');
   await expect(page.getByText(/instrumental companion/i)).toHaveCount(0);
+  await expect(page.getByText('train on full tracks')).toHaveCount(0);
   await page.getByRole('button', { name: 'Train LoRA' }).click();
   await expect.poll(() => startRequest(page)).toBeTruthy();
   expect(await startRequest(page)).not.toHaveProperty('companion');
@@ -116,4 +118,22 @@ test('Yuey learning rates are written like 2e-5 and sent as numbers', async ({ p
   await expect(page.getByText('decimal: 0.0001', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Train LoRA' }).click();
   await expect.poll(() => startRequest(page)).toMatchObject({ ar_lr: 0.0001, nar_lr: 0.00003 });
+});
+
+test('Yuey trains on full tracks and shows the planner memory and skipped recordings', async ({ page }) => {
+  await startTraining(page, '');
+  await page.getByText('train on full tracks').click();
+  const length = page.getByLabel('Full track length in seconds');
+  await expect(length).toHaveValue('240');
+  await expect(page.getByText(/About 5\.5 GiB of GPU memory for the planner/)).toBeVisible();
+  await length.fill('10');
+  await expect(page.getByText('Use 30 to 600 seconds.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Train LoRA' })).toBeDisabled();
+  await length.fill('300');
+  await expect(page.getByText(/About 6\.3 GiB/)).toBeVisible();
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect.poll(() => startRequest(page)).toMatchObject({ ar_seconds: 300, companion: 'none' });
+  await expect(page.getByText(/Estimated planner GPU memory 5\.5 GiB/)).toBeVisible();
+  await page.getByText('Skipped 1 recording').click();
+  await expect(page.getByText('intro.wav · 12 s · shorter than the 30-second training window')).toBeVisible();
 });
