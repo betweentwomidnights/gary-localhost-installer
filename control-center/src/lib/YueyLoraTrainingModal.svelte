@@ -87,13 +87,10 @@
   let teacher = $state("cache");
   let conditioning = $state("cache");
   let keepCaches = $state(false);
-  // Off: the style trains on the bare base and takes any request. Yuey before
-  // v0.3.5 cannot make that choice and always trains on the companion.
-  let onCompanion = $state(false);
+  // Every style trains on the base model; the plugin applies the instrumental
+  // adapter at inference when asked. Yuey before v0.3.5 can't skip the
+  // companion, so the choice is sent only to a runtime that lists it.
   let companionChoice = $derived(!!capabilities?.request_settings?.includes("companion"));
-  let companionLocked = $derived(!!capabilities && !companionChoice);
-  let usesCompanion = $derived(onCompanion || companionLocked);
-  let companionMissing = $derived(usesCompanion && status?.companion === false);
   let runSection: HTMLElement | undefined = $state();
   let logOutput: HTMLPreElement | undefined = $state();
   let latestLog = $state("");
@@ -315,7 +312,7 @@
         name: name.trim(), dataset: folder.trim(), trigger: trigger.trim(), window_seconds: windowSeconds,
         family, rank, ar_steps: arSteps, nar_steps: narSteps, ar_lr: arLr, nar_lr: narLr, kl_weight: kl,
         seed, eval_every: evalEvery, evaluation_scope: evalScope, keep_caches: keepCaches,
-        ...(companionChoice && { companion: onCompanion ? "instrumental" : "none" }),
+        ...(companionChoice && { companion: "none" }),
         ...(capabilities?.storage.teacher_storage[teacher]?.supported && { teacher_storage: teacher }),
         ...(capabilities?.storage.conditioning_storage[conditioning]?.supported && { conditioning_storage: conditioning }),
       } : undefined;
@@ -409,16 +406,6 @@
             <details>
               <summary>Advanced training</summary>
               <p class="meta">Default recipe from the Koan Sound run. Both experts use the same rank. NAR uses LoRA.</p>
-              <label class="check"><input type="checkbox" checked={usesCompanion} disabled={companionLocked}
-                onchange={(event) => onCompanion = event.currentTarget.checked} /> Train on the instrumental companion</label>
-              {#if companionLocked}
-                <p class="meta">This Yuey runtime always trains on the companion. Update Yuey to train on the base model.</p>
-              {:else}
-                <p class="meta">Off by default: the style learns from the base model and takes any request, instrumental or with lyrics. Turn this on if an instrumental style keeps adding vocals. The style then renders only instrumental requests.</p>
-              {/if}
-              {#if companionMissing}
-                <p class="warning">Download Yuey’s instrumental companion to train on it.</p>
-              {/if}
               <div class="grid">
                 <label class="field"><span>Window length (seconds)</span><input type="number" min="2" max="60" required bind:value={windowSeconds} /></label>
                 <label class="field"><span>Rank</span><input type="number" min="2" max="128" required bind:value={rank} /></label>
@@ -473,7 +460,7 @@
               <p class="meta">Preparation estimates peak disk use. By default registration releases temporary caches and keeps the selected adapters, metrics and logs.</p>
             </details>
             <div class="actions">
-              <button type="submit" class="primary" disabled={!canTrain || companionMissing || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
+              <button type="submit" class="primary" disabled={!canTrain || tracksFolder !== folder.trim() || tracks.length < 2 || pendingTracks > 0}>{startingTraining ? "Starting…" : "Train LoRA"}</button>
             </div>
           </fieldset>
         </form>
@@ -501,7 +488,7 @@
         {@const state = run.state}
         <div class="job-card">
           <h3>{run.request.name}</h3>
-          <p class="meta">{run.request.dataset} · {run.request.companion === "none" ? "base model" : "instrumental companion"}</p>
+          <p class="meta">{run.request.dataset}</p>
           <p role="status">{runStatus(run)}</p>
           {#if progress}
             {@const current = progress.phase_current ?? progress.step ?? progress.current ?? 0}

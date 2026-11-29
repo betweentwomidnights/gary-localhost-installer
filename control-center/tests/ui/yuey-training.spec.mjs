@@ -48,41 +48,28 @@ test('Yuey keeps history open while generation is running and enables training a
   await expect(page.getByRole('heading', { name: 'Prior run' })).toBeVisible();
 });
 
-async function startTraining(page, query, configure = async () => {}) {
+async function startTraining(page, query) {
   await page.goto(`/tests/ui/?yuey-training${query}`);
   await expect(page.getByRole('dialog')).toContainText('Q4_K_M');
   await page.getByLabel('LoRA name').fill('Koan test');
   await page.getByLabel('Dataset folder').fill('/test/dataset');
   await page.getByLabel('Dataset folder').press('Tab');
   await page.getByText('Advanced training', { exact: true }).click();
-  await configure(page.getByLabel('Train on the instrumental companion'));
 }
 
 const startRequest = (page) => page.evaluate(() =>
   window.testCalls.find((call) => call.command === 'yuey_training_action')?.args.request);
 
-test('Yuey trains on the base model unless the companion is ticked', async ({ page }) => {
-  await startTraining(page, '', async (companion) => {
-    await expect(companion).not.toBeChecked();
-    await companion.check();
-  });
+test('Yuey always trains on the base model and never offers the companion', async ({ page }) => {
+  await startTraining(page, '&yuey-no-companion');
+  await expect(page.getByText(/instrumental companion/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Train LoRA' }).click();
-  await expect.poll(() => startRequest(page)).toMatchObject({ companion: 'instrumental' });
-  await expect(page.getByText(/dataset · instrumental companion/)).toBeVisible();
+  await expect.poll(() => startRequest(page)).toMatchObject({ companion: 'none' });
 });
 
-test('Yuey blocks a companion run when the companion is not downloaded', async ({ page }) => {
-  await startTraining(page, '&yuey-no-companion', (companion) => companion.check());
-  await expect(page.getByText('Download Yuey’s instrumental companion to train on it.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Train LoRA' })).toBeDisabled();
-});
-
-test('An older Yuey runtime keeps the companion and sends no choice', async ({ page }) => {
-  await startTraining(page, '&yuey-old-runtime', async (companion) => {
-    await expect(companion).toBeChecked();
-    await expect(companion).toBeDisabled();
-  });
-  await expect(page.getByText(/Update Yuey to train on the base model/)).toBeVisible();
+test('An older Yuey runtime is sent no companion choice', async ({ page }) => {
+  await startTraining(page, '&yuey-old-runtime');
+  await expect(page.getByText(/instrumental companion/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Train LoRA' }).click();
   await expect.poll(() => startRequest(page)).toBeTruthy();
   expect(await startRequest(page)).not.toHaveProperty('companion');

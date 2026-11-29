@@ -41,12 +41,9 @@ prefers Q4_K_M to reduce VRAM use. Q8_0 remains available for generation.
    recipe starts with 30-second windows and rank 32, AR DoRA at 2e-5 for up to
    800 updates, NAR LoRA at 3e-5 for 400 updates, AR teacher KL 0.2, and heldout
    evaluations every 100 updates. Advanced settings are fixed for each run.
-   By default the style learns from the base model, so it takes any request,
-   instrumental or with lyrics. **Train on the instrumental companion**, under
-   advanced training, learns it on top of Yuey's instrumental adapter
-   instead, for an instrumental dataset whose style keeps adding vocals. That
-   style then renders only instrumental requests. The choice needs Yuey
-   v0.3.5 or newer; an older runtime always trains on the companion.
+   The style learns from the base model, so it takes any request; the plugin's
+   instrumental toggle applies Yuey's instrumental adapter at inference, as for
+   any style. (Yuey before v0.3.5 always trained on that adapter instead.)
 4. Use **Stop and checkpoint** and **Continue run** to resume the same run from
    **Run history**. Completed runs automatically register the selected AR/NAR
    pair and the LoRA's dice-button prompts.
@@ -66,10 +63,10 @@ Clients can refresh `GET /loras` on Yuey's service port or
 `GET /yuey/loras` through the paired listener. Use each entry's `name` as
 the lookup key, `training.name` as its display label, and
 `training.prompts` for prompts. Send the adapter as a `render_loras`
-entry. A style whose `training.companion` is an object was trained on the
-companion: send it only with instrumental requests, and Yuey attaches the
-companion first. A style whose `training.companion` is `null` takes ordinary
-requests.
+entry. A style whose `training.companion` is `null` takes ordinary requests.
+Early styles, whose `training.companion` is an object, were trained on the
+instrumental adapter: send those only with instrumental requests, and Yuey
+attaches the adapter first.
 
 ## Local runtime development
 
