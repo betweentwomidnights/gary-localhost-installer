@@ -39,6 +39,7 @@ mod sa3_models;
 mod sa3_prompts;
 mod sa3_runtime;
 mod sa3_training;
+mod yuey_loras;
 mod yuey_training;
 mod native_start;
 mod service_manager;
@@ -5776,6 +5777,10 @@ pub fn run() {
             yuey_training::yuey_training_capabilities,
             yuey_training::yuey_training_action,
             yuey_training::yuey_dataset_tracks,
+            yuey_loras::yuey_lora_state,
+            yuey_loras::yuey_import_lora,
+            yuey_loras::yuey_update_lora,
+            yuey_loras::yuey_prepare_loras,
             yuey_training::yuey_dataset_sidecars,
             yuey_training::yuey_save_dataset_sidecars,
             yuey_training::yuey_autolabel_availability,

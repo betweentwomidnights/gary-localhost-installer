@@ -54,6 +54,16 @@ const yueySidecars = ['drums.flac', 'piano.wav'].map((name) => ({
   audioPath: `/test/dataset/${name}`, relativePath: name, sidecarPath: `/test/dataset/${name.replace(/\.\w+$/, '.txt')}`,
   content: 'glitch hop, 88 bpm, D minor', exists: true, jsonSidecarExists: false,
 }));
+let yueyStyles = [
+  { id: 'style_kev_4030', name: 'kev', kind: 'trained', adapter: '/models/yuey/style_kev_4030-F32-LoRA.gguf', prompts: 23,
+    instrumental: true, requiresCompanion: true, import: null },
+  { id: 'old-import', name: 'old-import', kind: 'imported', adapter: '/models/yuey/old-import-F32-LoRA.gguf', prompts: 1,
+    instrumental: true, requiresCompanion: false,
+    import: { id: 'old-import', name: 'old-import', sources: [{ expert: 'any', path: '/loras/old.safetensors', config: null, strength: 1 }],
+      prompts: ['old prompt'], instrumental: true, converterSha256: 'older', error: null } },
+];
+const yueyLoraState = () => structuredClone({ styles: yueyStyles, adaptersDir: '/models/yuey',
+  converterSha256: query.has('no-converter') ? null : 'current' });
 let yueyAutolabel = { status: '', phase: '', message: '', total: 0, done: 0, currentPath: '', style: '', error: null, pid: null };
 window.testCalls = [];
 mockIPC(async (command, args) => {
@@ -74,6 +84,29 @@ mockIPC(async (command, args) => {
       return yueySidecars.map(({ relativePath, content }) => ({ name: relativePath, caption: content || null }));
     case 'yuey_dataset_sidecars':
       return yueySidecars;
+    case 'yuey_lora_state':
+      return yueyLoraState();
+    case 'yuey_import_lora': {
+      const { request } = args;
+      if (yueyStyles.some((style) => style.id === request.name)) throw `A Yuey LoRA named ${request.name} already exists. Choose another name.`;
+      yueyStyles.push({ id: request.name, name: request.name, kind: 'imported', adapter: `/models/yuey/${request.name}-F32-LoRA.gguf`,
+        prompts: request.prompts.filter((p) => p.trim()).length, instrumental: request.instrumental, requiresCompanion: false,
+        import: { id: request.name, name: request.name, sources: request.sources, prompts: request.prompts.filter((p) => p.trim()),
+          instrumental: request.instrumental, converterSha256: 'current', error: null } });
+      return yueyLoraState();
+    }
+    case 'yuey_update_lora': {
+      const style = yueyStyles.find((item) => item.id === args.id);
+      if (args.change.action === 'remove') yueyStyles = yueyStyles.filter((item) => item !== style);
+      if (args.change.action === 'strengths') {
+        for (const source of style.import.sources) source.strength = args.change.values[source.expert] ?? source.strength;
+        style.import.converterSha256 = 'current';
+      }
+      return yueyLoraState();
+    }
+    case 'yuey_prepare_loras':
+      for (const style of yueyStyles) if (style.import) style.import.converterSha256 = 'current';
+      return yueyLoraState();
     case 'yuey_save_dataset_sidecars':
       for (const { audioPath, content } of args.sidecars) {
         const entry = yueySidecars.find((item) => item.audioPath === audioPath);
@@ -166,4 +199,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras') } });

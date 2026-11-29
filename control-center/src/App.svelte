@@ -23,6 +23,7 @@
   import Sa3LoraModal from "./lib/Sa3LoraModal.svelte";
   import Sa3LoraTrainingModal from "./lib/Sa3LoraTrainingModal.svelte";
   import YueyLoraTrainingModal from "./lib/YueyLoraTrainingModal.svelte";
+  import YueyLoraModal from "./lib/YueyLoraModal.svelte";
   import MigrationModal from "./lib/MigrationModal.svelte";
   import RuntimeGroupPanel from "./lib/RuntimeGroupPanel.svelte";
   import { runtimeGroupLabel } from "./lib/runtimeGroups";
@@ -259,6 +260,7 @@
   let sa3LoraModalOpen = $state(false);
   let sa3LoraTrainingModalOpen = $state(false);
   let yueyLoraTrainingModalOpen = $state(false);
+  let yueyLoraModalOpen = $state(false);
 
   // Right panel can show either logs or the model panel for a service
   let rightPanel: "logs" | "models" = $state("logs");
@@ -906,6 +908,7 @@
   let selectedService = $derived(services.find((s) => s.id === selectedServiceId) ?? null);
   let careyService = $derived(services.find((s) => s.id === "carey") ?? null);
   let sa3Service = $derived(services.find((s) => s.id === "sa3") ?? null);
+  let yueyService = $derived(services.find((s) => s.id === "yuey") ?? null);
 </script>
 
 <main>
@@ -958,6 +961,10 @@
         onTrainCareyAce={showCareyAceTraining}
         onManageSa3Loras={showSa3Loras}
         onTrainSa3Lora={showSa3LoraTraining}
+        onManageYueyLoras={() => {
+          selectService("yuey");
+          yueyLoraModalOpen = true;
+        }}
         onTrainYueyLora={() => {
           selectService("yuey");
           yueyLoraTrainingModalOpen = true;
@@ -1172,6 +1179,12 @@
     serviceEnvExists={(sa3Service?.runtime === "native" || sa3Service?.python_retired ? sa3Service?.native_runtime_installed : sa3Service?.env_exists) ?? false}
     serviceRuntime={sa3Service?.python_retired ? "native" : sa3Service?.runtime ?? "python"}
     onClose={closeSa3LoraTraining}
+  />
+  <YueyLoraModal
+    open={yueyLoraModalOpen}
+    serviceStatus={yueyService?.status ?? "stopped"}
+    pendingRestart={storageInfo?.pendingRestart ?? false}
+    onClose={() => yueyLoraModalOpen = false}
   />
   <YueyLoraTrainingModal
     open={yueyLoraTrainingModalOpen}

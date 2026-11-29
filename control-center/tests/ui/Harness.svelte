@@ -6,9 +6,10 @@
   import ServiceRow from '../../src/lib/ServiceRow.svelte';
   import Sa3DatasetSidecarModal from '../../src/lib/Sa3DatasetSidecarModal.svelte';
   import YueyLoraTrainingModal from '../../src/lib/YueyLoraTrainingModal.svelte';
+  import YueyLoraModal from '../../src/lib/YueyLoraModal.svelte';
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  let { serviceId, controls, showRow, initialService, captioning, yueyTraining } = $props();
+  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras } = $props();
   let service = $state(initialService);
   onMount(() => {
     const listener = listen('services-updated', (event) => service = event.payload[0]);
@@ -21,7 +22,9 @@
     configuredRoot: null, configPath: `${root}/settings.json`, pendingRestart: false, usingLegacyDefault: false, defaultRootIsLegacy: false };
 </script>
 
-{#if yueyTraining}
+{#if yueyLoras}
+  <YueyLoraModal open={true} serviceStatus={yueyLoras === 'running' ? 'running' : 'stopped'} onClose={noop} />
+{:else if yueyTraining}
   <YueyLoraTrainingModal open={true} onClose={noop} onShowModels={noop} />
 {:else if captioning}
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
