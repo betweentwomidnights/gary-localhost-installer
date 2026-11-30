@@ -93,6 +93,7 @@ pub struct ServiceManager {
     /// Native tools such as training/conversion also hold bundle files open.
     /// Keep those users visible to installation and storage maintenance.
     native_workloads: HashMap<String, HashMap<String, String>>,
+    pub(crate) yuey_training: Option<crate::yuey_training::Session>,
     library_workloads: HashMap<(String, String), gary4local_core::lora_library::Lease>,
     /// Model preparation may replace weights. Keep launches and native tools
     /// from opening them between the preflight check and the final hash check.
@@ -183,6 +184,7 @@ impl ServiceManager {
             errors: HashMap::new(),
             build_statuses: HashMap::new(),
             native_workloads: HashMap::new(),
+            yuey_training: None,
             library_workloads: HashMap::new(),
             native_model_mutations: HashMap::new(),
             shared_runtime_mutations: HashMap::new(),
@@ -432,6 +434,12 @@ impl ServiceManager {
         }
     }
 
+    pub(crate) fn has_native_workload(&self, service_id: &str, job: &str) -> bool {
+        self.native_dir_for(service_id)
+            .and_then(|dir| self.native_workloads.get(dir.to_string_lossy().as_ref()))
+            .is_some_and(|jobs| jobs.contains_key(job))
+    }
+
     pub fn begin_native_model_mutation(
         &mut self,
         service_id: &str,
@@ -533,6 +541,23 @@ impl ServiceManager {
             }
         }
         Ok(launch)
+    }
+
+    fn yuey_training_configuration(&self, install: &NativeInstall) -> Result<serde_json::Value, String> {
+        let models = self.models_dir();
+        let encoding = crate::yuey_launch_encoding(&models, &install.dir);
+        crate::yuey_training::configuration(
+            &self.repo_root, &install.dir, &crate::model_manager::yuey_models_dir_in(&models),
+            &install.backend, encoding.as_deref(),
+        )
+    }
+
+    pub(crate) fn yuey_training_context(&self) -> Result<(NativeLaunch, serde_json::Value), String> {
+        let service = self.find_service("yuey").ok_or("Yuey is unavailable in this build")?;
+        let install = self.native_install(service).ok_or("Install Yuey's native runtime first.")?;
+        let config = self.yuey_training_configuration(&install)?;
+        let launch = self.native_launch(service, &install, None)?;
+        Ok((launch, config))
     }
 
     /// The service's env with every template resolved except
@@ -1145,6 +1170,14 @@ impl ServiceManager {
 
     fn start_blocker(&self, svc: &ServiceDef) -> Option<String> {
         if let Some(reason) = self.storage_change_blocker() { return Some(reason); }
+        if svc.id == "yuey" {
+            if self.has_native_workload("yuey", crate::yuey_training::TRAINING) {
+                return Some("is waiting for Yuey training to finish".into());
+            }
+            if self.has_native_workload("yuey", crate::yuey_training::CAPTION) {
+                return Some("is waiting for Yuey auto-labeling to finish".into());
+            }
+        }
         if let Some(error) = self.migrations.get(&svc.id).and_then(|state| state.error.as_ref()) {
             return Some(format!("cannot use this profile's native selection: {error}"));
         }
@@ -2346,6 +2379,28 @@ mod tests {
         let info = manager.get_service_info().into_iter().find(|info| info.id == "yuey").unwrap();
         assert!(!info.migration_complete);
         assert_eq!(info.start_blocker, crate::yuey_missing_models(&manager.models_dir()));
+        assert!(manager.yuey_training_context().is_err(), "inference can launch without trainers");
+        #[cfg(any(windows, target_os = "linux"))]
+        {
+            for tool in ["yue2-train-run", "yue2-ar-train", "yue2-train", "yue2-score",
+                "yue2-transcribe", "yue2-semantic-tokenize", "yue2-vae-encode"] {
+                std::fs::write(native_dir.join(format!("{tool}{}", std::env::consts::EXE_SUFFIX)), b"fixture").unwrap();
+            }
+            let models = manager.models_dir().join("yuey");
+            std::fs::create_dir_all(&models).unwrap();
+            for model in crate::model_manager::yuey_files("yuey::shared").unwrap()
+                .into_iter().chain(crate::model_manager::yuey_files("yuey::Q4_K_M").unwrap()) {
+                std::fs::write(models.join(model), b"fixture").unwrap();
+            }
+            let (trainer, config) = manager.yuey_training_context().unwrap();
+            assert_eq!(trainer.program, install.executable("yue2-server.exe"));
+            assert_eq!(config["device"], "cuda");
+            assert_eq!(config["models"]["base"], models.join("yue2-3.6B-v1.0-Q4_K_M.gguf").to_str().unwrap());
+            assert_eq!(config["models"]["transcriber"], models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf").to_str().unwrap());
+            let saved = crate::yuey_training::write_configuration(&root, &config).unwrap();
+            let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(saved).unwrap()).unwrap();
+            assert_eq!(saved, config);
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 

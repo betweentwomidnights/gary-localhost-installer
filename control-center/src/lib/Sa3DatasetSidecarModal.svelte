@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import { yueyCaptionStyle, yueyCaptionUsable, yueyStarterCaption } from "./yueyCaptions";
 
   interface Sa3DatasetSidecarEntry {
     audioPath: string;
@@ -8,10 +9,14 @@
     content: string;
     exists: boolean;
     jsonSidecarExists: boolean;
+    // Yuey only: the recording's lyrics, from <stem>.lyrics.txt beside it.
+    lyrics?: string;
+    lyricsPath?: string;
   }
 
   interface DraftEntry extends Sa3DatasetSidecarEntry {
     originalContent: string;
+    originalLyrics: string;
   }
 
   interface Sa3DatasetSidecarSaveResult {
@@ -53,26 +58,39 @@
     | "acestep-5Hz-lm-1.7B"
     | "acestep-5Hz-lm-4B";
 
+  // One editor for both trainers. Yuey reads the same one-line .txt sidecars,
+  // but needs an explicit tempo and key in each, and has no labeled style.
   let {
     open,
     datasetPath,
     onClose,
+    service = "sa3",
   }: {
     open: boolean;
     datasetPath: string;
     onClose: () => void;
+    service?: "sa3" | "yuey";
   } = $props();
+
+  const isYuey = $derived(service === "yuey");
+  const commands = $derived(isYuey
+    ? { list: "yuey_dataset_sidecars", save: "yuey_save_dataset_sidecars", state: "yuey_autolabel_state",
+        start: "yuey_start_autolabel", cancel: "yuey_cancel_autolabel", availability: "yuey_autolabel_availability" }
+    : { list: "get_sa3_dataset_sidecars", save: "save_sa3_dataset_sidecars", state: "get_sa3_autolabel_state",
+        start: "start_sa3_autolabel", cancel: "cancel_sa3_autolabel", availability: "get_sa3_autolabel_availability" });
 
   // BPM and key are stripped from the dice pool and re-added by the plugin from its
   // own dropdowns, so either style trains fine. Bare is the default because it matches
   // what gary4juce appends at inference.
   const barePrompt = "technical death metal, 145 bpm, C minor";
+  const yueyPrompt = yueyStarterCaption;
   const labeledPrompt =
     "TrackType: Music, VocalType: Instrumental, Genre: technical death metal, Mood: absurd, BPM: 145, Key: C minor";
 
   let entries: DraftEntry[] = $state([]);
   let selectedIndex = $state(0);
-  let templateText = $state(barePrompt);
+  // svelte-ignore state_referenced_locally
+  let templateText = $state(service === "yuey" ? yueyPrompt : barePrompt);
   let promptStyle = $state<PromptStyle>("bare");
   let captionLmModel = $state<CaptionLmModel>("acestep-5Hz-lm-1.7B");
   let showStyleInfo = $state(false);
@@ -128,6 +146,17 @@
     }
   }
 
+  // What the plugin's dice roll for this caption: the style alone. The trigger
+  // word is the user's to type, and the plugin sets tempo and key itself.
+  function yueyDicePrompt(text: string): string {
+    const style = yueyCaptionStyle(text);
+    return style ? `${style}.` : "";
+  }
+
+  function captionReady(text: string): boolean {
+    return isYuey ? yueyCaptionUsable(text) : !!text.trim();
+  }
+
   // Switch the fill style. Swap the starter text too, but only when it's still one of
   // the known examples, so a user's hand-edited prompt is never clobbered.
   function setPromptStyle(style: PromptStyle) {
@@ -161,6 +190,7 @@
     error = null;
     clearNote();
     try {
+      // The analysis tool ships with SA3's runtime and serves both trainers.
       const result = await invoke<Sa3MetadataSuggestion>("suggest_sa3_track_metadata", {
         datasetPath,
         audioPath: entry.audioPath,
@@ -182,7 +212,7 @@
   }
 
   function toDrafts(items: Sa3DatasetSidecarEntry[]): DraftEntry[] {
-    return items.map((item) => ({ ...item, originalContent: item.content }));
+    return items.map((item) => ({ ...item, lyrics: item.lyrics ?? "", originalContent: item.content, originalLyrics: item.lyrics ?? "" }));
   }
 
   // silent: refresh entries without the loading state or clearing error/notes — used
@@ -195,7 +225,7 @@
       clearNote();
     }
     try {
-      const result = await invoke<Sa3DatasetSidecarEntry[]>("get_sa3_dataset_sidecars", {
+      const result = await invoke<Sa3DatasetSidecarEntry[]>(commands.list, {
         datasetPath,
       });
       entries = toDrafts(result);
@@ -222,7 +252,7 @@
 
   async function refreshAutolabelState() {
     try {
-      const state = await invoke<Sa3AutolabelState>("get_sa3_autolabel_state");
+      const state = await invoke<Sa3AutolabelState>(commands.state);
       autolabelState = state;
       const running = state.status === "starting" || state.status === "running";
       const terminal = ["completed", "cancelled", "failed"].includes(state.status);
@@ -261,7 +291,7 @@
     autolabelAvailable = false;
     try {
       const availability = await invoke<Sa3AutolabelAvailability>(
-        "get_sa3_autolabel_availability",
+        commands.availability,
         { captionLmModel }
       );
       if (requestedModel !== captionLmModel) return;
@@ -281,7 +311,7 @@
   async function initAutolabel() {
     await refreshAutolabelAvailability();
     try {
-      autolabelState = await invoke<Sa3AutolabelState>("get_sa3_autolabel_state");
+      autolabelState = await invoke<Sa3AutolabelState>(commands.state);
       if (autolabelState.status === "starting" || autolabelState.status === "running") {
         lastAutolabelDone = autolabelState.done; // resume without yanking focus to an old finish
         startAutolabelPolling();
@@ -306,11 +336,9 @@
     }
     lastAutolabelDone = 0;
     try {
-      autolabelState = await invoke<Sa3AutolabelState>("start_sa3_autolabel", {
-        datasetPath,
-        style: promptStyle,
-        captionLmModel,
-      });
+      autolabelState = await invoke<Sa3AutolabelState>(commands.start, isYuey
+        ? { datasetPath, captionLmModel }
+        : { datasetPath, style: promptStyle, captionLmModel });
       startAutolabelPolling();
     } catch (e) {
       error = describeError(e);
@@ -319,7 +347,7 @@
 
   async function cancelAutolabel() {
     try {
-      autolabelState = await invoke<Sa3AutolabelState>("cancel_sa3_autolabel");
+      autolabelState = await invoke<Sa3AutolabelState>(commands.cancel);
     } catch (e) {
       error = describeError(e);
     }
@@ -370,8 +398,11 @@
     await saveSidecars();
   }
 
+  const lyricsChanged = (entry: DraftEntry) => isYuey && (entry.lyrics ?? "") !== entry.originalLyrics;
+  const changedEntry = (entry: DraftEntry) => entry.content !== entry.originalContent || lyricsChanged(entry);
+
   async function saveSidecars() {
-    const changed = entries.filter((entry) => entry.content !== entry.originalContent);
+    const changed = entries.filter(changedEntry);
     if (!changed.length) {
       note = "no changes to save";
       noteContext = "save";
@@ -382,11 +413,12 @@
     error = null;
     clearNote();
     try {
-      const result = await invoke<Sa3DatasetSidecarSaveResult>("save_sa3_dataset_sidecars", {
+      const result = await invoke<Sa3DatasetSidecarSaveResult>(commands.save, {
         datasetPath,
         sidecars: changed.map((entry) => ({
           audioPath: entry.audioPath,
           content: entry.content,
+          ...(lyricsChanged(entry) && { lyrics: entry.lyrics }),
         })),
       });
       entries = toDrafts(result.entries);
@@ -410,11 +442,14 @@
 
   let selectedEntry = $derived(entries[selectedIndex] ?? null);
   let dirtyCount = $derived(
-    entries.filter((entry) => entry.content !== entry.originalContent).length
+    entries.filter(changedEntry).length
   );
-  let captionedCount = $derived(entries.filter((entry) => entry.content.trim()).length);
+  let captionedCount = $derived(entries.filter((entry) => captionReady(entry.content)).length);
   let selectedDicePrompt = $derived(
-    selectedEntry ? dicePromptFromCaption(selectedEntry.content) : ""
+    !selectedEntry ? "" : isYuey ? yueyDicePrompt(selectedEntry.content) : dicePromptFromCaption(selectedEntry.content)
+  );
+  let selectedNeedsTempoKey = $derived(
+    isYuey && !!selectedEntry?.content.trim() && !yueyCaptionUsable(selectedEntry.content)
   );
   let autolabelRunning = $derived(
     !!autolabelState &&
@@ -437,7 +472,7 @@
         ? `Download the ACE-Step ${captionerLabel(captionLmModel)} captioner from Carey → Models first.`
         : dirtyCount
           ? "Save or discard unsaved sidecar changes before auto-labeling."
-          : "Auto-label every track's genre, BPM and key (overwrites existing sidecars). Runs the Carey caption model."
+          : `Auto-label every ${isYuey ? "recording" : "track"}'s genre, BPM and key (overwrites existing sidecars). Runs the Carey caption model.`
   );
 
   $effect(() => {
@@ -473,8 +508,8 @@
     <div class="sidecar-modal" role="dialog" aria-modal="true" aria-labelledby="sidecar-title">
       <div class="header">
         <div>
-          <div class="eyebrow">optional dataset prompts</div>
-          <div class="title" id="sidecar-title">edit SA3 text sidecars</div>
+          <div class="eyebrow">{isYuey ? "dataset captions" : "optional dataset prompts"}</div>
+          <div class="title" id="sidecar-title">edit {isYuey ? "Yuey" : "SA3"} text sidecars</div>
         </div>
         <div class="header-actions">
           <button type="button" onclick={() => loadSidecars()} disabled={loading || saving || autolabelRunning}>refresh</button>
@@ -483,10 +518,15 @@
       </div>
 
       <div class="body">
-        Give each audio file an optional same-name `.txt` file, such as `song.wav` and `song.txt`. Everything in the text file is used as that track's prompt.
+        {#if isYuey}
+          Give each WAV or FLAC recording a same-name `.txt` caption, such as `song.wav` and `song.txt`, with genre tags, a tempo and a major or minor key. Yuey needs the tempo and the key to transcribe each recording, and uses the genre tags as its style.
+        {:else}
+          Give each audio file an optional same-name `.txt` file, such as `song.wav` and `song.txt`. Everything in the text file is used as that track's prompt.
+        {/if}
       </div>
 
       <div class="template-band">
+        {#if !isYuey}
         <div class="style-row">
           <span>prompt style</span>
           <div class="style-toggle">
@@ -500,8 +540,9 @@
             Personally I just use barebones — <code>genre, 145 bpm, C minor</code>. The official SA3 repo recommends a labeled style — <code>BPM: 145, Key: C minor</code> — see the <button type="button" class="reference-link" onclick={() => void openReference("prompting")}>official SA3 prompting guide</button>. Either trains fine: BPM and key are stripped from the dice pool and the plugin re-adds them from its own dropdowns.
           </small>
         {/if}
+        {/if}
         <label class="template-field">
-          <span>editable starter prompt — {promptStyle === "bare" ? "barebones" : "official SA3"} style</span>
+          <span>editable starter prompt{isYuey ? "" : ` — ${promptStyle === "bare" ? "barebones" : "official SA3"} style`}</span>
           <textarea rows="2" bind:value={templateText}></textarea>
         </label>
         <div class="template-actions">
@@ -546,7 +587,9 @@
             {#if autolabelRunning}
               {autolabelState?.message || "Auto-labeling…"}
             {:else}
-              {noteContext === "fill" && note ? note : `${captionedCount} of ${entries.length} tracks have prompt text`}
+              {noteContext === "fill" && note ? note : isYuey
+                ? `${captionedCount} of ${entries.length} recordings have a usable caption`
+                : `${captionedCount} of ${entries.length} tracks have prompt text`}
             {/if}
           </span>
         </div>
@@ -575,11 +618,13 @@
                 onclick={() => selectTrack(index)}
               >
                 <span class="track-name">{entry.relativePath}</span>
-                <span class:filled={!!entry.content.trim()} class="track-state">
+                <span class:filled={captionReady(entry.content)} class="track-state">
                   {#if index === analyzingIndex}
                     <span class="spinner" aria-label="analyzing"></span>
+                  {:else if isYuey && entry.content.trim() && !yueyCaptionUsable(entry.content)}
+                    bpm/key?
                   {:else}
-                    {entry.content.trim() ? "txt" : "none"}
+                    {entry.content.trim() ? "txt" : "none"}{isYuey && entry.lyrics?.trim() ? " · lyrics" : ""}
                   {/if}
                 </span>
               </button>
@@ -602,9 +647,12 @@
                 {/if}
 
                 <label class="prompt-field">
-                  <span>literal text-sidecar prompt</span>
-                  <textarea rows="3" bind:value={selectedEntry.content} placeholder="Leave blank to train without a per-track prompt." disabled={autolabelRunning}></textarea>
+                  <span>{isYuey ? "caption" : "literal text-sidecar prompt"}</span>
+                  <textarea rows="3" bind:value={selectedEntry.content} placeholder={isYuey ? `Genre tags, a tempo and a key, such as ${yueyPrompt}.` : "Leave blank to train without a per-track prompt."} disabled={autolabelRunning}></textarea>
                 </label>
+                {#if selectedNeedsTempoKey}
+                  <div class="warning">Yuey needs a tempo such as `88 bpm` (20 to 400) and a key such as `D minor` in this caption.</div>
+                {/if}
                 <div class="metadata-assist">
                   <button type="button" class="assist-button" onclick={suggestBpmKey} disabled={suggesting || saving || autolabelRunning}>
                     {suggesting ? "analyzing…" : "suggest bpm / key"}
@@ -614,10 +662,22 @@
                 <div class="dice-preview">
                   <span>dice button result</span>
                   <div>{selectedDicePrompt || "not added to the LoRA prompt pool"}</div>
-                  {#if selectedEntry.content.trim() !== selectedDicePrompt}
+                  {#if isYuey}
+                    {#if selectedDicePrompt}
+                      <small>The tempo and key are left out: the plugin sets them from its own controls. Type the trigger word yourself to call up the style.</small>
+                    {/if}
+                  {:else if selectedEntry.content.trim() !== selectedDicePrompt}
                     <small>Trailing BPM and key tags are omitted — the plugin adds those from its own dropdowns.</small>
                   {/if}
                 </div>
+                {#if isYuey}
+                  <label class="prompt-field">
+                    <span>lyrics (optional)</span>
+                    <textarea rows="8" bind:value={selectedEntry.lyrics} disabled={autolabelRunning}
+                      placeholder={"[Verse]\nthe recording's sung words, one line each\n\n[Chorus]\n..."}></textarea>
+                  </label>
+                  <small class="lyrics-note">Saved as {selectedEntry.lyricsPath ?? "a .lyrics.txt beside the recording"}. Put each section tag, like [Verse] or [Chorus], on its own line, as you would in a lyrics request. A recording with lyrics trains as vocal music; leave this empty for an instrumental one. Auto-label never changes lyrics.</small>
+                {/if}
               </div>
 
               <div class="track-actions">
@@ -1012,6 +1072,14 @@
   .dice-preview small {
     color: var(--text-secondary);
     font: 10px/1.4 var(--font-mono);
+  }
+
+  .lyrics-note {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    line-height: 1.4;
   }
 
   .track-actions {

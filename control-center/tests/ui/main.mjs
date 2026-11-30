@@ -44,10 +44,125 @@ function serviceInfo() {
     start_blocker: sharedMissing ? 'download the required shared components' : !legacy && !selected && ready.length > 1 ? 'choose a precision and click Use in Models: multiple generation precisions are downloaded' : null };
 }
 const downloads = [];
+let yueyGenerationRunning = query.has('yuey-generation-running');
+let yueyRuns = yueyGenerationRunning ? [{
+  id: 'prior', active: false, request: { name: 'Prior run', dataset: '/test/dataset' },
+  state: { status: 'ready', stage: 'dataset-review' },
+}] : [];
+const yueyMode = { supported: true, trade_off: 'Tested mode' };
+const yueySidecars = ['drums.flac', 'piano.wav'].map((name) => ({
+  audioPath: `/test/dataset/${name}`, relativePath: name, sidecarPath: `/test/dataset/${name.replace(/\.\w+$/, '.txt')}`,
+  content: 'glitch hop, 88 bpm, D minor', exists: true, jsonSidecarExists: false,
+  lyrics: query.has('yuey-lyrics') && name === 'piano.wav' ? '[Verse]\nla la' : '',
+  lyricsPath: `/test/dataset/${name.replace(/\.\w+$/, '.lyrics.txt')}`,
+}));
+let yueyStyles = [
+  { id: 'style_kev_4030', name: 'kev', kind: 'trained', adapter: '/models/yuey/style_kev_4030-F32-LoRA.gguf', prompts: 2,
+    promptList: ['kev. Breakbeat.', 'kev. Acoustic.'], instrumental: true, requiresCompanion: true, import: null },
+  { id: 'old-import', name: 'old-import', kind: 'imported', adapter: '/models/yuey/old-import-F32-LoRA.gguf', prompts: 1,
+    promptList: ['old prompt'], instrumental: true, requiresCompanion: false,
+    import: { id: 'old-import', name: 'old-import', sources: [{ expert: 'any', path: '/loras/old.safetensors', config: null, strength: 1 }],
+      prompts: ['old prompt'], instrumental: true, converterSha256: 'older', error: null } },
+];
+const yueyLoraState = () => structuredClone({ styles: yueyStyles, adaptersDir: '/models/yuey',
+  converterSha256: query.has('no-converter') ? null : 'current' });
+let yueyAutolabel = { status: '', phase: '', message: '', total: 0, done: 0, currentPath: '', style: '', error: null, pid: null };
 window.testCalls = [];
 mockIPC(async (command, args) => {
   window.testCalls.push({ command, args });
   switch (command) {
+    case 'yuey_training_status':
+      return { running: yueyGenerationRunning, configured: true, supervising: yueyRuns.some((run) => run.active), supervisingId: yueyRuns.find((run) => run.active)?.id, captioning: false, runs: yueyRuns, device: 'cuda', companion: !query.has('yuey-no-companion') };
+    case 'yuey_training_delete_run':
+      yueyRuns = yueyRuns.filter((run) => run.id !== args.id);
+      return null;
+    case 'yuey_training_log':
+      return 'Preparing semantic tokens\nAR fit step 28 / 800\n';
+    case 'yuey_training_capabilities':
+      return { base: 'q4_k_m',
+        request_settings: query.has('yuey-old-runtime') ? ['name', 'family'] : ['name', 'family', 'companion', 'lyrics', 'ar_seconds'],
+        lyrics: { ar_vram: { points: [{ positions: 1899, peak_gib: 3.39 }, { positions: 9999, peak_gib: 5.48 }, { positions: 14999, peak_gib: 7.18 }] } },
+        storage: {
+        teacher_storage: { cache: yueyMode, online: yueyMode },
+        conditioning_storage: { cache: yueyMode, rolling: yueyMode, resident: yueyMode },
+      } };
+    case 'yuey_dataset_tracks':
+      return yueySidecars.map(({ relativePath, content, lyrics }) => ({ name: relativePath, caption: content || null, lyrics: !!lyrics.trim() }));
+    case 'yuey_dataset_sidecars':
+      return yueySidecars;
+    case 'yuey_lora_state':
+      return yueyLoraState();
+    case 'yuey_import_lora': {
+      const { request } = args;
+      if (yueyStyles.some((style) => style.id === request.name)) throw `A Yuey LoRA named ${request.name} already exists. Choose another name.`;
+      yueyStyles.push({ id: request.name, name: request.name, kind: 'imported', adapter: `/models/yuey/${request.name}-F32-LoRA.gguf`,
+        prompts: request.prompts.filter((p) => p.trim()).length, promptList: request.prompts.filter((p) => p.trim()),
+        instrumental: request.instrumental, requiresCompanion: false,
+        import: { id: request.name, name: request.name, sources: request.sources, prompts: request.prompts.filter((p) => p.trim()),
+          instrumental: request.instrumental, converterSha256: 'current', error: null } });
+      return yueyLoraState();
+    }
+    case 'yuey_install_gguf': {
+      const { request } = args;
+      yueyStyles.push({ id: request.name, name: request.name, kind: 'trained', adapter: `/models/yuey/${request.name}-F32-LoRA.gguf`,
+        prompts: 11, promptList: [], instrumental: false, requiresCompanion: false,
+        import: { id: request.name, name: request.name, sources: [{ expert: 'gguf', path: request.path, config: null, strength: 1 }],
+          prompts: [], instrumental: false, converterSha256: null, error: null, copied: true } });
+      return yueyLoraState();
+    }
+    case 'yuey_update_lora': {
+      const style = yueyStyles.find((item) => item.id === args.id);
+      if (args.change.action === 'remove') yueyStyles = yueyStyles.filter((item) => item !== style);
+      if (args.change.action === 'prompts') {
+        style.promptList = args.change.prompts.map((p) => p.trim()).filter(Boolean);
+        style.prompts = style.promptList.length;
+      }
+      if (args.change.action === 'strengths') {
+        for (const source of style.import.sources) source.strength = args.change.values[source.expert] ?? source.strength;
+        style.import.converterSha256 = 'current';
+      }
+      return yueyLoraState();
+    }
+    case 'yuey_prepare_loras':
+      for (const style of yueyStyles) if (style.import) style.import.converterSha256 = 'current';
+      return yueyLoraState();
+    case 'yuey_save_dataset_sidecars':
+      for (const { audioPath, content, lyrics } of args.sidecars) {
+        const entry = yueySidecars.find((item) => item.audioPath === audioPath);
+        entry.content = content.trim();
+        entry.exists = !!entry.content;
+        if (lyrics !== undefined) entry.lyrics = lyrics.trim();
+      }
+      return { saved: args.sidecars.filter(({ content }) => content.trim()).length, removed: 0, entries: yueySidecars };
+    case 'yuey_autolabel_availability':
+      return { available: true, careyBuilt: true, captionerDownloaded: true, blocker: null };
+    case 'yuey_autolabel_state':
+      return yueyAutolabel;
+    case 'yuey_start_autolabel':
+      for (const entry of yueySidecars) entry.content = 'breakbeat, 92 bpm, E minor';
+      yueyAutolabel = { status: 'completed', phase: 'done', message: 'Auto-labeled 2 recordings', total: 2, done: 2, currentPath: '', style: '', error: null, pid: null };
+      return yueyAutolabel;
+    case 'yuey_training_action':
+      if (args.action === 'start') {
+        yueyRuns = [{ id: 'test', active: true, request: args.request, state: {
+          status: 'running', stage: 'ar-fit', examples: 4, train_examples: 2, validation_examples: 2, excluded: 0,
+          progress: { step: 28, target_steps: 800 },
+          estimated_peak_disk_gib: 2.5, free_disk_gib: 42,
+          dataset: [{ path: '/test/dataset/piano.wav', split: 'validation', caption: 'glitch hop, 88 bpm, D minor' }],
+          ...(args.request.ar_seconds && { ar_positions: 10060, estimated_ar_vram_gib: 5.5 }),
+          skipped: [{ path: '/test/dataset/intro.wav', seconds: 12.4, reason: 'shorter than the 30-second training window' }],
+        } }];
+        window.finishYueyTraining = () => {
+          const run = yueyRuns[0];
+          run.active = false;
+          run.state = { ...run.state, status: 'published', stage: 'published',
+            ar_selection: { selected: { step: 500, heldout_group_mean: 1.7 }, evaluations: [] },
+            nar_selection: { selected: { step: 400, heldout_group_mean: 0.23 }, evaluations: [] },
+            export: { name: run.request.name, adapter: 'test.gguf' }, caches_released: { gib: 2.1 },
+          };
+        };
+      }
+      return { id: args.id ?? 'test' };
     case 'get_sa3_dataset_sidecars': return [{ audioPath: '/test/dataset/song.wav', relativePath: 'song.wav', sidecarPath: '/test/dataset/song.txt', content: '', exists: false, jsonSidecarExists: false }];
     case 'get_sa3_autolabel_state': return { status: '', phase: '', message: '', total: 0, done: 0, currentPath: '', style: 'bare', error: null, pid: null };
     case 'get_sa3_autolabel_availability':
@@ -92,6 +207,10 @@ mockIPC(async (command, args) => {
       return;
     case 'save_app_settings': selected = args.settings.yueyEncoding ?? selected; return {};
     case 'restart_service': return;
+    case 'stop_service':
+      if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
+      yueyGenerationRunning = false;
+      return;
     case 'download_model': {
       models = models.map((entry) => entry.id === args.modelId ? { ...entry, status: 'downloading' } : entry);
       downloads.push({ model_id: args.modelId, progress: 0.4, status: 'downloading', message: 'Downloading model', error: null });
@@ -102,4 +221,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras') } });

@@ -37,7 +37,7 @@
     python_retired: boolean;
   }
 
-  let { services, selectedServiceId, selectedRuntimeGroup, hfTokenConfigured, onSelect, onSelectGroup, onShowModels, onManageCareyLoras, onTrainCareyAce, onManageSa3Loras, onTrainSa3Lora, onMigrateRuntime }: {
+  let { services, selectedServiceId, selectedRuntimeGroup, hfTokenConfigured, onSelect, onSelectGroup, onShowModels, onManageCareyLoras, onTrainCareyAce, onManageSa3Loras, onTrainSa3Lora, onManageYueyLoras, onTrainYueyLora, onMigrateRuntime }: {
     services: ServiceInfo[];
     selectedServiceId: string | null;
     selectedRuntimeGroup: string | null;
@@ -49,6 +49,8 @@
     onTrainCareyAce: () => void;
     onManageSa3Loras: () => void;
     onTrainSa3Lora: () => void;
+    onManageYueyLoras: () => void;
+    onTrainYueyLora: () => void;
     onMigrateRuntime: (id: string) => void;
   } = $props();
 
@@ -199,6 +201,8 @@
     hasSa3LoraTraining={service.id === "sa3"}
     trainingBlocker={trainingBlocker(service)}
     onTrainSa3Lora={onTrainSa3Lora}
+    onManageYueyLoras={service.id === "yuey" ? onManageYueyLoras : undefined}
+    onTrainYueyLora={service.id === "yuey" ? onTrainYueyLora : undefined}
     hasMigration={service.has_migration && !service.migration_complete}
     onMigrateRuntime={() => onMigrateRuntime(service.id)}
   />

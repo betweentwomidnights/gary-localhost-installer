@@ -101,6 +101,10 @@ impl PrivateServer {
         self.child.wait().await.map_err(|error| error.to_string())?;
         Ok(())
     }
+
+    pub(crate) fn has_exited(&mut self) -> std::io::Result<bool> {
+        self.child.try_wait().map(|status| status.is_some())
+    }
 }
 
 /// Submit a job to the private server and wait for its audio: the

@@ -39,6 +39,8 @@ mod sa3_models;
 mod sa3_prompts;
 mod sa3_runtime;
 mod sa3_training;
+mod yuey_loras;
+mod yuey_training;
 mod native_start;
 mod service_manager;
 mod stable_audio_migration;
@@ -5770,6 +5772,23 @@ pub fn run() {
             get_native_runtime_info,
             get_yuey_tiers,
             download_yuey_default_models,
+            yuey_training::yuey_training_status,
+            yuey_training::yuey_training_log,
+            yuey_training::yuey_training_delete_run,
+            yuey_training::yuey_training_capabilities,
+            yuey_training::yuey_training_action,
+            yuey_training::yuey_dataset_tracks,
+            yuey_loras::yuey_lora_state,
+            yuey_loras::yuey_import_lora,
+            yuey_loras::yuey_install_gguf,
+            yuey_loras::yuey_update_lora,
+            yuey_loras::yuey_prepare_loras,
+            yuey_training::yuey_dataset_sidecars,
+            yuey_training::yuey_save_dataset_sidecars,
+            yuey_training::yuey_autolabel_availability,
+            yuey_training::yuey_autolabel_state,
+            yuey_training::yuey_start_autolabel,
+            yuey_training::yuey_cancel_autolabel,
             get_models,
             download_model,
             remove_model,
