@@ -84,11 +84,11 @@ test('Yuey edits and auto-labels captions in the SA3 prompt editor', async ({ pa
   await page.getByLabel('Dataset folder').fill('/test/dataset');
   await page.getByLabel('Dataset folder').press('Tab');
   await expect(page.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
-  await page.getByRole('button', { name: 'Edit prompts' }).click();
+  await page.getByRole('button', { name: 'edit prompts' }).click();
   const editor = page.getByRole('dialog', { name: 'edit Yuey text sidecars' });
   await expect(editor).toBeVisible();
   await expect(editor.getByText('official SA3')).toHaveCount(0);
-  await expect(editor.getByText('koan_test. glitch hop.')).toBeVisible();
+  await expect(editor.getByText('glitch hop.', { exact: true })).toBeVisible();
   await editor.getByLabel('caption', { exact: true }).fill('glitch hop, D minor');
   await expect(editor.getByText(/Yuey needs a tempo such as/)).toBeVisible();
   await expect(editor.getByText('bpm/key?')).toBeVisible();
@@ -141,7 +141,7 @@ test('Yuey trains on full tracks and shows the planner memory and skipped record
 test('Yuey trains recordings with lyrics as vocal music', async ({ page }) => {
   await startTraining(page, '');
   await expect(page.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
-  await page.getByRole('button', { name: 'Edit prompts' }).click();
+  await page.getByRole('button', { name: 'edit prompts' }).click();
   const editor = page.getByRole('dialog', { name: 'edit Yuey text sidecars' });
   await editor.getByLabel('lyrics (optional)').fill('[Verse]\nfirst line\n\n[Chorus]\nsecond line');
   await expect(editor.getByText('txt · lyrics')).toBeVisible();

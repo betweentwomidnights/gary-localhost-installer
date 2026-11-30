@@ -30,7 +30,7 @@ prefers Q4_K_M to reduce VRAM use. Q8_0 remains available for generation.
    WAV or FLAC recordings, each at least as long as the training window. Each
    needs a same-name UTF-8 TXT caption with brief genre tags, BPM and major or
    minor key, such as `glitch hop, intricate breakbeat, 88 bpm, D minor`.
-2. Choose **Edit prompts** to write the captions, in the same editor SA3 uses.
+2. Choose **edit prompts** to write the captions, in the same editor SA3 uses.
    **Auto-label all** captions every recording with Carey's native ACE-Step
    captioner, replacing existing captions. Download the chosen LM, a DiT model
    and the shared VAE in Carey's models. FLAC auto-labeling uses FFmpeg. Review

@@ -406,7 +406,7 @@
 <svelte:window onkeydown={(event) => { if (open && !promptsOpen && event.key === "Escape") onClose(); }} />
 
 {#if open}
-  <Sa3DatasetSidecarModal open={promptsOpen} datasetPath={folder.trim()} service="yuey" {trigger} onClose={closePrompts} />
+  <Sa3DatasetSidecarModal open={promptsOpen} datasetPath={folder.trim()} service="yuey" onClose={closePrompts} />
   <div class="overlay">
     <button class="backdrop" aria-label="Close Yuey LoRA trainer" onclick={onClose}></button>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="yuey-train-title">
@@ -422,7 +422,7 @@
         </svg>
         <span><strong>Experimental.</strong> We're still not happy with any of the LoRAs we've trained for this model. You might have more fun trying SA3 or ACE-Step first.</span>
       </div>
-      <p>Train a style from your recordings. AR learns the style from scores and semantic tokens. NAR refines the audio using the selected AR checkpoint. A recording with lyrics, added in Edit prompts, trains as vocal music; the rest train as instrumental.</p>
+      <p>Train a style from your recordings. AR learns the style from scores and semantic tokens. NAR refines the audio using the selected AR checkpoint. A recording with lyrics, added in edit prompts, trains as vocal music; the rest train as instrumental.</p>
 
       {#if !status}
         <p role="status">Checking Yuey training availability…</p>
@@ -453,10 +453,10 @@
             </div>
             <label class="field"><span>Dataset folder</span><span class="path-picker">
               <input bind:value={folder} required onchange={() => { suggestName(); void loadTracks(); }} />
-              <button type="button" onclick={() => void browse()}>Browse</button>
-              <button type="button" disabled={!folder.trim()} onclick={() => promptsOpen = true}>Edit prompts</button>
+              <button type="button" onclick={() => void browse()}>pick folder</button>
+              <button type="button" disabled={!folder.trim()} onclick={() => promptsOpen = true}>edit prompts</button>
             </span></label>
-            <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Each needs a same-name TXT caption with genre tags, a tempo and a major or minor key. Use Edit prompts to write them or auto-label them all.</p>
+            <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Each needs a same-name TXT caption with genre tags, a tempo and a major or minor key. Use edit prompts to write them or auto-label them all.</p>
             {#if tracksFolder === folder.trim() && tracks.length}
               <p class="meta">{tracks.length - pendingTracks} of {tracks.length} recordings have a usable caption{lyricsTracks ? ` · ${lyricsTracks} with lyrics` : ""}</p>
               {#if lyricsTracks && capabilities && !lyricsOffered}
@@ -464,7 +464,7 @@
               {:else if lyricsTracks}
                 <p class="meta">Recordings with lyrics train as vocal music. The planner learns each one from its start with its full lyrics; tick train on full tracks to learn whole songs.</p>
               {/if}
-              {#if pendingTracks}<p class="warning">Add a tempo and a key to every caption in Edit prompts before training.</p>{/if}
+              {#if pendingTracks}<p class="warning">Add a tempo and a key to every caption in edit prompts before training.</p>{/if}
             {:else if tracksFolder && !tracks.length}
               <p class="warning">No WAV or FLAC recordings found in this folder.</p>
             {/if}
@@ -554,7 +554,7 @@
       {#if captionBusy && !promptsOpen}
         <div class="notice" role="status">
           <span>Yuey is auto-labeling this dataset.</span>
-          <button type="button" onclick={() => promptsOpen = true}>Edit prompts</button>
+          <button type="button" onclick={() => promptsOpen = true}>edit prompts</button>
         </div>
       {/if}
       {#if error}<p class="warning" role="alert">{error}</p>{/if}

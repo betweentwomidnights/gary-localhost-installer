@@ -65,13 +65,11 @@
     datasetPath,
     onClose,
     service = "sa3",
-    trigger = "",
   }: {
     open: boolean;
     datasetPath: string;
     onClose: () => void;
     service?: "sa3" | "yuey";
-    trigger?: string;
   } = $props();
 
   const isYuey = $derived(service === "yuey");
@@ -148,12 +146,11 @@
     }
   }
 
-  // What the published style's dice pool holds for this caption.
+  // What the plugin's dice roll for this caption: the style alone. The trigger
+  // word is the user's to type, and the plugin sets tempo and key itself.
   function yueyDicePrompt(text: string): string {
     const style = yueyCaptionStyle(text);
-    if (!style) return "";
-    const word = trigger.trim();
-    return `${word ? `${word}. ` : ""}${style}.`;
+    return style ? `${style}.` : "";
   }
 
   function captionReady(text: string): boolean {
@@ -667,7 +664,7 @@
                   <div>{selectedDicePrompt || "not added to the LoRA prompt pool"}</div>
                   {#if isYuey}
                     {#if selectedDicePrompt}
-                      <small>Yuey adds the trigger word and drops the tempo and key. The plugin sets those from its own controls.</small>
+                      <small>The tempo and key are left out: the plugin sets them from its own controls. Type the trigger word yourself to call up the style.</small>
                     {/if}
                   {:else if selectedEntry.content.trim() !== selectedDicePrompt}
                     <small>Trailing BPM and key tags are omitted — the plugin adds those from its own dropdowns.</small>
