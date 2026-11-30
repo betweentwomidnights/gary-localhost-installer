@@ -71,7 +71,7 @@ test('Yuey always trains on the base model and never offers the companion', asyn
 test('An older Yuey runtime is sent no companion choice', async ({ page }) => {
   await startTraining(page, '&yuey-old-runtime');
   await expect(page.getByText(/instrumental companion/i)).toHaveCount(0);
-  await expect(page.getByText('train on full tracks')).toHaveCount(0);
+  await expect(page.getByText('train on full tracks', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Train LoRA' }).click();
   await expect.poll(() => startRequest(page)).toBeTruthy();
   expect(await startRequest(page)).not.toHaveProperty('companion');
@@ -122,7 +122,7 @@ test('Yuey learning rates are written like 2e-5 and sent as numbers', async ({ p
 
 test('Yuey trains on full tracks and shows the planner memory and skipped recordings', async ({ page }) => {
   await startTraining(page, '');
-  await page.getByText('train on full tracks').click();
+  await page.getByText('train on full tracks', { exact: true }).click();
   const length = page.getByLabel('Full track length in seconds');
   await expect(length).toHaveValue('240');
   await expect(page.getByText(/About 5\.5 GiB of GPU memory for the planner/)).toBeVisible();
