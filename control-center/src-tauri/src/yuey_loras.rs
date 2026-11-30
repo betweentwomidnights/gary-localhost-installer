@@ -62,6 +62,8 @@ pub struct Style {
     pub kind: &'static str,
     pub adapter: Option<String>,
     pub prompts: usize,
+    /// The dice prompts themselves, to edit.
+    pub prompt_list: Vec<String>,
     pub instrumental: bool,
     /// Trained on the instrumental companion, so it renders only
     /// instrumental requests.
@@ -377,6 +379,10 @@ pub fn state(root: &Path, models: &Path, converter_sha256: Option<String>) -> Re
             kind: if format == IMPORTED { "imported" } else { "trained" },
             adapter: adapter.is_file().then(|| adapter.to_string_lossy().into_owned()),
             prompts: sidecar["prompts"].as_array().map_or(0, Vec::len),
+            prompt_list: sidecar["prompts"]
+                .as_array()
+                .map(|prompts| prompts.iter().filter_map(|p| p.as_str().map(str::to_string)).collect())
+                .unwrap_or_default(),
             instrumental: sidecar["instrumental"].as_bool().unwrap_or(false),
             // A trained sidecar without the key predates the choice and was
             // trained on the companion.
@@ -395,6 +401,7 @@ pub fn state(root: &Path, models: &Path, converter_sha256: Option<String>) -> Re
             kind: "imported",
             adapter: None,
             prompts: import.prompts.len(),
+            prompt_list: import.prompts.clone(),
             instrumental: import.instrumental,
             requires_companion: false,
             import: Some(import),
@@ -539,11 +546,13 @@ pub async fn yuey_update_lora(
     let root = root.inner();
     let models = models_dir(root);
     let mut registry = read_registry(root)?;
-    let mut entry = registry
+    let found = registry
         .get(&id)
         .cloned()
-        .or_else(|| adopted(&id, &sidecar_for(&models, &id)?))
-        .ok_or("Only an imported LoRA can be changed here.")?;
+        .or_else(|| adopted(&id, &sidecar_for(&models, &id)?));
+    let Some(mut entry) = found else {
+        return change_trained(&id, change, root, &models, manager.inner(), &app).await;
+    };
     reserve(manager.inner(), root).await?;
     let result = match change {
         Change::Remove => {
@@ -592,6 +601,38 @@ pub async fn yuey_update_lora(
         },
     };
     let state = finish(manager.inner(), root, &app).await;
+    result.and(state)
+}
+
+/// A style trained here: its prompts can change, and deleting it deletes its
+/// training run too, when that run sits in gary4local's own run folder. Its
+/// strengths are part of its training.
+async fn change_trained(
+    id: &str,
+    change: Change,
+    root: &Path,
+    models: &Path,
+    manager: &ManagerState,
+    app: &AppHandle,
+) -> Result<LoraState, String> {
+    let sidecar = sidecar_for(models, id)
+        .filter(|sidecar| sidecar["format"] == TRAINED)
+        .ok_or("This LoRA can't be changed here.")?;
+    reserve(manager, root).await?;
+    let result = match change {
+        Change::Prompts { prompts } => rewrite_prompts(models, id, &clean_prompts(&prompts)),
+        Change::Strengths { .. } => Err(
+            "A trained style's strengths are part of its training. The plugin's strength slider scales the whole style.".into(),
+        ),
+        Change::Remove => {
+            remove_files(models, id, true);
+            match sidecar["run"].as_str().and_then(|run| crate::yuey_training::managed_run(root, Path::new(run))) {
+                Some(run) => fs::remove_dir_all(&run).map_err(|error| format!("Cannot delete {}: {error}", run.display())),
+                None => Ok(()),
+            }
+        }
+    };
+    let state = finish(manager, root, app).await;
     result.and(state)
 }
 

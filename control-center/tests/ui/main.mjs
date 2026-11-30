@@ -53,12 +53,14 @@ const yueyMode = { supported: true, trade_off: 'Tested mode' };
 const yueySidecars = ['drums.flac', 'piano.wav'].map((name) => ({
   audioPath: `/test/dataset/${name}`, relativePath: name, sidecarPath: `/test/dataset/${name.replace(/\.\w+$/, '.txt')}`,
   content: 'glitch hop, 88 bpm, D minor', exists: true, jsonSidecarExists: false,
+  lyrics: query.has('yuey-lyrics') && name === 'piano.wav' ? '[Verse]\nla la' : '',
+  lyricsPath: `/test/dataset/${name.replace(/\.\w+$/, '.lyrics.txt')}`,
 }));
 let yueyStyles = [
-  { id: 'style_kev_4030', name: 'kev', kind: 'trained', adapter: '/models/yuey/style_kev_4030-F32-LoRA.gguf', prompts: 23,
-    instrumental: true, requiresCompanion: true, import: null },
+  { id: 'style_kev_4030', name: 'kev', kind: 'trained', adapter: '/models/yuey/style_kev_4030-F32-LoRA.gguf', prompts: 2,
+    promptList: ['kev. Breakbeat.', 'kev. Acoustic.'], instrumental: true, requiresCompanion: true, import: null },
   { id: 'old-import', name: 'old-import', kind: 'imported', adapter: '/models/yuey/old-import-F32-LoRA.gguf', prompts: 1,
-    instrumental: true, requiresCompanion: false,
+    promptList: ['old prompt'], instrumental: true, requiresCompanion: false,
     import: { id: 'old-import', name: 'old-import', sources: [{ expert: 'any', path: '/loras/old.safetensors', config: null, strength: 1 }],
       prompts: ['old prompt'], instrumental: true, converterSha256: 'older', error: null } },
 ];
@@ -71,6 +73,9 @@ mockIPC(async (command, args) => {
   switch (command) {
     case 'yuey_training_status':
       return { running: yueyGenerationRunning, configured: true, supervising: yueyRuns.some((run) => run.active), supervisingId: yueyRuns.find((run) => run.active)?.id, captioning: false, runs: yueyRuns, device: 'cuda', companion: !query.has('yuey-no-companion') };
+    case 'yuey_training_delete_run':
+      yueyRuns = yueyRuns.filter((run) => run.id !== args.id);
+      return null;
     case 'yuey_training_log':
       return 'Preparing semantic tokens\nAR fit step 28 / 800\n';
     case 'yuey_training_capabilities':
@@ -82,7 +87,7 @@ mockIPC(async (command, args) => {
         conditioning_storage: { cache: yueyMode, rolling: yueyMode, resident: yueyMode },
       } };
     case 'yuey_dataset_tracks':
-      return yueySidecars.map(({ relativePath, content }) => ({ name: relativePath, caption: content || null }));
+      return yueySidecars.map(({ relativePath, content, lyrics }) => ({ name: relativePath, caption: content || null, lyrics: !!lyrics.trim() }));
     case 'yuey_dataset_sidecars':
       return yueySidecars;
     case 'yuey_lora_state':
@@ -91,7 +96,8 @@ mockIPC(async (command, args) => {
       const { request } = args;
       if (yueyStyles.some((style) => style.id === request.name)) throw `A Yuey LoRA named ${request.name} already exists. Choose another name.`;
       yueyStyles.push({ id: request.name, name: request.name, kind: 'imported', adapter: `/models/yuey/${request.name}-F32-LoRA.gguf`,
-        prompts: request.prompts.filter((p) => p.trim()).length, instrumental: request.instrumental, requiresCompanion: false,
+        prompts: request.prompts.filter((p) => p.trim()).length, promptList: request.prompts.filter((p) => p.trim()),
+        instrumental: request.instrumental, requiresCompanion: false,
         import: { id: request.name, name: request.name, sources: request.sources, prompts: request.prompts.filter((p) => p.trim()),
           instrumental: request.instrumental, converterSha256: 'current', error: null } });
       return yueyLoraState();
@@ -99,7 +105,7 @@ mockIPC(async (command, args) => {
     case 'yuey_install_gguf': {
       const { request } = args;
       yueyStyles.push({ id: request.name, name: request.name, kind: 'trained', adapter: `/models/yuey/${request.name}-F32-LoRA.gguf`,
-        prompts: 11, instrumental: false, requiresCompanion: false,
+        prompts: 11, promptList: [], instrumental: false, requiresCompanion: false,
         import: { id: request.name, name: request.name, sources: [{ expert: 'gguf', path: request.path, config: null, strength: 1 }],
           prompts: [], instrumental: false, converterSha256: null, error: null, copied: true } });
       return yueyLoraState();
@@ -107,6 +113,10 @@ mockIPC(async (command, args) => {
     case 'yuey_update_lora': {
       const style = yueyStyles.find((item) => item.id === args.id);
       if (args.change.action === 'remove') yueyStyles = yueyStyles.filter((item) => item !== style);
+      if (args.change.action === 'prompts') {
+        style.promptList = args.change.prompts.map((p) => p.trim()).filter(Boolean);
+        style.prompts = style.promptList.length;
+      }
       if (args.change.action === 'strengths') {
         for (const source of style.import.sources) source.strength = args.change.values[source.expert] ?? source.strength;
         style.import.converterSha256 = 'current';
@@ -117,10 +127,11 @@ mockIPC(async (command, args) => {
       for (const style of yueyStyles) if (style.import) style.import.converterSha256 = 'current';
       return yueyLoraState();
     case 'yuey_save_dataset_sidecars':
-      for (const { audioPath, content } of args.sidecars) {
+      for (const { audioPath, content, lyrics } of args.sidecars) {
         const entry = yueySidecars.find((item) => item.audioPath === audioPath);
         entry.content = content.trim();
         entry.exists = !!entry.content;
+        if (lyrics !== undefined) entry.lyrics = lyrics.trim();
       }
       return { saved: args.sidecars.filter(({ content }) => content.trim()).length, removed: 0, entries: yueySidecars };
     case 'yuey_autolabel_availability':

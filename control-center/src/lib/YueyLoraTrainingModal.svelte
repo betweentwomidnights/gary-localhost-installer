@@ -6,7 +6,7 @@
   import Sa3DatasetSidecarModal from "./Sa3DatasetSidecarModal.svelte";
   import { yueyCaptionUsable } from "./yueyCaptions";
 
-  type Track = { name: string; caption: string | null };
+  type Track = { name: string; caption: string | null; lyrics: boolean };
   type DatasetRow = { path: string; split: string; caption: string; seconds: number };
   type Metric = { step: number; heldout_group_mean: number };
   type Evaluation = { selected?: Metric; best_so_far?: Metric; evaluations?: Metric[] };
@@ -74,6 +74,9 @@
   let promptsOpen = $state(false);
   let loadingTracks = $state(false);
   let pendingTracks = $derived(tracks.filter((track) => !yueyCaptionUsable(track.caption ?? "")).length);
+  // Recordings with lyrics train as vocal music when the runtime can.
+  let lyricsTracks = $derived(tracks.filter((track) => track.lyrics).length);
+  let lyricsOffered = $derived(!!capabilities?.request_settings?.includes("lyrics"));
   let captionBusy = $derived(!!status?.captioning);
 
   let windowSeconds = $state(30);
@@ -348,6 +351,7 @@
         seed, eval_every: evalEvery, evaluation_scope: evalScope, keep_caches: keepCaches,
         ...(companionChoice && { companion: "none" }),
         ...(fullTracks && fullTracksOffered && { ar_seconds: arSeconds }),
+        ...(lyricsOffered && lyricsTracks > 0 && { lyrics: true }),
         ...(capabilities?.storage.teacher_storage[teacher]?.supported && { teacher_storage: teacher }),
         ...(capabilities?.storage.conditioning_storage[conditioning]?.supported && { conditioning_storage: conditioning }),
       } : undefined;
@@ -361,6 +365,28 @@
     } finally {
       busy = false;
       startingTraining = false;
+    }
+  }
+
+  // A run's folder holds its prepared data, checkpoints and logs. Deleting it
+  // keeps any style it published and the dataset.
+  async function deleteRun(item: Run) {
+    const confirmed = window.confirm(
+      `Permanently delete the training run '${item.request.name}'?\n\n` +
+      `This deletes its prepared data, checkpoints and logs. A style it published stays in Yuey's LoRA list, ` +
+      `and your dataset is not changed.`
+    );
+    if (!confirmed) return;
+    busy = true;
+    error = "";
+    try {
+      await invoke("yuey_training_delete_run", { id: item.id });
+      selectedId = "";
+      await refresh();
+    } catch (e) {
+      error = describe(e);
+    } finally {
+      busy = false;
     }
   }
 
@@ -396,7 +422,7 @@
         </svg>
         <span><strong>Experimental.</strong> We're still not happy with any of the LoRAs we've trained for this model. You might have more fun trying SA3 or ACE-Step first.</span>
       </div>
-      <p>Train an instrumental style. AR learns the style from scores and semantic tokens. NAR refines the audio using the selected AR checkpoint.</p>
+      <p>Train a style from your recordings. AR learns the style from scores and semantic tokens. NAR refines the audio using the selected AR checkpoint. A recording with lyrics, added in Edit prompts, trains as vocal music; the rest train as instrumental.</p>
 
       {#if !status}
         <p role="status">Checking Yuey training availability…</p>
@@ -432,7 +458,12 @@
             </span></label>
             <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Each needs a same-name TXT caption with genre tags, a tempo and a major or minor key. Use Edit prompts to write them or auto-label them all.</p>
             {#if tracksFolder === folder.trim() && tracks.length}
-              <p class="meta">{tracks.length - pendingTracks} of {tracks.length} recordings have a usable caption</p>
+              <p class="meta">{tracks.length - pendingTracks} of {tracks.length} recordings have a usable caption{lyricsTracks ? ` · ${lyricsTracks} with lyrics` : ""}</p>
+              {#if lyricsTracks && capabilities && !lyricsOffered}
+                <p class="warning">This Yuey runtime can't train with lyrics, so those recordings would train as instrumental. Update Yuey first.</p>
+              {:else if lyricsTracks}
+                <p class="meta">Recordings with lyrics train as vocal music. The planner learns each one from its start with its full lyrics; tick train on full tracks to learn whole songs.</p>
+              {/if}
               {#if pendingTracks}<p class="warning">Add a tempo and a key to every caption in Edit prompts before training.</p>{/if}
             {:else if tracksFolder && !tracks.length}
               <p class="warning">No WAV or FLAC recordings found in this folder.</p>
@@ -640,6 +671,9 @@
               <button type="button" class="primary" disabled={busy || !canTrain} onclick={() => void runAction("resume")}>Continue run</button>
               {#if !state.dataset?.length}<button type="button" disabled={active || busy} onclick={() => editRunCaptions(run)}>Review source captions</button>{/if}
             {/if}
+            {#if !run.active && status?.supervisingId !== run.id}
+              <button type="button" class="danger" disabled={busy || active} onclick={() => void deleteRun(run)}>Delete run data</button>
+            {/if}
           </div>
         </div>
         {:else if startingTraining || selectedId}
@@ -700,6 +734,7 @@
   button { cursor: pointer; }
   button:disabled { cursor: default; opacity: .55; }
   button.primary { background: var(--accent, #af2424); color: white; }
+  button.danger { border-color: #b24a4a; color: #ffb1b1; }
   details { padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--border); }
   summary { cursor: pointer; font-weight: 600; }
   .table, pre { max-height: 220px; overflow: auto; }

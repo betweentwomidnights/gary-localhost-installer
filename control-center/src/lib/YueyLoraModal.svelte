@@ -19,7 +19,7 @@
     converterSha256: string | null; error: string | null; copied: boolean;
   }
   interface Style {
-    id: string; name: string; kind: "imported" | "trained"; adapter: string | null; prompts: number;
+    id: string; name: string; kind: "imported" | "trained"; adapter: string | null; prompts: number; promptList: string[];
     instrumental: boolean; requiresCompanion: boolean; import: Import | null;
   }
   interface LoraState { styles: Style[]; adaptersDir: string; converterSha256: string | null }
@@ -83,7 +83,7 @@
     strengthEdits = Object.fromEntries(state.styles.filter((s) => s.import).map((s) => [
       s.id, Object.fromEntries(s.import!.sources.map((source) => [source.expert, source.strength])),
     ]));
-    promptEdits = Object.fromEntries(state.styles.filter((s) => s.import).map((s) => [s.id, s.import!.prompts.join("\n")]));
+    promptEdits = Object.fromEntries(state.styles.map((s) => [s.id, s.promptList.join("\n")]));
   }
 
   async function loadState(keepNotes = false) {
@@ -214,6 +214,21 @@
     void run(style.id, async () => {
       await invoke("yuey_update_lora", { id: style.id, change: { action: "remove" } });
       return `removed ${style.id}. its source files are preserved.`;
+    });
+  }
+
+  // A trained style has no source to keep: deleting it deletes its training
+  // run too, as SA3's "delete files" does.
+  function deleteTrained(style: Style) {
+    const confirmed = window.confirm(
+      `Permanently delete '${style.name}' and its Yuey training run?\n\n` +
+      `This deletes the style, and the run's checkpoints, caches and logs. ` +
+      `Your dataset's audio, captions and lyrics are not changed.`
+    );
+    if (!confirmed) return;
+    void run(style.id, async () => {
+      await invoke("yuey_update_lora", { id: style.id, change: { action: "remove" } });
+      return `deleted ${style.name} and its training run`;
     });
   }
 
@@ -398,6 +413,9 @@
                   {/if}
                 </div>
                 <div class="entry-actions">
+                  {#if !style.import && style.kind === "trained"}
+                    <button class="danger delete-files" onclick={() => deleteTrained(style)} disabled={blocked}>delete files</button>
+                  {/if}
                   {#if style.import}
                     <button class="danger" onclick={() => remove(style)} disabled={blocked}
                       title={style.import.copied ? "delete the installed copy. the original file is preserved" : "delete the converted LoRA. its source files are preserved"}>remove</button>
@@ -421,13 +439,13 @@
 
               {#if style.import?.error}<div class="error-note">{style.import.error}</div>{/if}
 
-              {#if style.import}
+              {#if style.adapter || style.import}
                 <details class="paths">
                   <summary>dice prompts</summary>
                   <textarea rows="3" bind:value={promptEdits[style.id]} disabled={blocked} aria-label={`${style.id} dice prompts`}></textarea>
                   <div class="actions tight">
                     <button onclick={() => savePrompts(style)}
-                      disabled={blocked || promptEdits[style.id] === style.import.prompts.join("\n")}>save prompts</button>
+                      disabled={blocked || promptEdits[style.id] === style.promptList.join("\n")}>save prompts</button>
                   </div>
                 </details>
               {/if}
@@ -514,6 +532,7 @@
   .path-link:hover, .path-link:focus-visible { text-decoration: underline; }
   .danger { border-color: #b24a4a; color: #ffb1b1; }
   .danger:hover:not(:disabled) { background: #7a2626; color: white; }
+  .delete-files { background: #6f2020; }
   .empty { margin-top: 12px; font-size: 12px; color: var(--text-secondary); }
   @media (max-width: 700px) {
     .overlay { padding: 12px; }

@@ -137,3 +137,46 @@ test('Yuey trains on full tracks and shows the planner memory and skipped record
   await page.getByText('Skipped 1 recording').click();
   await expect(page.getByText('intro.wav · 12 s · shorter than the 30-second training window')).toBeVisible();
 });
+
+test('Yuey trains recordings with lyrics as vocal music', async ({ page }) => {
+  await startTraining(page, '');
+  await expect(page.getByText('2 of 2 recordings have a usable caption')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit prompts' }).click();
+  const editor = page.getByRole('dialog', { name: 'edit Yuey text sidecars' });
+  await editor.getByLabel('lyrics (optional)').fill('[Verse]\nfirst line\n\n[Chorus]\nsecond line');
+  await expect(editor.getByText('txt · lyrics')).toBeVisible();
+  await editor.getByRole('button', { name: 'save sidecars' }).click();
+  await expect(editor.getByText(/Sidecars updated/)).toBeVisible();
+  const saves = await page.evaluate(() => window.testCalls.filter((call) => call.command === 'yuey_save_dataset_sidecars').map((call) => call.args));
+  expect(saves[0].sidecars).toEqual([{ audioPath: '/test/dataset/drums.flac', content: 'glitch hop, 88 bpm, D minor',
+    lyrics: '[Verse]\nfirst line\n\n[Chorus]\nsecond line' }]);
+  await editor.getByRole('button', { name: 'close' }).click();
+  await expect(page.getByText('2 of 2 recordings have a usable caption · 1 with lyrics')).toBeVisible();
+  await expect(page.getByText(/Recordings with lyrics train as vocal music/)).toBeVisible();
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect.poll(() => startRequest(page)).toMatchObject({ lyrics: true, companion: 'none' });
+});
+
+test('An older Yuey runtime warns that it would train lyrics as instrumental', async ({ page }) => {
+  await startTraining(page, '&yuey-old-runtime&yuey-lyrics');
+  await expect(page.getByText(/1 with lyrics/)).toBeVisible();
+  await expect(page.getByText(/can't train with lyrics/)).toBeVisible();
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect.poll(() => startRequest(page)).toBeTruthy();
+  expect(await startRequest(page)).not.toHaveProperty('lyrics');
+});
+
+test('Yuey deletes a finished run after confirming', async ({ page }) => {
+  await startTraining(page, '');
+  await page.getByRole('button', { name: 'Train LoRA' }).click();
+  await expect(page.getByRole('button', { name: 'Delete run data' })).toHaveCount(0);
+  await page.evaluate(() => window.finishYueyTraining());
+  await expect(page.getByText(/Koan test is available in Yuey/)).toBeVisible();
+  let message = '';
+  page.once('dialog', (dialog) => { message = dialog.message(); void dialog.accept(); });
+  await page.getByRole('button', { name: 'Delete run data' }).click();
+  await expect.poll(() => message).toContain("Permanently delete the training run 'Koan test'");
+  await expect.poll(() => page.evaluate(() => window.testCalls.filter((call) => call.command === 'yuey_training_delete_run').map((call) => call.args)))
+    .toEqual([{ id: 'test' }]);
+  await expect(page.getByRole('heading', { name: 'Koan test' })).toHaveCount(0);
+});

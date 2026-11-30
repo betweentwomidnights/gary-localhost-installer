@@ -3,7 +3,7 @@ use crate::{
     carey_caption, migration_verify::PrivateServer, native_runtime::NativeLaunch, ManagerState,
 };
 use gary4local_core::{carey_caption as caption, dataset};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
@@ -257,6 +257,35 @@ pub async fn yuey_training_log(root: State<'_, PathBuf>, id: String) -> Result<S
         return Err("Yuey training log is outside the run directory.".into());
     }
     training_log(&run)
+}
+
+/// `run` as a folder directly inside gary4local's Yuey run root, or None for
+/// anywhere else: only those are ours to delete.
+pub(crate) fn managed_run(root: &Path, run: &Path) -> Option<PathBuf> {
+    let parent = run_root(root).canonicalize().ok()?;
+    let run = run.canonicalize().ok()?;
+    (run.parent() == Some(parent.as_path()) && run.is_dir()).then_some(run)
+}
+
+/// Delete a run's folder: its prepared data, checkpoints and logs. A style it
+/// published stays in Yuey's models folder, and the dataset is untouched.
+#[tauri::command]
+pub async fn yuey_training_delete_run(
+    manager: State<'_, ManagerState>,
+    root: State<'_, PathBuf>,
+    id: String,
+) -> Result<(), String> {
+    let id = id_segment(&id)?.to_owned();
+    let root = root.inner();
+    crate::storage::ensure_mutations_allowed(root)?;
+    let services = manager.lock().await;
+    if services.has_native_workload("yuey", TRAINING)
+        || services.yuey_training.as_ref().is_some_and(|session| session.id == id)
+    {
+        return Err("Wait for Yuey's training to finish before deleting a run.".into());
+    }
+    let run = managed_run(root, &run_root(root).join(&id)).ok_or("This run has no data left.")?;
+    fs::remove_dir_all(&run).map_err(|error| format!("Cannot delete {}: {error}", run.display()))
 }
 
 #[tauri::command]
@@ -672,6 +701,8 @@ async fn watch(
 pub struct Track {
     name: String,
     caption: Option<String>,
+    /// The recording has lyrics, so a lyrics run trains it as vocal music.
+    lyrics: bool,
 }
 
 fn dataset_root(path: &str) -> Result<PathBuf, String> {
@@ -729,6 +760,25 @@ fn read_caption(audio: &Path) -> Result<Option<String>, String> {
     }
 }
 
+/// Yuey reads a recording's lyrics from `<stem>.lyrics.txt` beside it.
+fn lyrics_path(audio: &Path) -> PathBuf {
+    audio.with_extension("lyrics.txt")
+}
+
+/// A recording's lyrics, as written, without a BOM or trailing blank lines.
+/// Empty when it has none.
+fn read_lyrics(audio: &Path) -> Result<String, String> {
+    let path = lyrics_path(audio);
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.is_file() => fs::read_to_string(&path)
+            .map(|text| text.trim_start_matches('\u{feff}').replace("\r\n", "\n").trim().to_owned())
+            .map_err(|error| format!("Could not read {}: {error}", path.display())),
+        Ok(_) => Err(format!("{} must be a regular TXT file.", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 #[tauri::command]
 pub async fn yuey_dataset_tracks(dataset: String) -> Result<Vec<Track>, String> {
     audio_files(&dataset_root(&dataset)?)?
@@ -741,6 +791,7 @@ pub async fn yuey_dataset_tracks(dataset: String) -> Result<Vec<Track>, String> 
                     .to_string_lossy()
                     .into(),
                 caption: read_caption(&audio)?,
+                lyrics: !read_lyrics(&audio)?.is_empty(),
             })
         })
         .collect()
@@ -749,41 +800,85 @@ pub async fn yuey_dataset_tracks(dataset: String) -> Result<Vec<Track>, String> 
 // The prompt editor is SA3's, so these speak its sidecar and auto-label
 // shapes. Yuey reads only the WAV and FLAC files at the top of the folder.
 
-fn sidecar_entries(dataset: &Path) -> Result<Vec<dataset::Sa3DatasetSidecarEntry>, String> {
+/// SA3's sidecar entry, plus the recording's lyrics.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarEntry {
+    #[serde(flatten)]
+    caption: dataset::Sa3DatasetSidecarEntry,
+    lyrics: String,
+    lyrics_path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarUpdate {
+    audio_path: String,
+    content: String,
+    /// New lyrics, or none to leave them as they are. Empty removes them.
+    #[serde(default)]
+    lyrics: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct SidecarSaveResult {
+    saved: usize,
+    removed: usize,
+    entries: Vec<SidecarEntry>,
+}
+
+fn sidecar_entries(dataset: &Path) -> Result<Vec<SidecarEntry>, String> {
     audio_files(dataset)?
         .into_iter()
         .map(|audio| {
             let sidecar = audio.with_extension("txt");
             let content = read_caption(&audio)?;
-            Ok(dataset::Sa3DatasetSidecarEntry {
-                relative_path: audio
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into(),
-                audio_path: dataset::user_facing_windows_path(&audio),
-                sidecar_path: dataset::user_facing_windows_path(&sidecar),
-                exists: content.is_some(),
-                content: content.unwrap_or_default(),
-                json_sidecar_exists: false,
+            Ok(SidecarEntry {
+                caption: dataset::Sa3DatasetSidecarEntry {
+                    relative_path: audio
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into(),
+                    audio_path: dataset::user_facing_windows_path(&audio),
+                    sidecar_path: dataset::user_facing_windows_path(&sidecar),
+                    exists: content.is_some(),
+                    content: content.unwrap_or_default(),
+                    json_sidecar_exists: false,
+                },
+                lyrics: read_lyrics(&audio)?,
+                lyrics_path: dataset::user_facing_windows_path(&lyrics_path(&audio)),
             })
         })
         .collect()
 }
 
 #[tauri::command]
-pub async fn yuey_dataset_sidecars(
-    dataset_path: String,
-) -> Result<Vec<dataset::Sa3DatasetSidecarEntry>, String> {
+pub async fn yuey_dataset_sidecars(dataset_path: String) -> Result<Vec<SidecarEntry>, String> {
     sidecar_entries(&dataset_root(&dataset_path)?)
+}
+
+/// Write `text` to `path` with a trailing newline, or remove the file when
+/// it's empty. Returns (saved, removed).
+fn write_sidecar(path: &Path, text: &str) -> Result<(usize, usize), String> {
+    dataset::check_writable_sidecar(path).map_err(|e| format!("Cannot update {}: {e}", path.display()))?;
+    if text.is_empty() {
+        if path.is_file() {
+            fs::remove_file(path).map_err(|e| format!("Cannot remove {}: {e}", path.display()))?;
+            return Ok((0, 1));
+        }
+        return Ok((0, 0));
+    }
+    fs::write(path, format!("{text}\n")).map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    Ok((1, 0))
 }
 
 #[tauri::command]
 pub async fn yuey_save_dataset_sidecars(
     manager: State<'_, ManagerState>,
     dataset_path: String,
-    sidecars: Vec<crate::Sa3DatasetSidecarUpdate>,
-) -> Result<crate::Sa3DatasetSidecarSaveResult, String> {
+    sidecars: Vec<SidecarUpdate>,
+) -> Result<SidecarSaveResult, String> {
     let root = dataset_root(&dataset_path)?;
     let files = audio_files(&root)?;
     let services = manager.lock().await;
@@ -799,24 +894,17 @@ pub async fn yuey_save_dataset_sidecars(
             .iter()
             .find(|path| name.is_some() && path.file_name() == name)
             .ok_or("The recording is missing from the dataset")?;
-        let sidecar = audio.with_extension("txt");
-        dataset::check_writable_sidecar(&sidecar)
-            .map_err(|e| format!("Cannot update {}: {e}", sidecar.display()))?;
-        let content = update.content.trim();
-        if content.is_empty() {
-            if sidecar.is_file() {
-                fs::remove_file(&sidecar)
-                    .map_err(|e| format!("Cannot remove {}: {e}", sidecar.display()))?;
-                removed += 1;
-            }
-            continue;
+        let (s, r) = write_sidecar(&audio.with_extension("txt"), update.content.trim())?;
+        saved += s;
+        removed += r;
+        if let Some(lyrics) = &update.lyrics {
+            let (s, r) = write_sidecar(&lyrics_path(audio), lyrics.replace("\r\n", "\n").trim())?;
+            saved += s;
+            removed += r;
         }
-        fs::write(&sidecar, format!("{content}\n"))
-            .map_err(|e| format!("Could not save {}: {e}", sidecar.display()))?;
-        saved += 1;
     }
     drop(services);
-    Ok(crate::Sa3DatasetSidecarSaveResult {
+    Ok(SidecarSaveResult {
         saved,
         removed,
         entries: sidecar_entries(&root)?,
@@ -1050,6 +1138,54 @@ mod tests {
         assert!(trains_on_companion(&json!({})));
         assert!(has_companion(&json!({"models": {"companion": "/m/c.gguf"}})));
         assert!(!has_companion(&json!({"models": {}})));
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "gary-yuey-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn only_folders_in_our_run_root_count_as_runs() {
+        let root = temp("managed");
+        let run = run_root(&root).join("style_kev_1");
+        fs::create_dir_all(&run).unwrap();
+        assert_eq!(managed_run(&root, &run), Some(run.canonicalize().unwrap()));
+        // Nested folders, the run root itself, folders elsewhere and
+        // missing ones are never deleted.
+        let nested = run.join("data");
+        fs::create_dir_all(&nested).unwrap();
+        assert_eq!(managed_run(&root, &nested), None);
+        assert_eq!(managed_run(&root, &run_root(&root)), None);
+        let elsewhere = root.join("datasets").join("billie");
+        fs::create_dir_all(&elsewhere).unwrap();
+        assert_eq!(managed_run(&root, &elsewhere), None);
+        assert_eq!(managed_run(&root, &run_root(&root).join("gone")), None);
+        assert_eq!(managed_run(&root, &run.join("..").join("..").join("..").join("..").join("datasets").join("billie")), None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn lyrics_sidecars_round_trip_beside_the_recording() {
+        let root = temp("lyrics");
+        let audio = root.join("bad guy.wav");
+        fs::write(&audio, b"RIFF").unwrap();
+        assert_eq!(lyrics_path(&audio), root.join("bad guy.lyrics.txt"));
+        assert_eq!(read_lyrics(&audio).unwrap(), "");
+        let written = "[Verse]\r\nfirst line\r\n\r\n[Chorus]\r\nsecond line";
+        assert_eq!(write_sidecar(&lyrics_path(&audio), written.replace("\r\n", "\n").trim()).unwrap(), (1, 0));
+        assert_eq!(fs::read_to_string(lyrics_path(&audio)).unwrap(), "[Verse]\nfirst line\n\n[Chorus]\nsecond line\n");
+        fs::write(lyrics_path(&audio), "\u{feff}[Verse]\r\nla\r\n\r\n").unwrap();
+        assert_eq!(read_lyrics(&audio).unwrap(), "[Verse]\nla");
+        assert_eq!(write_sidecar(&lyrics_path(&audio), "").unwrap(), (0, 1));
+        assert!(!lyrics_path(&audio).exists());
+        assert_eq!(write_sidecar(&lyrics_path(&audio), "").unwrap(), (0, 0));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

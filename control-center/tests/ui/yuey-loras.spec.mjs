@@ -77,3 +77,22 @@ test('Yuey installs a GGUF someone trained, as it is', async ({ page }) => {
   await expect(card.getByRole('spinbutton')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'remove' })).toBeEnabled();
 });
+
+test('Yuey edits a trained style\'s prompts and deletes it with its run', async ({ page }) => {
+  await page.goto('/tests/ui/?yuey-loras=stopped');
+  const dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });
+  const card = dialog.locator('.entry-card').filter({ hasText: 'kev' }).first();
+  await card.getByText('dice prompts').click();
+  await card.getByLabel('style_kev_4030 dice prompts').fill('kev. Breakbeat.\nkev. Jungle.');
+  await card.getByRole('button', { name: 'save prompts' }).click();
+  await expect(dialog.getByText("saved style_kev_4030's prompts")).toBeVisible();
+  expect(await calls(page, 'yuey_update_lora')).toEqual([{ id: 'style_kev_4030', change: { action: 'prompts', prompts: ['kev. Breakbeat.', 'kev. Jungle.'] } }]);
+  page.once('dialog', (confirm) => void confirm.dismiss());
+  await card.getByRole('button', { name: 'delete files' }).click();
+  expect(await calls(page, 'yuey_update_lora')).toHaveLength(1);
+  page.once('dialog', (confirm) => void confirm.accept());
+  await card.getByRole('button', { name: 'delete files' }).click();
+  await expect(dialog.getByText('deleted kev and its training run')).toBeVisible();
+  expect((await calls(page, 'yuey_update_lora'))[1]).toEqual({ id: 'style_kev_4030', change: { action: 'remove' } });
+  await expect(dialog.getByText('your LoRAs (1)')).toBeVisible();
+});

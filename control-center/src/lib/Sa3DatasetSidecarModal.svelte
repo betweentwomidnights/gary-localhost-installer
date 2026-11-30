@@ -9,10 +9,14 @@
     content: string;
     exists: boolean;
     jsonSidecarExists: boolean;
+    // Yuey only: the recording's lyrics, from <stem>.lyrics.txt beside it.
+    lyrics?: string;
+    lyricsPath?: string;
   }
 
   interface DraftEntry extends Sa3DatasetSidecarEntry {
     originalContent: string;
+    originalLyrics: string;
   }
 
   interface Sa3DatasetSidecarSaveResult {
@@ -211,7 +215,7 @@
   }
 
   function toDrafts(items: Sa3DatasetSidecarEntry[]): DraftEntry[] {
-    return items.map((item) => ({ ...item, originalContent: item.content }));
+    return items.map((item) => ({ ...item, lyrics: item.lyrics ?? "", originalContent: item.content, originalLyrics: item.lyrics ?? "" }));
   }
 
   // silent: refresh entries without the loading state or clearing error/notes — used
@@ -397,8 +401,11 @@
     await saveSidecars();
   }
 
+  const lyricsChanged = (entry: DraftEntry) => isYuey && (entry.lyrics ?? "") !== entry.originalLyrics;
+  const changedEntry = (entry: DraftEntry) => entry.content !== entry.originalContent || lyricsChanged(entry);
+
   async function saveSidecars() {
-    const changed = entries.filter((entry) => entry.content !== entry.originalContent);
+    const changed = entries.filter(changedEntry);
     if (!changed.length) {
       note = "no changes to save";
       noteContext = "save";
@@ -414,6 +421,7 @@
         sidecars: changed.map((entry) => ({
           audioPath: entry.audioPath,
           content: entry.content,
+          ...(lyricsChanged(entry) && { lyrics: entry.lyrics }),
         })),
       });
       entries = toDrafts(result.entries);
@@ -437,7 +445,7 @@
 
   let selectedEntry = $derived(entries[selectedIndex] ?? null);
   let dirtyCount = $derived(
-    entries.filter((entry) => entry.content !== entry.originalContent).length
+    entries.filter(changedEntry).length
   );
   let captionedCount = $derived(entries.filter((entry) => captionReady(entry.content)).length);
   let selectedDicePrompt = $derived(
@@ -619,7 +627,7 @@
                   {:else if isYuey && entry.content.trim() && !yueyCaptionUsable(entry.content)}
                     bpm/key?
                   {:else}
-                    {entry.content.trim() ? "txt" : "none"}
+                    {entry.content.trim() ? "txt" : "none"}{isYuey && entry.lyrics?.trim() ? " · lyrics" : ""}
                   {/if}
                 </span>
               </button>
@@ -665,6 +673,14 @@
                     <small>Trailing BPM and key tags are omitted — the plugin adds those from its own dropdowns.</small>
                   {/if}
                 </div>
+                {#if isYuey}
+                  <label class="prompt-field">
+                    <span>lyrics (optional)</span>
+                    <textarea rows="8" bind:value={selectedEntry.lyrics} disabled={autolabelRunning}
+                      placeholder={"[Verse]\nthe recording's sung words, one line each\n\n[Chorus]\n..."}></textarea>
+                  </label>
+                  <small class="lyrics-note">Saved as {selectedEntry.lyricsPath ?? "a .lyrics.txt beside the recording"}. Put each section tag, like [Verse] or [Chorus], on its own line, as you would in a lyrics request. A recording with lyrics trains as vocal music; leave this empty for an instrumental one. Auto-label never changes lyrics.</small>
+                {/if}
               </div>
 
               <div class="track-actions">
@@ -1059,6 +1075,14 @@
   .dice-preview small {
     color: var(--text-secondary);
     font: 10px/1.4 var(--font-mono);
+  }
+
+  .lyrics-note {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    line-height: 1.4;
   }
 
   .track-actions {

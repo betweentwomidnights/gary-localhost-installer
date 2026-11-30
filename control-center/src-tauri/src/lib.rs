@@ -5774,6 +5774,7 @@ pub fn run() {
             download_yuey_default_models,
             yuey_training::yuey_training_status,
             yuey_training::yuey_training_log,
+            yuey_training::yuey_training_delete_run,
             yuey_training::yuey_training_capabilities,
             yuey_training::yuey_training_action,
             yuey_training::yuey_dataset_tracks,
