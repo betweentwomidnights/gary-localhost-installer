@@ -456,7 +456,7 @@
               <button type="button" onclick={() => void browse()}>pick folder</button>
               <button type="button" disabled={!folder.trim()} onclick={() => promptsOpen = true}>edit prompts</button>
             </span></label>
-            <p class="meta">Use at least two distinct WAV or FLAC recordings, each at least as long as the training window. Each needs a same-name TXT caption with genre tags, a tempo and a major or minor key. Use edit prompts to write them or auto-label them all.</p>
+            <p class="meta">Use at least two distinct WAV or FLAC recordings as long as the training window. A shorter one is skipped, or with train on full tracks teaches the planner only. Each needs a same-name TXT caption with genre tags, a tempo and a major or minor key. Use edit prompts to write them or auto-label them all.</p>
             {#if tracksFolder === folder.trim() && tracks.length}
               <p class="meta">{tracks.length - pendingTracks} of {tracks.length} recordings have a usable caption{lyricsTracks ? ` · ${lyricsTracks} with lyrics` : ""}</p>
               {#if lyricsTracks && capabilities && !lyricsOffered}

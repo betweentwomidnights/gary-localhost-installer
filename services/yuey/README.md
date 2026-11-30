@@ -27,9 +27,12 @@ installed GPU backend. It uses BF16 when selected and available, otherwise it
 prefers Q4_K_M to reduce VRAM use. Q8_0 remains available for generation.
 
 1. Name the LoRA and choose a trigger and a folder of at least two distinct
-   WAV or FLAC recordings, each at least as long as the training window. Each
-   needs a same-name UTF-8 TXT caption with brief genre tags, BPM and major or
-   minor key, such as `glitch hop, intricate breakbeat, 88 bpm, D minor`.
+   WAV or FLAC recordings as long as the training window. A shorter recording
+   is skipped (the dataset review lists it), or, with train on full tracks,
+   teaches the planner only (Yuey v0.3.7 or newer; earlier runtimes refuse
+   it). Each needs a same-name UTF-8 TXT caption with brief genre tags, BPM
+   and major or minor key, such as `glitch hop, intricate breakbeat, 88 bpm,
+   D minor`.
 2. Choose **edit prompts** to write the captions, in the same editor SA3 uses.
    **Auto-label all** captions every recording with Carey's native ACE-Step
    captioner, replacing existing captions. Download the chosen LM, a DiT model
