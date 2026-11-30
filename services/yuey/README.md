@@ -19,11 +19,13 @@ service folder, keep `native/` in place instead of deleting yuey outright.
 
 ## Train a LoRA in Control Center
 
-On Windows and Linux, open **train lora** in the Yuey service row. Download the
+Open **train lora** in the Yuey service row. Download the
 shared Yuey models and a Q4_K_M or BF16 base. Leave Yuey generation stopped
 while preparing or fitting a LoRA. Run history is available with generation
 stopped, and Control Center starts the training coordinator as needed. Training uses the
-installed GPU backend. It uses BF16 when selected and available, otherwise it
+installed GPU backend: CUDA or Vulkan, or Metal on a Mac. Metal training works
+but is slow for now: an M4 MacBook Air takes about 29 seconds per planner update
+on 30-second windows, about 13 times a DGX Spark. It uses BF16 when selected and available, otherwise it
 prefers Q4_K_M to reduce VRAM use. Q8_0 remains available for generation.
 
 1. Name the LoRA and choose a trigger and a folder of at least two distinct
