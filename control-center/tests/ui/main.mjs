@@ -96,6 +96,14 @@ mockIPC(async (command, args) => {
           instrumental: request.instrumental, converterSha256: 'current', error: null } });
       return yueyLoraState();
     }
+    case 'yuey_install_gguf': {
+      const { request } = args;
+      yueyStyles.push({ id: request.name, name: request.name, kind: 'trained', adapter: `/models/yuey/${request.name}-F32-LoRA.gguf`,
+        prompts: 11, instrumental: false, requiresCompanion: false,
+        import: { id: request.name, name: request.name, sources: [{ expert: 'gguf', path: request.path, config: null, strength: 1 }],
+          prompts: [], instrumental: false, converterSha256: null, error: null, copied: true } });
+      return yueyLoraState();
+    }
     case 'yuey_update_lora': {
       const style = yueyStyles.find((item) => item.id === args.id);
       if (args.change.action === 'remove') yueyStyles = yueyStyles.filter((item) => item !== style);

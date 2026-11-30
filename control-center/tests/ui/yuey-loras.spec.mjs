@@ -48,7 +48,32 @@ test('Yuey LoRAs wait for Yuey to stop and for a runtime with the converter', as
   await page.goto('/tests/ui/?yuey-loras=stopped&no-converter');
   dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });
   await expect(dialog.getByText(/this one has no yue2-lora-convert/)).toBeVisible();
-  await expect(dialog.getByLabel('name')).toBeDisabled();
+  await dialog.getByLabel('name').fill('keygen');
+  await dialog.getByLabel('semantic (AR) adapter file').fill('/loras/ar.safetensors');
   await expect(dialog.getByRole('button', { name: 'add LoRA' })).toBeDisabled();
+  // A GGUF needs no converter.
+  await dialog.getByLabel('a Yuey GGUF').check();
+  await dialog.getByLabel('GGUF adapter file').fill('/downloads/keygen-F32-LoRA.gguf');
+  await expect(dialog.getByRole('button', { name: 'add LoRA' })).toBeEnabled();
   await expect(dialog.getByText('your LoRAs (2)')).toBeVisible();
+});
+
+test('Yuey installs a GGUF someone trained, as it is', async ({ page }) => {
+  await page.goto('/tests/ui/?yuey-loras=stopped');
+  const dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });
+  await dialog.getByLabel('a Yuey GGUF').check();
+  await expect(dialog.getByLabel('GGUF strength')).toHaveCount(0);
+  await expect(dialog.getByText('advanced: separate configuration files')).toHaveCount(0);
+  await dialog.getByLabel('GGUF adapter file').fill('C:\\Users\\me\\Downloads\\billie-whole-v2-F32-LoRA.gguf');
+  await dialog.getByLabel('name').fill('billie');
+  await dialog.getByRole('button', { name: 'add LoRA' }).click();
+  await expect(dialog.getByText(/installed billie/)).toBeVisible();
+  expect(await calls(page, 'yuey_install_gguf')).toEqual([{ request: {
+    name: 'billie', path: 'C:\\Users\\me\\Downloads\\billie-whole-v2-F32-LoRA.gguf', prompts: [''],
+  } }]);
+  expect(await calls(page, 'yuey_import_lora')).toEqual([]);
+  const card = dialog.locator('.entry-card').filter({ hasText: 'billie' });
+  await expect(card.getByText('installed', { exact: true })).toBeVisible();
+  await expect(card.getByRole('spinbutton')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'remove' })).toBeEnabled();
 });

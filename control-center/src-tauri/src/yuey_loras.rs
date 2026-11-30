@@ -46,6 +46,10 @@ pub struct Import {
     pub converter_sha256: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
+    /// A Yuey GGUF installed as it is, not converted: its one source is that
+    /// file (part "gguf"), and its strengths are baked in.
+    #[serde(default)]
+    pub copied: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -84,6 +88,16 @@ pub struct ImportRequest {
     pub prompts: Vec<String>,
     #[serde(default)]
     pub instrumental: bool,
+}
+
+/// A GGUF Yuey already trained or converted, to install as it is.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallRequest {
+    pub name: String,
+    pub path: String,
+    #[serde(default)]
+    pub prompts: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -308,6 +322,9 @@ fn adopted(id: &str, sidecar: &Value) -> Option<Import> {
             })
         })
         .collect::<Option<Vec<_>>>()?;
+    if sources.is_empty() {
+        return None;
+    }
     Some(Import {
         id: id.to_string(),
         name: sidecar["name"].as_str().unwrap_or(id).to_string(),
@@ -319,6 +336,7 @@ fn adopted(id: &str, sidecar: &Value) -> Option<Import> {
         instrumental: sidecar["instrumental"].as_bool().unwrap_or(false),
         converter_sha256: None,
         error: None,
+        copied: false,
     })
 }
 
@@ -351,7 +369,8 @@ pub fn state(root: &Path, models: &Path, converter_sha256: Option<String>) -> Re
         let import = if format == IMPORTED {
             recorded.or_else(|| adopted(&id, &sidecar))
         } else {
-            None
+            // A trained style shows a record only when it was installed here.
+            recorded.filter(|import| import.copied)
         };
         styles.push(Style {
             name: sidecar["name"].as_str().unwrap_or(&id).to_string(),
@@ -411,18 +430,27 @@ async fn converter(manager: &ManagerState, root: &Path) -> Option<Converter> {
 }
 
 /// Reserve Yuey for an edit: nothing may be loading or writing its adapters.
-async fn begin(manager: &ManagerState, root: &Path) -> Result<Converter, String> {
+async fn reserve(manager: &ManagerState, root: &Path) -> Result<(), String> {
     if crate::storage::storage_info(root).pending_restart {
         return Err("Restart to use your selected storage before changing LoRAs.".into());
     }
-    let converter = converter(manager, root)
-        .await
-        .ok_or("Update Yuey's runtime to import LoRAs. This one has no yue2-lora-convert.")?;
     let mut services = manager.lock().await;
     if let Some(blocker) = services.native_model_blocker("yuey") {
         return Err(format!("Cannot change Yuey LoRAs: {blocker}."));
     }
-    services.begin_native_workload("yuey", WORKLOAD, "Yuey LoRA import")?;
+    services.begin_native_workload("yuey", WORKLOAD, "Yuey LoRA import")
+}
+
+async fn installed_converter(manager: &ManagerState, root: &Path) -> Result<Converter, String> {
+    converter(manager, root)
+        .await
+        .ok_or_else(|| "Update Yuey's runtime to import LoRAs. This one has no yue2-lora-convert.".into())
+}
+
+/// Reserve Yuey for an edit that converts.
+async fn begin(manager: &ManagerState, root: &Path) -> Result<Converter, String> {
+    let converter = installed_converter(manager, root).await?;
+    reserve(manager, root).await?;
     Ok(converter)
 }
 
@@ -481,6 +509,7 @@ pub async fn yuey_import_lora(
         instrumental: request.instrumental,
         converter_sha256: None,
         error: None,
+        copied: false,
     };
     let converted = fs::create_dir_all(&models)
         .map_err(|error| format!("Cannot create {}: {error}", models.display()));
@@ -515,14 +544,25 @@ pub async fn yuey_update_lora(
         .cloned()
         .or_else(|| adopted(&id, &sidecar_for(&models, &id)?))
         .ok_or("Only an imported LoRA can be changed here.")?;
-    let converter = begin(manager.inner(), root).await?;
+    reserve(manager.inner(), root).await?;
     let result = match change {
         Change::Remove => {
-            remove_files(&models, &id);
+            remove_files(&models, &id, entry.copied);
             registry.remove(&id);
             save_registry(root, &registry)
         }
-        change => {
+        Change::Strengths { .. } if entry.copied => Err(
+            "A GGUF's strengths are baked in. The plugin's strength slider scales the whole style.".into(),
+        ),
+        Change::Prompts { prompts } if entry.copied => {
+            entry.prompts = clean_prompts(&prompts);
+            let written = rewrite_prompts(&models, &id, &entry.prompts);
+            registry.insert(id.clone(), entry);
+            written.and(save_registry(root, &registry))
+        }
+        change => match installed_converter(manager.inner(), root).await {
+            Err(error) => Err(error),
+            Ok(converter) => {
             match change {
                 Change::Strengths { values } => {
                     for source in &mut entry.sources {
@@ -548,7 +588,8 @@ pub async fn yuey_update_lora(
                     save_registry(root, &registry).and(converted)
                 }
             }
-        }
+            }
+        },
     };
     let state = finish(manager.inner(), root, &app).await;
     result.and(state)
@@ -569,6 +610,9 @@ pub async fn yuey_prepare_loras(
     let mut registry = read_registry(root).unwrap_or_default();
     let mut failed = Vec::new();
     for (id, entry) in registry.iter_mut() {
+        if entry.copied {
+            continue;
+        }
         let converted = present
             .styles
             .iter()
@@ -590,9 +634,148 @@ pub async fn yuey_prepare_loras(
     }
 }
 
-/// Delete an import's converted adapter and sidecar. The sources stay where
-/// they are. Only files the converter wrote for this id are touched.
-fn remove_files(models: &Path, id: &str) {
+/// Write an installed style's dice prompts into its sidecar.
+fn rewrite_prompts(models: &Path, id: &str, prompts: &[String]) -> Result<(), String> {
+    for entry in fs::read_dir(models).into_iter().flatten().flatten() {
+        let file = entry.file_name().to_string_lossy().into_owned();
+        let Some(stem) = file.strip_suffix(".training.json") else { continue };
+        if adapter_name(&format!("{stem}.gguf")).as_deref() != Some(id) {
+            continue;
+        }
+        let mut sidecar = read_sidecar(&entry.path()).ok_or("Cannot read the style's record")?;
+        sidecar["prompts"] = serde_json::json!(prompts);
+        let text = serde_json::to_vec_pretty(&sidecar).map_err(|error| error.to_string())?;
+        return fs::write(entry.path(), text).map_err(|error| format!("Cannot save {}: {error}", entry.path().display()));
+    }
+    Err("Cannot find the style's record".into())
+}
+
+/// What an installed GGUF is called: `<id>-<ENCODING>-LoRA.gguf`, keeping the
+/// source's encoding segment when it has one, so Yuey lists it as `id`.
+fn installed_file_name(id: &str, source: &Path) -> String {
+    let name = source.file_name().unwrap_or_default().to_string_lossy();
+    let encoding = name
+        .strip_suffix("-LoRA.gguf")
+        .and_then(|stem| stem.rsplit_once('-'))
+        .map(|(_, encoding)| encoding)
+        .filter(|encoding| {
+            !encoding.is_empty()
+                && encoding.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        })
+        .unwrap_or("F32");
+    format!("{id}-{encoding}-LoRA.gguf")
+}
+
+fn is_gguf(path: &Path) -> bool {
+    use std::io::Read;
+    let mut magic = [0u8; 4];
+    fs::File::open(path).and_then(|mut file| file.read_exact(&mut magic)).is_ok() && &magic == b"GGUF"
+}
+
+/// The record installed beside a GGUF: its own `.training.json` when one sits
+/// beside it, renamed to this id, or a new one, so the plugin lists it.
+fn install_sidecar(id: &str, name: &str, source: &Path, adapter: &Path, sha256: &str, prompts: &[String]) -> Result<Value, String> {
+    let beside = source.with_extension("training.json");
+    let mut sidecar = if beside.is_file() {
+        let sidecar = read_sidecar(&beside).ok_or_else(|| format!("Cannot read {}", beside.display()))?;
+        if sidecar["format"] != IMPORTED && sidecar["format"] != TRAINED {
+            return Err(format!("{} isn't a Yuey style record.", beside.display()));
+        }
+        sidecar
+    } else {
+        serde_json::json!({
+            "format": IMPORTED,
+            "instrumental": false,
+            "companion": null,
+            "prompts": [],
+            "installed_from": source.to_string_lossy(),
+        })
+    };
+    sidecar["name"] = serde_json::json!(name);
+    sidecar["id"] = serde_json::json!(id);
+    sidecar["adapter"] = serde_json::json!(adapter.to_string_lossy());
+    sidecar["sha256"] = serde_json::json!(sha256);
+    if !prompts.is_empty() {
+        sidecar["prompts"] = serde_json::json!(prompts);
+    }
+    Ok(sidecar)
+}
+
+/// Copy a GGUF into `models` under `id`, check it arrived whole, and write its
+/// record. Returns what the registry keeps.
+async fn install_gguf(models: &Path, id: &str, request: &InstallRequest) -> Result<Import, String> {
+    let source = Path::new(request.path.trim());
+    if !source.is_file() || !source.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("gguf")) || !is_gguf(source) {
+        return Err("Choose a Yuey LoRA .gguf file.".into());
+    }
+    fs::create_dir_all(models).map_err(|error| format!("Cannot create {}: {error}", models.display()))?;
+    let adapter = models.join(installed_file_name(id, source));
+    if adapter.exists() {
+        return Err(format!("{} already exists. Choose another name.", adapter.display()));
+    }
+    let expected = native_runtime::sha256_file(source).await?;
+    let partial = adapter.with_extension("gguf.partial");
+    tokio::fs::copy(source, &partial)
+        .await
+        .map_err(|error| format!("Cannot copy {}: {error}", source.display()))?;
+    if native_runtime::sha256_file(&partial).await? != expected {
+        let _ = fs::remove_file(&partial);
+        return Err("The copy didn't match the original. Try again.".into());
+    }
+    let prompts = clean_prompts(&request.prompts);
+    let sidecar = install_sidecar(id, request.name.trim(), source, &adapter, &expected, &prompts)?;
+    fs::rename(&partial, &adapter).map_err(|error| format!("Cannot install {}: {error}", adapter.display()))?;
+    let record = adapter.with_extension("training.json");
+    let text = serde_json::to_vec_pretty(&sidecar).map_err(|error| error.to_string())?;
+    if let Err(error) = fs::write(&record, text) {
+        let _ = fs::remove_file(&adapter);
+        return Err(format!("Cannot save {}: {error}", record.display()));
+    }
+    Ok(Import {
+        id: id.to_string(),
+        name: request.name.trim().to_string(),
+        sources: vec![Source { expert: "gguf".into(), path: source.to_string_lossy().into_owned(), config: None, strength: 1.0 }],
+        prompts: sidecar["prompts"]
+            .as_array()
+            .map(|prompts| prompts.iter().filter_map(|p| p.as_str().map(str::to_string)).collect())
+            .unwrap_or_default(),
+        instrumental: sidecar["instrumental"].as_bool().unwrap_or(false),
+        converter_sha256: None,
+        error: None,
+        copied: true,
+    })
+}
+
+#[tauri::command]
+pub async fn yuey_install_gguf(
+    request: InstallRequest,
+    root: State<'_, PathBuf>,
+    manager: State<'_, ManagerState>,
+    app: AppHandle,
+) -> Result<LoraState, String> {
+    let _edit = EDITS.try_lock().map_err(|_| "A Yuey LoRA change is already running.")?;
+    let id = import_id(&request.name)?;
+    let root = root.inner();
+    let models = models_dir(root);
+    if state(root, &models, None)?.styles.iter().any(|style| style.id == id) {
+        return Err(format!("A Yuey LoRA named {id} already exists. Choose another name."));
+    }
+    reserve(manager.inner(), root).await?;
+    let saved = match install_gguf(&models, &id, &request).await {
+        Ok(entry) => read_registry(root).and_then(|mut registry| {
+            registry.insert(id, entry);
+            save_registry(root, &registry)
+        }),
+        Err(error) => Err(error),
+    };
+    let state = finish(manager.inner(), root, &app).await;
+    saved.and(state)
+}
+
+/// Delete an import's adapter and sidecar. The sources stay where they are.
+/// Only files written for this id are touched: the converter's, or with
+/// `copied` the ones installed here.
+fn remove_files(models: &Path, id: &str, copied: bool) {
     for entry in fs::read_dir(models).into_iter().flatten().flatten() {
         let file = entry.file_name().to_string_lossy().into_owned();
         let Some(stem) = file.strip_suffix(".training.json") else { continue };
@@ -602,7 +785,7 @@ fn remove_files(models: &Path, id: &str) {
         }
         let imported = read_sidecar(&entry.path())
             .is_some_and(|sidecar| sidecar["format"] == IMPORTED);
-        if imported {
+        if imported || copied {
             let _ = fs::remove_file(models.join(&adapter));
             let _ = fs::remove_file(entry.path());
         }
@@ -654,6 +837,7 @@ mod tests {
             instrumental: true,
             converter_sha256: None,
             error: None,
+            copied: false,
         };
         convert(&root, &models, &converter, &mut entry, false).await.unwrap();
         assert_eq!(entry.converter_sha256.as_deref(), Some(converter.sha256.as_str()));
@@ -678,7 +862,7 @@ mod tests {
         convert(&root, &models, &converter, &mut entry, true).await.unwrap();
         assert_ne!(native_runtime::sha256_file(&adapter).await.unwrap(), first);
 
-        remove_files(&models, "keygen");
+        remove_files(&models, "keygen", false);
         assert!(!adapter.exists());
         assert!(!models.join("keygen-F32-LoRA.training.json").exists());
         assert!(Path::new(&entry.sources[0].path).is_file());
@@ -739,6 +923,102 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    #[tokio::test]
+    async fn a_gguf_installs_as_it_is_with_its_record_renamed() {
+        let root = temp("gguf");
+        let models = root.join("models");
+        let downloads = root.join("downloads");
+        fs::create_dir_all(&downloads).unwrap();
+        // A style trained elsewhere, with its record beside it.
+        let source = downloads.join("billie-whole-v2-F32-LoRA.gguf");
+        fs::write(&source, b"GGUF\x03\x00\x00\x00weights").unwrap();
+        fs::write(
+            downloads.join("billie-whole-v2-F32-LoRA.training.json"),
+            r#"{"format":"yue2-trained-style-v1","name":"billie-whole-v2","trigger":"billie","companion":null,
+                "instrumental":false,"prompts":["billie. dark pop."],"adapter":"/elsewhere/billie.gguf","sha256":"old"}"#,
+        )
+        .unwrap();
+        let request = InstallRequest { name: "billie".into(), path: source.to_string_lossy().into_owned(), prompts: vec![] };
+        let entry = install_gguf(&models, "billie", &request).await.unwrap();
+        let adapter = models.join("billie-F32-LoRA.gguf");
+        assert_eq!(fs::read(&adapter).unwrap(), fs::read(&source).unwrap());
+        assert!(source.is_file());
+        let sidecar = read_sidecar(&models.join("billie-F32-LoRA.training.json")).unwrap();
+        assert_eq!(sidecar["format"], TRAINED);
+        assert_eq!(sidecar["trigger"], "billie");
+        assert_eq!(sidecar["name"], "billie");
+        assert_eq!(sidecar["id"], "billie");
+        assert_eq!(sidecar["adapter"], adapter.to_string_lossy().as_ref());
+        assert_eq!(sidecar["sha256"], native_runtime::sha256_file(&source).await.unwrap().as_str());
+        assert!(entry.copied && entry.prompts == ["billie. dark pop."] && entry.sources[0].expert == "gguf");
+
+        let mut registry = BTreeMap::new();
+        registry.insert("billie".to_string(), entry);
+        save_registry(&root, &registry).unwrap();
+        let listed = state(&root, &models, None).unwrap();
+        let style = &listed.styles[0];
+        assert_eq!((style.id.as_str(), style.kind), ("billie", "trained"));
+        assert!(style.import.as_ref().is_some_and(|import| import.copied));
+        // The same name again is refused rather than overwritten.
+        assert!(install_gguf(&models, "billie", &request).await.is_err());
+
+        rewrite_prompts(&models, "billie", &["new prompt".into()]).unwrap();
+        assert_eq!(read_sidecar(&models.join("billie-F32-LoRA.training.json")).unwrap()["prompts"], serde_json::json!(["new prompt"]));
+        remove_files(&models, "billie", true);
+        assert!(!adapter.exists() && !models.join("billie-F32-LoRA.training.json").exists());
+        assert!(source.is_file());
+
+        // A bare GGUF gets a record of its own, so the plugin lists it.
+        let bare = downloads.join("adapter.gguf");
+        fs::write(&bare, b"GGUF\x03\x00\x00\x00more").unwrap();
+        let request = InstallRequest { name: "koan_early".into(), path: bare.to_string_lossy().into_owned(), prompts: vec![" koan palette ".into(), "".into()] };
+        install_gguf(&models, "koan_early", &request).await.unwrap();
+        let sidecar = read_sidecar(&models.join("koan_early-F32-LoRA.training.json")).unwrap();
+        assert_eq!(sidecar["format"], IMPORTED);
+        assert!(sidecar["companion"].is_null());
+        assert_eq!(sidecar["prompts"], serde_json::json!(["koan palette"]));
+        assert!(adopted("koan_early", &sidecar).is_none());
+
+        // Anything that isn't a GGUF is refused.
+        let text = downloads.join("notes.gguf");
+        fs::write(&text, b"not a model").unwrap();
+        let request = InstallRequest { name: "notes".into(), path: text.to_string_lossy().into_owned(), prompts: vec![] };
+        assert!(install_gguf(&models, "notes", &request).await.is_err());
+        assert!(!models.join("notes-F32-LoRA.gguf").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Installs a real Yuey GGUF into a scratch models folder. Set YUEY_GGUF
+    /// to the file; its .training.json beside it is used when present.
+    #[tokio::test]
+    #[ignore]
+    async fn installs_a_real_gguf() {
+        let source = std::env::var("YUEY_GGUF").expect("set YUEY_GGUF");
+        let root = temp("real-gguf");
+        let models = root.join("models");
+        let request = InstallRequest { name: "billie".into(), path: source.clone(), prompts: vec![] };
+        let entry = install_gguf(&models, "billie", &request).await.unwrap();
+        let listed = state(&root, &models, None).unwrap();
+        let sidecar = read_sidecar(&models.join("billie-F32-LoRA.training.json")).unwrap();
+        println!(
+            "listed {:?} | format {} | trigger {} | prompts {} | companion {} | sha matches {}",
+            listed.styles.iter().map(|s| (&s.id, s.kind)).collect::<Vec<_>>(),
+            sidecar["format"],
+            sidecar["trigger"],
+            entry.prompts.len(),
+            sidecar["companion"],
+            sidecar["sha256"] == native_runtime::sha256_file(Path::new(&source)).await.unwrap().as_str()
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn installed_names_keep_the_encoding() {
+        assert_eq!(installed_file_name("billie", Path::new("x/billie-whole-v2-F32-LoRA.gguf")), "billie-F32-LoRA.gguf");
+        assert_eq!(installed_file_name("mix", Path::new("x/mix-v1.0-F16-LoRA.gguf")), "mix-F16-LoRA.gguf");
+        assert_eq!(installed_file_name("koan", Path::new("x/adapter.gguf")), "koan-F32-LoRA.gguf");
+    }
+
     #[test]
     fn adapter_names_match_the_server() {
         assert_eq!(adapter_name("keygen-F32-LoRA.gguf").as_deref(), Some("keygen"));
@@ -770,6 +1050,7 @@ mod tests {
             instrumental: true,
             converter_sha256: None,
             error: None,
+            copied: false,
         };
         let args: Vec<String> = converter_args(&entry, Path::new("out"), Path::new("p.json"), true)
             .into_iter()
@@ -842,6 +1123,7 @@ mod tests {
             instrumental: false,
             converter_sha256: Some("old".into()),
             error: None,
+            copied: false,
         };
         let mut registry = BTreeMap::new();
         registry.insert("keygen".into(), import("keygen"));

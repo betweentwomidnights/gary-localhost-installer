@@ -11,11 +11,12 @@
   // without a restart. Each part's strength is baked in at import; the
   // plugin's one strength slider then scales the whole style.
 
-  type Expert = "ar" | "nar" | "any";
+  type Expert = "ar" | "nar" | "any" | "gguf";
+  type Mode = "pair" | "single" | "gguf";
   interface Source { expert: Expert; path: string; config: string | null; strength: number }
   interface Import {
     id: string; name: string; sources: Source[]; prompts: string[]; instrumental: boolean;
-    converterSha256: string | null; error: string | null;
+    converterSha256: string | null; error: string | null; copied: boolean;
   }
   interface Style {
     id: string; name: string; kind: "imported" | "trained"; adapter: string | null; prompts: number;
@@ -35,7 +36,8 @@
     onClose: () => void;
   } = $props();
 
-  const EXPERTS: Record<Expert, string> = { ar: "semantic (AR)", nar: "acoustic (NAR)", any: "adapter" };
+  const EXPERTS: Record<Expert, string> = { ar: "semantic (AR)", nar: "acoustic (NAR)", any: "adapter", gguf: "GGUF" };
+  const MODE_EXPERTS: Record<Mode, Expert[]> = { pair: ["ar", "nar"], single: ["any"], gguf: ["gguf"] };
   const ADDING = "+add";
   const PREPARING = "+prepare";
 
@@ -47,10 +49,15 @@
   let error: string | null = $state(null);
 
   let formName = $state("");
-  let pair = $state(true);
-  let paths = $state<Record<Expert, string>>({ ar: "", nar: "", any: "" });
-  let configs = $state<Record<Expert, string>>({ ar: "", nar: "", any: "" });
-  let formStrengths = $state<Record<Expert, number>>({ ar: 1, nar: 1, any: 1 });
+  // A pair or one file of PEFT safetensors is converted; a Yuey GGUF (a style
+  // already trained or converted, perhaps shared by someone) is installed as it is.
+  let mode = $state<Mode>("pair");
+  let pair = $derived(mode === "pair");
+  let gguf = $derived(mode === "gguf");
+  const emptyPaths = (): Record<Expert, string> => ({ ar: "", nar: "", any: "", gguf: "" });
+  let paths = $state<Record<Expert, string>>(emptyPaths());
+  let configs = $state<Record<Expert, string>>(emptyPaths());
+  let formStrengths = $state<Record<Expert, number>>({ ar: 1, nar: 1, any: 1, gguf: 1 });
   let promptText = $state("");
 
   // Edits to an imported style before they're saved, by id.
@@ -63,7 +70,9 @@
 
   function suggestName(path: string): string {
     const parts = path.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
-    const file = (parts[parts.length - 1] || "").replace(/\.safetensors$/i, "");
+    // keygen-F32-LoRA.gguf and mix-v1.0-F16-LoRA.gguf are named as Yuey lists them.
+    const file = (parts[parts.length - 1] || "").replace(/\.safetensors$/i, "")
+      .replace(/(-v[^-]*)?-[A-Z0-9_]+-LoRA\.gguf$/, "").replace(/\.gguf$/i, "");
     // A PEFT folder usually holds adapter_model.safetensors: name it after the folder.
     const base = /^adapter(_model)?$/i.test(file) ? parts[parts.length - 2] || file : file;
     return base.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
@@ -112,7 +121,9 @@
       directory: false,
       multiple: false,
       defaultPath: rememberedDialogDirectory(key),
-      filters: [{ name: "YuE2 LoRA", extensions: ["safetensors"] }],
+      filters: expert === "gguf"
+        ? [{ name: "Yuey LoRA GGUF", extensions: ["gguf"] }]
+        : [{ name: "YuE2 LoRA", extensions: ["safetensors"] }],
     });
     if (typeof selected !== "string") return;
     rememberDialogSelection(key, selected, "file");
@@ -148,10 +159,28 @@
     }
   }
 
-  let formExperts = $derived<Expert[]>(pair ? (["ar", "nar"] as Expert[]).filter((expert) => paths[expert].trim()) : paths.any.trim() ? ["any"] : []);
+  let formExperts = $derived<Expert[]>(MODE_EXPERTS[mode].filter((expert) => paths[expert].trim()));
+
+  function resetForm() {
+    formName = "";
+    paths = emptyPaths();
+    configs = emptyPaths();
+    formStrengths = { ar: 1, nar: 1, any: 1, gguf: 1 };
+    promptText = "";
+  }
 
   function addLora() {
     const name = formName.trim();
+    if (gguf) {
+      void run(ADDING, async () => {
+        await invoke<LoraState>("yuey_install_gguf", {
+          request: { name, path: paths.gguf.trim(), prompts: promptText.split("\n") },
+        });
+        resetForm();
+        return `installed ${name.toLowerCase()}. refresh the plugin's LoRA menu to use it. the original file is preserved.`;
+      });
+      return;
+    }
     void run(ADDING, async () => {
       await invoke<LoraState>("yuey_import_lora", {
         request: {
@@ -162,11 +191,7 @@
           prompts: promptText.split("\n"),
         },
       });
-      formName = "";
-      paths = { ar: "", nar: "", any: "" };
-      configs = { ar: "", nar: "", any: "" };
-      formStrengths = { ar: 1, nar: 1, any: 1 };
-      promptText = "";
+      resetForm();
       return `added ${name.toLowerCase()}. refresh the plugin's LoRA menu to use it. the source files are preserved.`;
     });
   }
@@ -234,9 +259,10 @@
   let unprepared = $derived(styles.filter((style) => style.import && (style.import.error || !style.adapter || outdated(style))).length);
   let yueyActive = $derived(["starting", "running", "unhealthy"].includes(serviceStatus));
   let noConverter = $derived(!!loraState && !loraState.converterSha256);
-  let blocked = $derived(loading || busy || pendingRestart || yueyActive || noConverter);
-  let formReady = $derived(!!formName.trim() && formExperts.length > 0
-    && formExperts.every((expert) => formStrengths[expert] > 0 && formStrengths[expert] <= 4));
+  // Installing a GGUF, editing prompts and removing need no converter.
+  let blocked = $derived(loading || busy || pendingRestart || yueyActive);
+  let formReady = $derived(!!formName.trim() && formExperts.length > 0 && (gguf || (!noConverter
+    && formExperts.every((expert) => formStrengths[expert] > 0 && formStrengths[expert] <= 4))));
 
   $effect(() => {
     if (open) void loadState();
@@ -257,13 +283,14 @@
       <div class="title" id="yuey-lora-title">Yuey LoRAs</div>
       <div class="body">
         import a YuE2 LoRA trained somewhere else: PEFT-style safetensors, either a pair (one adapter for the semantic
-        expert, one for the acoustic) or one file covering both. the plugin's dice use its prompts. styles you train in
-        gary4local show here too. Yuey must be stopped while you change LoRAs; refresh the plugin's LoRA menu afterwards.
+        expert, one for the acoustic) or one file covering both, or a Yuey GGUF someone trained or converted already.
+        the plugin's dice use its prompts. styles you train in gary4local show here too. Yuey must be stopped while you
+        change LoRAs; refresh the plugin's LoRA menu afterwards.
       </div>
 
       {#if pendingRestart}<div class="warning">restart gary4local to use the selected storage before changing LoRAs.</div>{/if}
       {#if yueyActive}<div class="warning">stop Yuey to add or change LoRAs.</div>{/if}
-      {#if noConverter}<div class="warning">update Yuey's runtime to import LoRAs: this one has no yue2-lora-convert.</div>{/if}
+      {#if noConverter}<div class="warning">update Yuey's runtime to convert safetensors LoRAs: this one has no yue2-lora-convert. GGUFs still install.</div>{/if}
 
       <div class="section-label">add a LoRA</div>
       <div class="form-grid">
@@ -273,24 +300,34 @@
           <small class="note">letters, digits, - and _. the plugin's LoRA menu lists it by this name.</small>
         </label>
         <div class="mode" role="radiogroup" aria-label="adapter files">
-          <label><input type="radio" name="yuey-lora-mode" checked={pair} onchange={() => pair = true} disabled={blocked} /> a pair: semantic and acoustic adapters</label>
-          <label><input type="radio" name="yuey-lora-mode" checked={!pair} onchange={() => pair = false} disabled={blocked} /> one file covering both</label>
+          <label><input type="radio" name="yuey-lora-mode" checked={mode === "pair"} onchange={() => mode = "pair"} disabled={blocked} /> a pair: semantic and acoustic adapters</label>
+          <label><input type="radio" name="yuey-lora-mode" checked={mode === "single"} onchange={() => mode = "single"} disabled={blocked} /> one file covering both</label>
+          <label><input type="radio" name="yuey-lora-mode" checked={gguf} onchange={() => mode = "gguf"} disabled={blocked} /> a Yuey GGUF</label>
         </div>
-        {#each (pair ? ["ar", "nar"] : ["any"]) as Expert[] as expert (expert)}
+        {#each MODE_EXPERTS[mode] as expert (expert)}
           <div class="source-row">
             <label class="field">
-              <span>{EXPERTS[expert]} adapter{pair ? " (optional if you have only the other)" : ""}</span>
+              <span>{gguf ? "GGUF file" : `${EXPERTS[expert]} adapter`}{pair ? " (optional if you have only the other)" : ""}</span>
               <div class="path-row">
-                <input type="text" bind:value={paths[expert]} placeholder=".safetensors" disabled={blocked} aria-label={`${EXPERTS[expert]} adapter file`} />
+                <input type="text" bind:value={paths[expert]} placeholder={gguf ? ".gguf" : ".safetensors"} disabled={blocked} aria-label={`${EXPERTS[expert]} adapter file`} />
                 <button type="button" onclick={() => void pick(expert)} disabled={blocked}>pick file</button>
               </div>
             </label>
-            <label class="inline-field strength">
-              <span>strength</span>
-              <input type="number" min="0.05" max="4" step="0.05" bind:value={formStrengths[expert]} disabled={blocked} aria-label={`${EXPERTS[expert]} strength`} />
-            </label>
+            {#if !gguf}
+              <label class="inline-field strength">
+                <span>strength</span>
+                <input type="number" min="0.05" max="4" step="0.05" bind:value={formStrengths[expert]} disabled={blocked} aria-label={`${EXPERTS[expert]} strength`} />
+              </label>
+            {/if}
           </div>
         {/each}
+        {#if gguf}
+          <div class="note">
+            a style Yuey already trained or converted, such as one someone shared. it's copied as it is, with the
+            .training.json beside it when there is one. its strengths are baked in; the plugin's strength slider scales
+            the whole style. dice prompts below replace the ones it came with.
+          </div>
+        {:else}
         <div class="note">
           each part's strength is baked into the converted LoRA, so use the ones its author recommends. the plugin's
           strength slider then scales the whole style.
@@ -300,13 +337,14 @@
           <div class="note">
             gary reads the adapter_config.json beside each adapter. choose one only when yours sits somewhere else.
           </div>
-          {#each (pair ? ["ar", "nar"] : ["any"]) as Expert[] as expert (expert)}
+          {#each MODE_EXPERTS[mode] as expert (expert)}
             <div class="path-row config-row">
               <input type="text" bind:value={configs[expert]} disabled={blocked} placeholder={`${EXPERTS[expert]}: the adapter_config.json beside it`} />
               <button type="button" onclick={() => void pickConfig(expert)} disabled={blocked}>pick JSON</button>
             </div>
           {/each}
         </details>
+        {/if}
         <label class="field">
           <span>dice prompts, one per line (optional)</span>
           <textarea rows="3" bind:value={promptText} disabled={blocked} placeholder="keygen chiptune, 8-bit demoscene tracker music"></textarea>
@@ -318,7 +356,7 @@
       </div>
       <div class="actions">
         <button class="accent" onclick={addLora} disabled={blocked || !formReady}>
-          {busyName === ADDING ? "converting..." : "add LoRA"}
+          {busyName === ADDING ? (gguf ? "installing..." : "converting...") : "add LoRA"}
         </button>
       </div>
 
@@ -329,7 +367,7 @@
         <div class="section-label">your LoRAs{styles.length ? ` (${styles.length})` : ""}</div>
         <div class="actions">
           {#if unprepared > 0}
-            <button class="accent" onclick={prepare} disabled={blocked}
+            <button class="accent" onclick={prepare} disabled={blocked || noConverter}
               title="convert imports again with the installed runtime. source files are preserved">
               {busyName === PREPARING ? "preparing..." : `prepare ${unprepared}`}
             </button>
@@ -354,6 +392,7 @@
                   {#if style.name !== style.id}<span class="entry-meta id">{style.id}</span>{/if}
                   <span class="chip {status.tone}" title={status.title}>{status.label}</span>
                   <span class="chip">{style.kind === "trained" ? "gary-trained" : "imported"}</span>
+                  {#if style.import?.copied}<span class="chip" title="a GGUF installed as it is">installed</span>{/if}
                   {#if style.requiresCompanion}
                     <span class="chip" title="an early style trained on the instrumental adapter, so it renders only instrumental requests">instrumental only</span>
                   {/if}
@@ -361,13 +400,13 @@
                 <div class="entry-actions">
                   {#if style.import}
                     <button class="danger" onclick={() => remove(style)} disabled={blocked}
-                      title="delete the converted LoRA. its source files are preserved">remove</button>
+                      title={style.import.copied ? "delete the installed copy. the original file is preserved" : "delete the converted LoRA. its source files are preserved"}>remove</button>
                   {/if}
                 </div>
               </div>
 
               <div class="controls">
-                {#if style.import}
+                {#if style.import && !style.import.copied}
                   {#each style.import.sources as source (source.expert)}
                     <label class="inline-field strength">
                       <span>{EXPERTS[source.expert]} strength</span>
@@ -375,7 +414,7 @@
                     </label>
                   {/each}
                   <button onclick={() => saveStrengths(style)}
-                    disabled={blocked || !strengthsChanged(style) || !strengthsValid(style)}>{busyName === style.id ? "converting..." : "save"}</button>
+                    disabled={blocked || noConverter || !strengthsChanged(style) || !strengthsValid(style)}>{busyName === style.id ? "converting..." : "save"}</button>
                 {/if}
                 <span class="entry-meta prompts">{style.prompts ? `${style.prompts} prompt${style.prompts === 1 ? "" : "s"}` : "no prompts: the plugin's dice use defaults"}</span>
               </div>
@@ -399,7 +438,7 @@
                   <button type="button" class="path-link" onclick={() => void reveal(style.adapter!)}>LoRA: {style.adapter}</button>
                 {/if}
                 {#each style.import?.sources ?? [] as source (source.expert)}
-                  <button type="button" class="path-link" onclick={() => void reveal(source.path)}>{EXPERTS[source.expert]} source: {source.path}</button>
+                  <button type="button" class="path-link" onclick={() => void reveal(source.path)}>{EXPERTS[source.expert] ?? source.expert} source: {source.path}</button>
                 {/each}
               </details>
             </div>

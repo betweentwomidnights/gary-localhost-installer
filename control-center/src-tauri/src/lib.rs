@@ -5779,6 +5779,7 @@ pub fn run() {
             yuey_training::yuey_dataset_tracks,
             yuey_loras::yuey_lora_state,
             yuey_loras::yuey_import_lora,
+            yuey_loras::yuey_install_gguf,
             yuey_loras::yuey_update_lora,
             yuey_loras::yuey_prepare_loras,
             yuey_training::yuey_dataset_sidecars,
