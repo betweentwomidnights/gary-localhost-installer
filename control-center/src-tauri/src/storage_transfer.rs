@@ -883,9 +883,14 @@ mod tests {
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {
+            // Tests run in parallel threads of one process, and two of them can
+            // read the same clock tick (Windows counts in 100 ns), so the counter
+            // keeps their folders apart: create_dir fails on a shared name.
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
-                "gary-storage-transfer-{}-{}",
+                "gary-storage-transfer-{}-{}-{}",
                 std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 SystemTime::now()
                     .duration_since(SystemTime::UNIX_EPOCH)
                     .unwrap()
