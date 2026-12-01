@@ -21,6 +21,15 @@ on:
         description: Sign and notarize this preview with the existing Developer ID credentials
         type: boolean
         default: true
+      macos_runner:
+        description: where the app builds; self-hosted is the maintainer's Mac, for when no hosted macOS runner is free
+        type: choice
+        options: [hosted, self-hosted]
+        default: hosted
+      attach:
+        description: run on a release tag (--ref vX.Y.Z) to attach the signed Mac files to that release, as a release event would
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -29,8 +38,13 @@ concurrency:
 jobs:
   apple-silicon:
     if: github.event_name != 'release' || (startsWith(github.event.release.tag_name, 'v') && !contains(github.event.release.tag_name, 'rocm'))
-    runs-on: macos-15
-    timeout-minutes: 60
+    # Hosted macOS arm64 runners are often unavailable ("not acquired ... after
+    # multiple attempts"). A dispatch with macos_runner=self-hosted builds on the
+    # maintainer's Apple silicon Mac instead (docs/releasing.md). Only a dispatch
+    # can choose it: a release event, or anything a pull request starts, has no
+    # inputs and runs hosted.
+    runs-on: ${{ inputs.macos_runner == 'self-hosted' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
+    timeout-minutes: ${{ inputs.macos_runner == 'self-hosted' && 120 || 60 }}
     env:
       CARGO_BUILD_JOBS: 3
       MACOSX_DEPLOYMENT_TARGET: '13.3'
@@ -38,14 +52,26 @@ jobs:
       # CI never sees the updater key: the release machine signs the .app.tar.gz.
       GARY4LOCAL_UPDATE_CHANNEL: preview
       VITE_ENABLE_APP_UPDATER: '1'
+      # Pinned per job rather than with `rustup default`, which on a self-hosted
+      # Mac would change the maintainer's own default toolchain.
+      RUSTUP_TOOLCHAIN: 1.95.0
+      # The release this run builds for: a release event's tag, or a dispatch
+      # with attach on a tag ref. Empty for a preview.
+      TAG: ${{ github.event.release.tag_name || (github.event_name == 'workflow_dispatch' && inputs.attach && github.ref_name) || '' }}
     steps:
+      - name: Check an attach dispatch
+        if: github.event_name == 'workflow_dispatch' && inputs.attach
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          SIGN: ${{ inputs.sign }}
+        run: |
+          [ "$REF_TYPE" = tag ] || { echo "attach needs a release tag: dispatch with --ref vX.Y.Z"; exit 1; }
+          [ "$SIGN" = true ] || { echo "attached release files must be signed and notarized"; exit 1; }
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || github.ref }}
       - name: Check release version
-        if: github.event_name == 'release'
-        env:
-          TAG: ${{ github.event.release.tag_name }}
+        if: env.TAG != ''
         run: |
           python3 -c 'import json,os; assert os.environ["TAG"] == "v" + json.load(open("control-center/package.json"))["version"], "Release tag must match the app version"'
       - uses: actions/setup-node@v4
@@ -79,7 +105,10 @@ jobs:
           security unlock-keychain -p "$password" "$keychain"
           security import "$RUNNER_TEMP/gary4local-cert.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          # The search list as it was, for the cleanup step to restore: on a
+          # self-hosted Mac it is the maintainer's own.
+          security list-keychains -d user | tr -d '"' | sed 's/^ *//' > "$RUNNER_TEMP/gary4local-keychains-before"
+          security list-keychains -d user -s "$keychain" $(cat "$RUNNER_TEMP/gary4local-keychains-before")
           rm -f "$RUNNER_TEMP/gary4local-cert.p12"
           identity="$(security find-identity -v -p codesigning "$keychain" | grep 'Developer ID Application' | grep "($APPLE_TEAM_ID)" | head -1 | awk '{print $2}')"
           [ -n "$identity" ] || { echo 'No Developer ID Application identity for the configured team'; exit 1; }
@@ -100,8 +129,7 @@ jobs:
         working-directory: control-center
         run: |
           rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-          rustup target add aarch64-apple-darwin
+          rustup target add aarch64-apple-darwin --toolchain 1.95.0
           npm ci
           npm run check
           npm run test:precision
@@ -125,15 +153,21 @@ jobs:
       - name: Remove temporary signing material
         if: always()
         run: |
+          if [ -s "$RUNNER_TEMP/gary4local-keychains-before" ]; then
+            security list-keychains -d user -s $(cat "$RUNNER_TEMP/gary4local-keychains-before") || true
+          fi
           if [ -n "${SIGNING_KEYCHAIN:-}" ]; then security delete-keychain "$SIGNING_KEYCHAIN" || true; fi
-          rm -f "$RUNNER_TEMP/gary4local-cert.p12" "$RUNNER_TEMP/gary4local-notary.p8"
+          rm -f "$RUNNER_TEMP/gary4local-cert.p12" "$RUNNER_TEMP/gary4local-notary.p8" "$RUNNER_TEMP/gary4local-keychains-before"
       - uses: actions/upload-artifact@v4
         with:
           name: gary4local-desktop-macos-arm64
           path: control-center/src-tauri/target/desktop-macos/
           retention-days: 14
   publish:
-    if: github.event_name == 'release'
+    # A release event, or the self-hosted fallback dispatched on that release's
+    # tag with attach. Either way GITHUB_SHA is the tagged commit, which the
+    # check below compares with the build.
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.attach && github.ref_type == 'tag')
     needs: apple-silicon
     runs-on: ubuntu-24.04
     permissions:
@@ -147,7 +181,7 @@ jobs:
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS-macos-arm64
