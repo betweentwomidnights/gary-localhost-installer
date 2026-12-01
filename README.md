@@ -33,7 +33,7 @@ which picks yuey LoRAs and adds yuey's sampling settings. older release notes li
 - [x] replace jerry, foundation-1 and SA3 with [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), which already supports LoRA training in native C++
 - [x] replace carey with [acestep.cpp](https://github.com/betweentwomidnights/acestep.cpp), including the LoRA workflow
 - [x] replace melodyflow and musicgen with [audiocraft.cpp](https://github.com/betweentwomidnights/audiocraft.cpp) (LoRA training? might actually be doable)
-- [ ] dig into a LoRA training UI for YuE2
+- [x] a LoRA training UI for YuE2: **train lora** and **add lora** in the yuey row (v0.7.8). it works, but we're still not happy with the LoRAs we've trained for this model
 - [x] produce a macOS build of this project and retire [gary4local-mac](https://github.com/betweentwomidnights/gary-localhost-installer-mac)
 - [x] produce a Linux build (Vulkan, amd64 and arm64)
 - [ ] launch the web UIs for sa3.cpp, acestep.cpp and yuey.cpp directly from gary4local
