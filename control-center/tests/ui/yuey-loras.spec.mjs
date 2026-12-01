@@ -40,6 +40,15 @@ test('Yuey changes an import strength and prepares an outdated one', async ({ pa
   await expect(dialog.getByRole('button', { name: 'prepare 1' })).toHaveCount(0);
 });
 
+test('Yuey LoRAs point to the keygen pair as an example', async ({ page }) => {
+  await page.goto('/tests/ui/?yuey-loras=stopped');
+  const dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });
+  await expect(dialog).toContainText('adapter-ar/lora.safetensors as the semantic (AR) adapter');
+  await expect(dialog).toContainText('adapter-nar/lora.safetensors as the acoustic (NAR) one');
+  await dialog.getByRole('button', { name: 'keygen LoRA' }).click();
+  expect(await calls(page, 'open_url')).toEqual([{ url: 'https://huggingface.co/monsterovich/yue2-keygen-music-lora' }]);
+});
+
 test('Yuey LoRAs wait for Yuey to stop and for a runtime with the converter', async ({ page }) => {
   await page.goto('/tests/ui/?yuey-loras=running');
   let dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });

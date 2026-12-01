@@ -36,7 +36,10 @@
     onClose: () => void;
   } = $props();
 
-  const EXPERTS: Record<Expert, string> = { ar: "semantic (AR)", nar: "acoustic (NAR)", any: "adapter", gguf: "GGUF" };
+  // A community YuE2 LoRA pair to try the import with. Its model card gives
+  // the strengths; its style prompt is descriptive, with no trigger word.
+  const EXAMPLE_LORA_URL = "https://huggingface.co/monsterovich/yue2-keygen-music-lora";
+  const EXPERTS: Record<Expert, string> ={ ar: "semantic (AR)", nar: "acoustic (NAR)", any: "adapter", gguf: "GGUF" };
   const MODE_EXPERTS: Record<Mode, Expert[]> = { pair: ["ar", "nar"], single: ["any"], gguf: ["gguf"] };
   const ADDING = "+add";
   const PREPARING = "+prepare";
@@ -302,6 +305,11 @@
         the plugin's dice use its prompts. styles you train in gary4local show here too. Yuey must be stopped while you
         change LoRAs; refresh the plugin's LoRA menu afterwards.
       </div>
+      <div class="note example">
+        for example, the <button type="button" class="inline-link" onclick={() => void invoke("open_url", { url: EXAMPLE_LORA_URL })}>keygen LoRA</button>
+        on Hugging Face is a pair: download <code>adapter-ar/lora.safetensors</code> as the semantic (AR) adapter and
+        <code>adapter-nar/lora.safetensors</code> as the acoustic (NAR) one. its card suggests 0.8 and 0.5.
+      </div>
 
       {#if pendingRestart}<div class="warning">restart gary4local to use the selected storage before changing LoRAs.</div>{/if}
       {#if yueyActive}<div class="warning">stop Yuey to add or change LoRAs.</div>{/if}
@@ -480,6 +488,12 @@
   .body { margin-top: 12px; font-size: 13px; color: var(--text-primary); line-height: 1.55; }
   .note, .warning, .success-note, .error-note, .entry-meta { margin-top: 8px; font-size: 11px; line-height: 1.45; word-break: break-word; }
   .note, .entry-meta { color: var(--text-secondary); }
+  .example code { font-size: 10.5px; color: var(--text-primary); }
+  .inline-link {
+    padding: 0; border: none; background: none; font: inherit; color: var(--accent);
+    text-decoration: underline; cursor: pointer;
+  }
+  .inline-link:hover { color: var(--text-primary); }
   .warning { color: #ffcb8f; }
   .success-note { color: #9bd8aa; }
   .error-note { color: #ff8f8f; white-space: pre-wrap; }

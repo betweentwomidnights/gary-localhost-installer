@@ -207,6 +207,7 @@ mockIPC(async (command, args) => {
       return;
     case 'save_app_settings': selected = args.settings.yueyEncoding ?? selected; return {};
     case 'restart_service': return;
+    case 'open_url': return;
     case 'stop_service':
       if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
       yueyGenerationRunning = false;
