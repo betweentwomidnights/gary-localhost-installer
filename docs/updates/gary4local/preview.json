@@ -1,13 +1,13 @@
 {
     "channel":  "preview",
-    "latest_version":  "0.7.7",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.7/gary4local_0.7.7_x64-setup.exe",
-    "sha256":  "e87e796f76d3bb3cf5beebfd5e040bbfd2151bbb148568cc0e4d704aa217d943",
-    "published_at":  "2026-11-26T06:34:24.0000000+00:00",
+    "latest_version":  "0.7.8",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local_0.7.8_x64-setup.exe",
+    "sha256":  "e8c6c475b33de9c59615dc33098c70e28cee6df2be4006b361cf9c4718700f99",
+    "published_at":  "2026-12-01T23:24:42.0000000+00:00",
     "notes":  [
-                  "Headless gary on another computer can pair with gary4juce over your network.",
-                  "Yuey refuses a continuation source too long for its natural length instead of rendering for ten minutes.",
-                  "Carey LoRAs from the retired Mac app pick XL from the adapter itself.",
-                  "New sa3, carey and yuey runtimes work under Windows user folders with non-ASCII names. Compatible with gary4juce v5.0.8."
+                  "Yuey trains LoRAs: open train lora in the Yuey row. It\u0027s experimental.",
+                  "Add lora imports Yuey LoRAs from PEFT safetensors or a GGUF.",
+                  "SA3 durations that aren\u0027t whole seconds no longer give steady noise.",
+                  "New yuey, sa3, gary and carey runtimes: each engine shows update runtime. Compatible with gary4juce v5.0.9."
               ]
 }

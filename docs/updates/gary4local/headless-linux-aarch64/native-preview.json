@@ -1,11 +1,11 @@
 {
-    "version":  "0.4.0",
-    "notes":  "Listen on lets gary4juce on another computer pair with this machine over your network.\nGary update installs new versions from a signed feed, and gary update --rollback goes back.\nHeadless and desktop share one models folder. Existing headless models merge in once.\nYuey refuses a continuation source too long for its natural length, now 96 seconds by default. Compatible with gary4juce v5.0.8.",
-    "pub_date":  "2026-11-26T06:34:24.0000000+00:00",
+    "version":  "0.4.1",
+    "notes":  "New yuey, sa3, gary and carey runtimes, including the SA3 fix for durations that aren\u0027t whole seconds.\nThe LAN listener refuses Yuey\u0027s training endpoints; train from Control Center on the machine itself.\nCompatible with gary4juce v5.0.9.",
+    "pub_date":  "2026-12-01T23:24:42.0000000+00:00",
     "platforms":  {
                       "linux-aarch64-headless":  {
-                                                     "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEdFd0JmZ2NWZ0Y3amErU2pIdWw3L2UzdGcrdUc2OTUyVGswcGhMZCt4aHB0VTZiRE42QWJ1d08yTmxtYmxSeWgvMjFiQkVTRmpoYlUrUndSdGY4SHdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NjczNzcyCWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgtYXJtNjQtZXhwZXJpbWVudGFsLnRhci5negowd1B2UnY3aUhCZC9nNzdqMEVPZCtHaFFlVzVNMXRsNWVVOUQ4amlwWkJvdCt4eU9yRWNFb1B3VEdzYmMyQVZwRFdRZjd0WHNtTHVRc3Z4Q2VUYnVEZz09Cg==",
-                                                     "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.7/gary4local-server-linux-arm64-experimental.tar.gz"
+                                                     "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDME9sN0MyZFZ3NUV0djZ1V0hKenlGNWxnaTlhTG1JUjNBTU5neFAvMEZwQUwvUXpsM1hteDRIdHNLUXRzU3ZTMmxHbDRYVEFFazl2dklIQzhFOXNIeHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY3Mjk5CWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgtYXJtNjQtZXhwZXJpbWVudGFsLnRhci5negpyTUJZbzZLTnkzMkZ0WCt5Y0o3WFluY1pVSE9ac09RSFE3Y3NuRFVUSjJFeElqUk53ejJEVUJEVGFqbTQ2aDJjd2JZY05DNCt5cmxtaS9vam5peTBCUT09Cg==",
+                                                     "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local-server-linux-arm64-experimental.tar.gz"
                                                  }
                   }
 }
