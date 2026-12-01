@@ -9,28 +9,24 @@ to run the models inside your DAW, or from the standalone app.
 gary4local is built with Tauri, Rust, and Svelte. the old
 PyInstaller/Inno Setup flow remains available in the older branch history.
 
-## update 11/25 - v0.7.7
+## update 12/01 - v0.7.8
 
-[download gary4local v0.7.7](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.7.7).
+[download gary4local v0.7.8](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.7.8).
 
-headless gary can be reached from another computer. type `listen on` in the
-console and it prints the address and pairing token to enter in gary4juce's
-gary4local host setting. requests without the token are refused. headless gary
-also updates itself now with `gary update`, from a signed feed, and keeps the
-previous version for `gary update --rollback`. it shares desktop's models
-folder, so a machine running both apps keeps one copy of each model. more in
-the [headless guide](control-center/runtime-core/README.md).
+yuey trains LoRAs. **train lora** in the yuey row works like SA3's trainer:
+write captions in **edit prompts** or let **auto-label all** write them, add
+lyrics if a recording has them, and optionally **train on full tracks**. it
+runs on Windows, Linux and, slowly for now, on Macs with Metal. it's
+experimental: we're not happy yet with the LoRAs we've trained for this model.
+**add lora** brings in yuey LoRAs trained elsewhere, from PEFT safetensors or a
+GGUF, with the keygen LoRA linked as an example.
 
-yuey's natural length setting now limits a continuation as a whole, source
-included, so continuing an output that's already long is refused instead of
-rendering for ten minutes. carey LoRAs from the retired Mac app pick their
-model family from the adapter itself, and sa3.cpp converts the Mac app's SA3
-LoRAs. jerry, SA3, foundation-1, carey and yuey work under Windows user
-folders with non-ASCII names.
+sa3.cpp v0.2.7 conditions on whole seconds the way SA3 trains, so a duration
+like 1.5 s with small-sfx no longer gives steady noise. headless gary is
+v0.4.1, with the same runtimes; `gary update` installs it.
 
-pair it with [gary4juce v5.0.8](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.0.8),
-which adds pairing with headless gary. older release notes live in
-[CHANGELOG.md](CHANGELOG.md).
+pair it with [gary4juce v5.0.9](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.0.9),
+which picks yuey LoRAs and adds yuey's sampling settings. older release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 ## roadmap
 

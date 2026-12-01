@@ -212,6 +212,40 @@ later: `gary4local_<version>_aarch64.dmg`,
 `BUILD-INFO-macos-arm64.json`. check that run went green before announcing the
 Mac build.
 
+hosted macOS arm64 runners are often unavailable: the job is cancelled with "not
+acquired by Runner of type hosted even after multiple attempts" and nothing is
+attached. then build on the maintainer's Mac instead, on the release tag:
+
+```powershell
+gh workflow run macos-desktop.yml --repo betweentwomidnights/gary-localhost-installer --ref v<version> -f macos_runner=self-hosted -f attach=true
+```
+
+`attach` makes the dispatch behave like the release event: it checks the tag
+against `package.json`, signs and notarizes, and the `publish` job attaches the
+same five assets after checking `BUILD-INFO.json` names the tagged commit.
+without `attach` it's a signed preview kept as a workflow artifact. only a
+dispatch can pick the Mac; a release event, or anything a pull request starts,
+runs hosted. the job pins Rust 1.95.0 with `RUSTUP_TOOLCHAIN` instead of
+`rustup default`, so it leaves the Mac's own default toolchain alone, and it
+restores the user's keychain search list after signing.
+
+setting up the Mac, once:
+
+1. the repository requires approval before running workflows from **all**
+   outside contributors (Settings → Actions → General → "Fork pull request
+   workflows from outside collaborators"). it's public; with anything less, a
+   pull request from a returning contributor could run its own workflow on the
+   Mac.
+2. install Xcode, rustup and Python 3. Node comes from `actions/setup-node`.
+3. Settings → Actions → Runners → New self-hosted runner, macOS, ARM64, in a
+   folder of its own, keeping the default labels (`self-hosted`, `macOS`,
+   `ARM64`). the account has no organization, so this repository registers its
+   own runner, beside the ones the runtime repositories use on the same Mac.
+4. run it as a service (`./svc.sh install && ./svc.sh start`) or with
+   `./run.sh` while a release needs it. configure it from a shell where
+   `rustup`, `cargo` and `python3` are found, since the service keeps that
+   `PATH`. the Mac has to be awake and online for the job.
+
 the `.app.tar.gz` is the in-app update: the stapled app, packed the way
 `tauri-plugin-updater` unpacks it. CI never has the updater key, so like the
 `.deb`s it's signed here after download:
