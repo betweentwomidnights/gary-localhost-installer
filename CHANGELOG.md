@@ -4,6 +4,62 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.7.8 - 2026-12-01
+
+yuey trains LoRAs in Control Center. **train lora** in the yuey row opens a
+trainer laid out like SA3's. pick a folder of WAV or FLAC recordings and write
+each one's caption in **edit prompts**, the same editor SA3 uses, or let
+**auto-label all** caption every recording with carey's native ACE-Step
+captioner. a caption needs genre tags, a tempo and a major or minor key, and
+train stays disabled until every caption has them. a recording can have lyrics
+beside it, and recordings with lyrics train as vocal music. **train on full
+tracks** teaches the planner each recording from its start, up to a length you
+set. it's off by default because each update takes several times longer and
+needs more GPU memory; the dialog estimates it from yuey's measured table,
+about 5.5 GiB for a four-minute song on CUDA. a recording shorter than the
+training window is skipped and listed in the dataset review, or, with full
+tracks on, trains the planner only. every style trains on the base model, and
+the plugin's instrumental toggle applies yuey's instrumental adapter when you
+generate. learning rates are written like `2e-5`, as in SA3 and carey. runs
+keep their history and live logs, stop and continue from their last
+checkpoint, and **delete run data** removes a run's prepared data, checkpoints
+and logs while any style it published stays. the dialog carries a yellow
+notice, because it's true: we're not happy yet with any LoRA we've trained for
+this model, and SA3 or ACE-Step may be more fun to train first.
+
+training works on macOS too, on Metal, from yuey v0.3.8. it's slow for now: an
+M4 MacBook Air takes about 29 seconds per planner update on 30-second windows,
+about 13 times a DGX Spark, and peaks around 3 GB. speeding up Metal training
+is ggml work for another day. stop and continue also work properly on Linux and
+macOS now. the training worker had inherited the server's registry lock, so
+every stop and resume there answered "Training registry is busy".
+
+**add lora** in the yuey row brings in LoRAs trained elsewhere. a pair of PEFT
+safetensors, one for the semantic planner and one for the acoustic decoder, or
+one file covering both, is converted by yuey's runtime with each part's
+strength baked in, so keygen's suggested 0.8 and 0.5 come along and the
+plugin's one strength slider scales the whole style. a yuey GGUF someone
+trained already is installed as it is. the list shows every style: an import
+can change its strengths, which converts it again from its sources, and a style
+trained here can have its dice prompts edited or be deleted along with its run.
+the popup links the keygen LoRA on Hugging Face as an example pair and says
+which file goes where.
+
+runtimes move to yuey v0.3.8, sa3.cpp v0.2.7, audiocraft.cpp v0.1.6 and
+acestep.cpp v0.1.8. sa3.cpp v0.2.7 conditions on whole seconds, the way Stable
+Audio 3 trains. a duration that wasn't whole seconds, like 1.5 s with
+small-sfx, gave steady noise that never went quiet, and now renders cleanly;
+whole-second durations are byte for byte what they were. thanks to the report
+in sa3.cpp#108. sa3.cpp also gains per-LoRA layer filters and denoising
+intervals in its API. audiocraft.cpp and acestep.cpp only move to the same
+ggml, with nothing changed at runtime.
+
+headless gary is v0.4.1, with the same runtimes. its LAN listener refuses
+yuey's training endpoints: training starts from Control Center on the machine
+itself. `gary update` installs it.
+
+compatible with gary4juce v5.0.9.
+
 ## v0.7.7 - 2026-11-25
 
 headless gary can be reached from another computer now. `listen on` in the
