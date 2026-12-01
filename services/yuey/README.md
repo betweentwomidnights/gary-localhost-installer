@@ -19,18 +19,20 @@ service folder, keep `native/` in place instead of deleting yuey outright.
 
 ## Train a LoRA in Control Center
 
-On Windows and Linux, open **train lora** in the Yuey service row. Download the
+Open **train lora** in the Yuey service row. Download the
 shared Yuey models and a Q4_K_M or BF16 base. Leave Yuey generation stopped
 while preparing or fitting a LoRA. Run history is available with generation
 stopped, and Control Center starts the training coordinator as needed. Training uses the
-installed GPU backend. It uses BF16 when selected and available, otherwise it
+installed GPU backend: CUDA or Vulkan, or Metal on a Mac (Yuey v0.3.8 or newer).
+Metal training works but is slow for now: an M4 MacBook Air takes about 29
+seconds per planner update on 30-second windows, about 13 times a DGX Spark. It uses BF16 when selected and available, otherwise it
 prefers Q4_K_M to reduce VRAM use. Q8_0 remains available for generation.
 
 1. Name the LoRA and choose a trigger and a folder of at least two distinct
    WAV or FLAC recordings as long as the training window. A shorter recording
    is skipped (the dataset review lists it), or, with train on full tracks,
-   teaches the planner only (Yuey v0.3.7 or newer; earlier runtimes refuse
-   it). Each needs a same-name UTF-8 TXT caption with brief genre tags, BPM
+   teaches the planner only (Yuey v0.3.8 or newer; earlier runtimes refuse
+   it or fail preparation). Each needs a same-name UTF-8 TXT caption with brief genre tags, BPM
    and major or minor key, such as `glitch hop, intricate breakbeat, 88 bpm,
    D minor`.
 2. Choose **edit prompts** to write the captions, in the same editor SA3 uses.

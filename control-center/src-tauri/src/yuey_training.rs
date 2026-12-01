@@ -44,9 +44,8 @@ pub fn configuration(
     device: &str,
     current_tier: Option<&str>,
 ) -> Result<Value, String> {
-    if !cfg!(any(target_os = "windows", target_os = "linux")) {
-        return Err("This Yuey runtime supports training on Windows and Linux.".into());
-    }
+    // Windows, Linux and macOS (Metal, from yuey.cpp v0.3.8). An older macOS
+    // runtime ships without these tools, so it asks for an update here.
     for tool in [
         "yue2-train-run",
         "yue2-ar-train",

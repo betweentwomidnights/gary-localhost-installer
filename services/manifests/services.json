@@ -1,48 +1,48 @@
 {
   "nativeBundles": {
     "sa3": {
-      "version": "v0.2.6",
+      "version": "v0.2.7",
       "platforms": {
         "macos-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-macos-universal.zip",
-            "sha256": "ce58ec3c9367c0fe6ffc0953a2ccb455a68a129234e55126e86cb441c54ce81f"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-macos-universal.zip",
+            "sha256": "78d326d2712588407703cd56250258ad2238e58dc4120998a5b4f185e8c6bbb8"
           },
           "backends": {
             "metal": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-macos-universal.zip",
-              "sha256": "ce58ec3c9367c0fe6ffc0953a2ccb455a68a129234e55126e86cb441c54ce81f"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-macos-universal.zip",
+              "sha256": "78d326d2712588407703cd56250258ad2238e58dc4120998a5b4f185e8c6bbb8"
             }
           },
           "prefer": ["metal"]
         },
         "windows-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-windows-x64-core.zip",
-            "sha256": "a0d2770091f04f15dd3aa0edd42ad876b7a66ce5b9ce9fb229915e9c9a34583d"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-windows-x64-core.zip",
+            "sha256": "7a3836038cbc8715ce02800e48f1321741a19426b7d4dd424e771df74cd2575f"
           },
           "backends": {
             "cuda": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-windows-x64-cuda.zip",
-              "sha256": "dedcdddf660a246e1b3b3316790c6644c3b754e2d5ef86a968e7a0d1fafa3b54",
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-windows-x64-cuda.zip",
+              "sha256": "1c2a0119972197548d126bb764a158fe850a36416aa4c59f2b7f60e220ee6b3c",
               "requires": ["cudart-12.8"]
             },
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-windows-x64-vulkan.zip",
-              "sha256": "7a74a53a4cab27ca9b5041b594a6035f40e451d9e07e97c28e7815560daed6cb"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-windows-x64-vulkan.zip",
+              "sha256": "ddce24d132e0c1093b260ce31d0dc59827aa7ec860d4471507beddb648e856fc"
             }
           },
           "prefer": ["cuda", "vulkan"]
         },
         "linux-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-linux-x64-core.zip",
-            "sha256": "eee9886946cbf3466496b58a89f20934d08c6cac2c9f4c97b2e41447a07af8c0"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-x64-core.zip",
+            "sha256": "58d19b87e7da6e1863f464b8d3fa344326204295dc3fa6717da0619529e8f21b"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-linux-x64-vulkan.zip",
-              "sha256": "26606f8659a006e620ae2382c8b2be93f47a5eb7c6e2d686fbe5d0938d7148b1"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-x64-vulkan.zip",
+              "sha256": "dd5dff1a7775d67d42b4f1264544f9e314655f773dc430ca7e5fad04fcc60f56"
             }
           },
           "prefer": [
@@ -51,13 +51,13 @@
         },
         "linux-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-linux-arm64-core.zip",
-            "sha256": "fc06cd01b90d613eb3bad3e98849485fb11c8778736376509468bd74e6bb26b2"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-arm64-core.zip",
+            "sha256": "64bb6d40133eeb249d8b5795a46eb8565b4c34ee0c221740b906a35a2cb763b5"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.6/sa3-v0.2.6-linux-arm64-vulkan.zip",
-              "sha256": "676fa676ff00c1195c9a931d607b0197aee98b1ac45d54a47bfab9bc0acadb15"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-arm64-vulkan.zip",
+              "sha256": "34d0abd0887e0a84d0a214ea0eee5cfd09764c2aff233d1de4eafe522e26a286"
             }
           },
           "prefer": [
@@ -67,48 +67,48 @@
       }
     },
     "audiocraft": {
-      "version": "v0.1.5",
+      "version": "v0.1.6",
       "platforms": {
         "macos-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-macos-universal.zip",
-            "sha256": "58a487e5620af93b4524dff94e3e4252f01d181271d890e8c014c886aa72a7c7"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-macos-universal.zip",
+            "sha256": "67c15b1e7742c48ed315d9de564bfacca7a8f8a51b64fb37f43ecd67b986adcd"
           },
           "backends": {
             "metal": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-macos-universal.zip",
-              "sha256": "58a487e5620af93b4524dff94e3e4252f01d181271d890e8c014c886aa72a7c7"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-macos-universal.zip",
+              "sha256": "67c15b1e7742c48ed315d9de564bfacca7a8f8a51b64fb37f43ecd67b986adcd"
             }
           },
           "prefer": ["metal"]
         },
         "windows-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-windows-x64-core.zip",
-            "sha256": "2b8a0b54d3218ddef3541fd89d9dba0afdfb90c314296df2358bdeb7619db3e5"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-windows-x64-core.zip",
+            "sha256": "7594d06d11bebf5131c690398a0d9d4b2762f2e360f252f466b7c01e4c22d1f4"
           },
           "backends": {
             "cuda": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-windows-x64-cuda.zip",
-              "sha256": "5bd9d8b3604c0ae029581becd634353edc0913af69490862ce993b1d2e4d9275",
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-windows-x64-cuda.zip",
+              "sha256": "6a595e623f334219f06f51667d265a75eb5236e3f468b6f08a2314d087639184",
               "requires": ["cudart-12.8"]
             },
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-windows-x64-vulkan.zip",
-              "sha256": "e7b0de6e46c5ef9b8ccce0e6a21cc90480da98cd326b67fbe1ddeac289756114"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-windows-x64-vulkan.zip",
+              "sha256": "4e01aee3daba5bdb76590ac7ab0a972c4d7b764bd2644f9fa3bb9c5a3e3c7ddc"
             }
           },
           "prefer": ["cuda", "vulkan"]
         },
         "linux-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-linux-x64-core.zip",
-            "sha256": "8b2b8a43fce76cd9e427e02b01826117a7f87d160d0df12c5fe9917c6709be5f"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-x64-core.zip",
+            "sha256": "0c98de2ca546adfd1c67a72c882e28b4294c65f4f42155b33b66b8ab8a916ff2"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-linux-x64-vulkan.zip",
-              "sha256": "0a241443648eaa1831bfe2b8f7946e4cac741072b24cc13b4e9e4e11fc550354"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-x64-vulkan.zip",
+              "sha256": "d00931456756960749ad4d9d48bc771ba0a7f338d7efc9c69ea73a154a7960ea"
             }
           },
           "prefer": [
@@ -117,13 +117,13 @@
         },
         "linux-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-linux-arm64-core.zip",
-            "sha256": "580b17086c663eaaa8027ebdfcd3407ccb54c7af0c7fde32e60cf77635de12c6"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-arm64-core.zip",
+            "sha256": "fb05343db482067848851029a12423d7b2e926f53767a6de8ae05ef0045729e4"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.5/audiocraft-v0.1.5-linux-arm64-vulkan.zip",
-              "sha256": "b33e333a8ee99e97b904cb19cb902f9117f0a774f1a85869cd3bca6bd205086c"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-arm64-vulkan.zip",
+              "sha256": "826d0582287c4449462bc2dca58a9032b689897144efb4e585f0f59615e63ea3"
             }
           },
           "prefer": [
@@ -526,7 +526,7 @@
       "native": {
         "executable": "ace-server.exe",
         "modelsDir": "carey",
-        "version": "v0.1.7",
+        "version": "v0.1.8",
         "env": {
           "ACE_MODELS_DIR": "${MODELS_DIR}/carey",
           "ACE_PORT": "8003",
@@ -537,44 +537,44 @@
         "platforms": {
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-macos-universal.zip",
-              "sha256": "b9fd6f5b5836c020ef19db02253f7f86a87af64b2a0ba5a205a3f44884777a30"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-macos-universal.zip",
+              "sha256": "96b86b0b22d4c5c71341cebf7c37e98bab595f7dcbbdc2ede082a24f34ae31ac"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-macos-universal.zip",
-                "sha256": "b9fd6f5b5836c020ef19db02253f7f86a87af64b2a0ba5a205a3f44884777a30"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-macos-universal.zip",
+                "sha256": "96b86b0b22d4c5c71341cebf7c37e98bab595f7dcbbdc2ede082a24f34ae31ac"
               }
             },
             "prefer": ["metal"]
           },
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-windows-x64-core.zip",
-              "sha256": "4f5b385c4daf2325d5946a6da957def58c690782caebfc731a2f055f34446a2c"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-windows-x64-core.zip",
+              "sha256": "9968790cd102001664eda17501115cd2a0fa6521963540e3c2ac992e02488be6"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-windows-x64-cuda.zip",
-                "sha256": "b8da616f6b102260e616c285e0b0eff3cc446b31c06bdb073093ae8c808c2a78",
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-windows-x64-cuda.zip",
+                "sha256": "0b7f204d8ab65fd0a7c00351d0e257da805dae05796626c13dcc75655382627c",
                 "requires": ["cudart-12.8"]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-windows-x64-vulkan.zip",
-                "sha256": "96790d58a1b08bca9814bdab4e320ec0cacb8cc0d9889412eb0553804398f806"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-windows-x64-vulkan.zip",
+                "sha256": "13e13297cb53ae2d2fee42c6db5d0c4db4e0fafddd42ce77b1fc57a31b5f6638"
               }
             },
             "prefer": ["cuda", "vulkan"]
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-linux-x64-core.zip",
-              "sha256": "20e8944ca0927d71e33bb5a3f4d21c2d9f43664f58f8c17781bf17eb90009780"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-x64-core.zip",
+              "sha256": "194681d06fdbf250f03cd7065aa19f7e56e4e10e990f303050322dfc3c6fa5ae"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-linux-x64-vulkan.zip",
-                "sha256": "dddc539b3e53ef34d33bb20b154ff745221300018f7584535455ed74e9ca079d"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-x64-vulkan.zip",
+                "sha256": "e47b97379be274b70284ecca6af58ba475bff48aebe54d566217af84b26c1878"
               }
             },
             "prefer": [
@@ -583,13 +583,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-linux-arm64-core.zip",
-              "sha256": "38adfcb84890ec9648ba3790af48216828b5e2d392028af4c62e6fda63d799cc"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-arm64-core.zip",
+              "sha256": "b24e1d8748fad4852b855d0035def5b662751d58ff63773e614813996c85613b"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.7/acestep-v0.1.7-linux-arm64-vulkan.zip",
-                "sha256": "614406755fd60356d06edf5ce3dffa8a944b53bf622edb582a8704cc4c1a2d72"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-arm64-vulkan.zip",
+                "sha256": "a5ca2efb534b24d92cff92a5eae615b2a0b462fbf3de05086f6a0f8e2c664c0d"
               }
             },
             "prefer": [
@@ -723,48 +723,48 @@
       "native": {
         "executable": "yue2-server.exe",
         "modelsDir": "yuey",
-        "version": "v0.3.7",
+        "version": "v0.3.8",
         "platforms": {
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-macos-universal.zip",
-              "sha256": "0048846f9644b4d4f039e51b7ba1b9e20e93aefd7176f36766d5df10b09e0a33"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-macos-universal.zip",
+              "sha256": "7e34a7b4e372ec3d497a601dae810c0b5159a70f6caa960d2df25e005bc2c7b3"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-macos-universal.zip",
-                "sha256": "0048846f9644b4d4f039e51b7ba1b9e20e93aefd7176f36766d5df10b09e0a33"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-macos-universal.zip",
+                "sha256": "7e34a7b4e372ec3d497a601dae810c0b5159a70f6caa960d2df25e005bc2c7b3"
               }
             },
             "prefer": ["metal"]
           },
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-windows-x64-core.zip",
-              "sha256": "7904c1ed1744c90adc0cfb0b3514d7a9b3c2acd532c68ac708510655d8831e42"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-windows-x64-core.zip",
+              "sha256": "a394be92276823db9402f000a6ff4132b3a74a1ee4789b7fef56abfef972d6d6"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-windows-x64-cuda.zip",
-                "sha256": "0a800df7a533beabed786aad64dfbc8f806c63b0e6eb335643e02322fae8b02a",
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-windows-x64-cuda.zip",
+                "sha256": "6da539a4f0c2230e5258c900cd9899a8429b0a9faacfa7097d14f8d8fe3c9290",
                 "requires": ["cudart-12.8"]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-windows-x64-vulkan.zip",
-                "sha256": "48f0e9fb19fccce274e2e32db7c595365d5e0c3460f5b8e680dae24fac82e9fd"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-windows-x64-vulkan.zip",
+                "sha256": "30ba01901f3e89340644b9b209983c8bb564a3e141fbb0c421143840c5ce01d5"
               }
             },
             "prefer": ["cuda", "vulkan"]
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-linux-x64-core.zip",
-              "sha256": "d7734ca82f153b24f69b8cacdb5be8524332f42e8a376746c09ad28bb37230a7"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-linux-x64-core.zip",
+              "sha256": "994a7e7f74e4ed72e5f6d2eb3aa6b2caf9a2c47c966f1999db4496d74a556058"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-linux-x64-vulkan.zip",
-                "sha256": "81fe0ca8a03aeb1b427d69d0f0dedb692edc913641ac7c5008f1d37f6fef508a"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-linux-x64-vulkan.zip",
+                "sha256": "1d16be83b00493bc1b2be8e733745cb9c4a777b64035cadb752cd9f8726627dd"
               }
             },
             "prefer": [
@@ -773,13 +773,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-linux-arm64-core.zip",
-              "sha256": "cea99f8cfbc6f1a636719abd85a5b319d42ab4343fd455d9d63cb33652b087cd"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-linux-arm64-core.zip",
+              "sha256": "eb020cc7f46fc139e57cae53f5add02fcc73db9bd3918868244914b3fbd2d958"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.7/yuey-v0.3.7-linux-arm64-vulkan.zip",
-                "sha256": "80e6d21a3db57b0e473f2c8d9ee8dbb06924f55614536630472c652b2c2a6edc"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.8/yuey-v0.3.8-linux-arm64-vulkan.zip",
+                "sha256": "c964927e9bdfd4599dd67b8aae0b5d292a54933a1eebb68a0b19b37281616586"
               }
             },
             "prefer": [
