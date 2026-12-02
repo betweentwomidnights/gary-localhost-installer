@@ -1449,6 +1449,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_failed_refresh_keeps_the_working_adapter() {
+        // Holds the preparation lock, as the other catalog tests do.
+        let _test = REGISTRY_TEST.lock().unwrap();
         let root = root("refresh");
         let dir = checked_adapters_dir(&root).unwrap();
         let source = root.join("original.safetensors");

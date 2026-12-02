@@ -675,6 +675,54 @@ pub async fn yuey_prepare_loras(
     }
 }
 
+/// After a Yuey runtime update, convert again every import the old converter
+/// made, while the install still holds Yuey stopped. The converter writes
+/// beside the installed file and swaps it in only on success, so an import it
+/// can't handle stays on its working copy with its record unchanged, where
+/// `yuey_prepare_loras` would mark it failed. Returns how many now use the
+/// new converter.
+pub async fn refresh_outdated(manager: &ManagerState, root: &Path, app: &AppHandle) -> Result<usize, String> {
+    let _edit = EDITS.try_lock().map_err(|_| "A Yuey LoRA change is already running.")?;
+    let Some(converter) = converter(manager, root).await else {
+        return Ok(0);
+    };
+    let refreshed = refresh_with(root, &converter).await?;
+    if refreshed > 0 {
+        let state = state(root, &models_dir(root), Some(converter.sha256))?;
+        let _ = app.emit("yuey-loras-updated", &state);
+    }
+    Ok(refreshed)
+}
+
+async fn refresh_with(root: &Path, converter: &Converter) -> Result<usize, String> {
+    let models = models_dir(root);
+    let present = state(root, &models, None)?;
+    let mut registry = read_registry(root).unwrap_or_default();
+    let mut refreshed = 0;
+    for (id, entry) in registry.iter_mut() {
+        let installed = present.styles.iter().any(|style| &style.id == id && style.adapter.is_some());
+        let stale = entry
+            .converter_sha256
+            .as_ref()
+            .is_some_and(|made| *made != converter.sha256);
+        if entry.copied || !installed || entry.error.is_some() || !stale {
+            continue;
+        }
+        let mut candidate = entry.clone();
+        match convert(root, &models, converter, &mut candidate, true).await {
+            Ok(()) => {
+                *entry = candidate;
+                refreshed += 1;
+            }
+            Err(error) => log::warn!("Keeping Yuey LoRA {id} as it is; the new converter failed: {error}"),
+        }
+    }
+    if refreshed > 0 {
+        save_registry(root, &registry)?;
+    }
+    Ok(refreshed)
+}
+
 /// Write an installed style's dice prompts into its sidecar.
 fn rewrite_prompts(models: &Path, id: &str, prompts: &[String]) -> Result<(), String> {
     for entry in fs::read_dir(models).into_iter().flatten().flatten() {
@@ -1185,6 +1233,43 @@ mod tests {
         // A recorded import with no files still shows, to convert or remove.
         assert!(by_id("lost").adapter.is_none());
         assert_eq!(by_id("lost").prompts, 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_failed_refresh_keeps_the_working_import() {
+        let root = temp("refresh");
+        let models = models_dir(&root);
+        fs::create_dir_all(&models).unwrap();
+        fs::write(models.join("keygen-F32-LoRA.gguf"), b"converted by the old runtime").unwrap();
+        fs::write(
+            models.join("keygen-F32-LoRA.training.json"),
+            r#"{"format":"yue2-imported-style-v1","name":"keygen","prompts":["a"],"instrumental":true,"companion":null}"#,
+        )
+        .unwrap();
+        let import = Import {
+            id: "keygen".into(),
+            name: "keygen".into(),
+            sources: vec![],
+            prompts: vec!["a".into()],
+            instrumental: true,
+            converter_sha256: Some("old".into()),
+            error: None,
+            copied: false,
+        };
+        save_registry(&root, &BTreeMap::from([("keygen".to_string(), import.clone())])).unwrap();
+        // Installed and made by an older converter, so the refresh tries it.
+        assert!(state(&root, &models, None).unwrap().styles[0].adapter.is_some());
+        // Not a program, so the new "converter" can't run.
+        let path = root.join(CONVERTER);
+        fs::write(&path, b"not a program").unwrap();
+        let converter = Converter { sha256: "new".into(), path, runtime_path: None };
+        assert_eq!(refresh_with(&root, &converter).await.unwrap(), 0);
+        assert_eq!(read_registry(&root).unwrap()["keygen"], import);
+        assert_eq!(fs::read(models.join("keygen-F32-LoRA.gguf")).unwrap(), b"converted by the old runtime");
+        // Up to date, copied or failed imports aren't touched at all.
+        let current = Converter { sha256: "old".into(), ..converter };
+        assert_eq!(refresh_with(&root, &current).await.unwrap(), 0);
         fs::remove_dir_all(root).unwrap();
     }
 }

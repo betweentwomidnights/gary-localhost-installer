@@ -247,18 +247,11 @@
     }
   }
 
-  function outdated(style: Style): boolean {
-    const made = style.import?.converterSha256;
-    return !!made && !!loraState?.converterSha256 && made !== loraState.converterSha256;
-  }
-
+  // An import an earlier runtime's converter made still loads, so it counts as
+  // ready. Installing a new Yuey runtime converts those again on its own.
   function readiness(style: Style): { label: string; tone: "ok" | "pending" | "bad"; title?: string } {
     if (style.import?.error) return { label: "failed to convert", tone: "bad" };
     if (!style.adapter) return { label: "files missing", tone: "bad", title: "convert it again, or remove it" };
-    if (outdated(style)) return {
-      label: "needs preparing", tone: "pending",
-      title: "an earlier yuey runtime converted this one. prepare it again to pick up the new converter",
-    };
     return { label: "ready", tone: "ok" };
   }
 
@@ -271,7 +264,7 @@
   }
 
   let styles = $derived(loraState?.styles ?? []);
-  let unprepared = $derived(styles.filter((style) => style.import && (style.import.error || !style.adapter || outdated(style))).length);
+  let unprepared = $derived(styles.filter((style) => style.import && (style.import.error || !style.adapter)).length);
   let yueyActive = $derived(["starting", "running", "unhealthy"].includes(serviceStatus));
   let noConverter = $derived(!!loraState && !loraState.converterSha256);
   // Installing a GGUF, editing prompts and removing need no converter.

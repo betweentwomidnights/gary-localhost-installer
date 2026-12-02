@@ -8,7 +8,8 @@ test('Yuey imports a LoRA pair with each part at its own strength', async ({ pag
   const dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });
   await expect(dialog).toContainText('kev');
   await expect(dialog.getByText('instrumental only')).toBeVisible();
-  await expect(dialog.getByText('needs preparing')).toBeVisible();
+  // old-import was converted by an earlier runtime; it still loads.
+  await expect(dialog.getByText('needs preparing')).toHaveCount(0);
   await dialog.getByLabel('name').fill('keygen');
   await dialog.getByLabel('semantic (AR) adapter file').fill('/loras/keygen/ar/adapter_model.safetensors');
   await dialog.getByLabel('acoustic (NAR) adapter file').fill('/loras/keygen/nar/adapter_model.safetensors');
@@ -30,7 +31,7 @@ test('Yuey imports a LoRA pair with each part at its own strength', async ({ pag
   await expect(dialog.getByLabel('name')).toHaveValue('');
 });
 
-test('Yuey changes an import strength and prepares an outdated one', async ({ page }) => {
+test('Yuey changes an import strength, which converts it again', async ({ page }) => {
   await page.goto('/tests/ui/?yuey-loras=stopped');
   const dialog = page.getByRole('dialog', { name: 'Yuey LoRAs' });
   await dialog.getByLabel('adapter strength').fill('0.7');

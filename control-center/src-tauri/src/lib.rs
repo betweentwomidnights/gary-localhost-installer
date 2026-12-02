@@ -10574,8 +10574,20 @@ async fn install_native_runtime(
     let service_id = info.service_id.clone();
     let root = info.runtime_root.clone();
     let result = native_runtime::install(info, manager.clone(), handle.clone()).await;
-    if result.is_ok() && service_id == "sa3" {
-        refresh_sa3_adapters(&root, &manager, &handle).await;
+    if result.is_ok() {
+        // SA3's runtime is shared, so its update can arrive under another
+        // service's id (stable-audio, foundation).
+        let members = manager.lock().await.runtime_members(&service_id);
+        if members.iter().any(|member| member == "sa3") {
+            refresh_sa3_adapters(&root, &manager, &handle).await;
+        }
+        if members.iter().any(|member| member == "yuey") {
+            match yuey_loras::refresh_outdated(&manager, &root, &handle).await {
+                Ok(0) => {}
+                Ok(count) => log::info!("Converted {count} Yuey LoRAs again with the new runtime's converter"),
+                Err(error) => log::warn!("Cannot refresh Yuey LoRAs for the new runtime: {error}"),
+            }
+        }
     }
     let text = match &result {
         Ok(()) => match manager.lock().await.native_service(&service_id) {
