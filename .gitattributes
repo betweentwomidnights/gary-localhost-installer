@@ -8,3 +8,5 @@ Dockerfile text eol=lf
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.iss text eol=crlf
+# Signed by the LoRA registry publisher; any byte change breaks the signature.
+control-center/src-tauri/src/sa3_registry_fixtures/** -text

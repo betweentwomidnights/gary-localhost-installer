@@ -37,6 +37,7 @@ mod sa3_gguf;
 mod sa3_migration;
 mod sa3_models;
 mod sa3_prompts;
+mod sa3_registry;
 mod sa3_runtime;
 mod sa3_training;
 mod yuey_loras;
@@ -5845,6 +5846,10 @@ pub fn run() {
             prepare_native_models,
             get_sa3_native_lora_state,
             import_sa3_native_lora,
+            get_sa3_registry_installed,
+            browse_sa3_lora_registry,
+            install_sa3_registry_lora,
+            open_registry_link,
             update_sa3_native_lora,
             get_sa3_native_decoder_state,
             prepare_sa3_native_decoder,
@@ -10909,6 +10914,138 @@ async fn update_sa3_native_lora(
     }
     result
 }
+/// Registry LoRAs in the user's list. Local only, so the list can mark them
+/// without going online.
+#[tauri::command]
+async fn get_sa3_registry_installed(
+    repo_root: tauri::State<'_, PathBuf>,
+) -> Result<Vec<sa3_registry::Installed>, String> {
+    let root = repo_root.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || sa3_registry::installed(&root))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// The registry's verified index, for the Browse tab.
+#[tauri::command]
+async fn browse_sa3_lora_registry(
+    repo_root: tauri::State<'_, PathBuf>,
+) -> Result<sa3_registry::Catalog, String> {
+    sa3_registry::fetch(repo_root.inner()).await
+}
+
+/// Open a credit link or the takedown contact from the registry.
+#[tauri::command]
+fn open_registry_link(url: String) -> Result<(), String> {
+    sa3_registry::open_link(&url)
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Sa3RegistryProgress {
+    id: String,
+    phase: &'static str,
+    received: u64,
+    total: u64,
+}
+
+/// Download a registry LoRA, check it against the signed index, and import it
+/// as `name`. With `update`, it replaces the older version installed as
+/// `name`, keeping that LoRA's strength.
+#[tauri::command]
+async fn install_sa3_registry_lora(
+    id: String,
+    name: String,
+    update: bool,
+    repo_root: tauri::State<'_, PathBuf>,
+    manager: tauri::State<'_, ManagerState>,
+    app_handle: tauri::AppHandle,
+) -> Result<sa3_loras::NativeLoraState, String> {
+    let root = repo_root.inner().clone();
+    if storage::storage_info(&root).pending_restart {
+        return Err("Restart before installing adapters into your selected storage.".into());
+    }
+    let name = sanitize_lora_name(&name)
+        .filter(|name| name.len() <= 64)
+        .ok_or("Use lowercase letters, numbers, - and _ for the name.")?;
+    if let Some(blocker) = manager.lock().await.native_mutation_blocker("sa3") {
+        return Err(format!("Cannot install a LoRA: {blocker}"));
+    }
+    if update {
+        let installed = sa3_registry::installed(&root)?;
+        if !installed.iter().any(|item| item.name == name && item.provenance.id == id) {
+            return Err(format!("'{name}' wasn't installed from the registry, so it can't be updated."));
+        }
+    }
+    let entry = sa3_registry::fetch(&root)
+        .await?
+        .entries
+        .into_iter()
+        .find(|entry| entry.id == id)
+        .ok_or("This LoRA is no longer in the registry.")?;
+
+    let report = |phase: &'static str, received: u64, total: u64| {
+        let _ = app_handle.emit(
+            "sa3-registry-progress",
+            Sa3RegistryProgress { id: id.clone(), phase, received, total },
+        );
+    };
+    let mut last = std::time::Instant::now() - std::time::Duration::from_secs(1);
+    let adapter = sa3_registry::download(&root, &entry, &mut |received, total| {
+        if received == total || last.elapsed() >= std::time::Duration::from_millis(100) {
+            last = std::time::Instant::now();
+            report("downloading", received, total);
+        }
+    })
+    .await?;
+    report("installing", entry.file.size, entry.file.size);
+
+    let (converter, runtime_path) = {
+        let mut services = manager.lock().await;
+        if let Some(blocker) = services.native_mutation_blocker("sa3") {
+            return Err(format!("Cannot install a LoRA: {blocker}"));
+        }
+        let (def, dir) = services
+            .native_service("sa3")
+            .ok_or("Registry LoRAs need SA3's C++ runtime.")?;
+        let installed = native_runtime::installed("sa3", &dir, &def.executable)
+            .ok_or("Prepare the native runtime before installing LoRAs")?;
+        let tools = (
+            installed.executable("sa3-lora-convert.exe"),
+            native_runtime::path_with_runtimes(&root, &installed.runtimes),
+        );
+        services.begin_native_workload("sa3", "lora-import", "SA3 registry install")?;
+        tools
+    };
+    let result = async {
+        sa3_loras::import_adapter_with(
+            &root,
+            &name,
+            &adapter,
+            None,
+            None,
+            Some(&converter),
+            runtime_path.as_deref(),
+            Some(sa3_loras::RegistryImport {
+                replace: update,
+                strength: entry.recommended_strength,
+            }),
+        )
+        .await?;
+        sa3_registry::finish_install(&root, &name, &entry, &adapter)?;
+        if let Err(error) = sa3_registry::prune(&root) {
+            log::warn!("Keeping old registry downloads: {error}");
+        }
+        sa3_loras::state(&root)
+    }
+    .await;
+    manager.lock().await.end_native_workload("sa3", "lora-import");
+    if let Ok(state) = &result {
+        let _ = app_handle.emit("sa3-native-loras-updated", state);
+    }
+    result
+}
+
 #[tauri::command]
 async fn select_sa3_native_checkpoint(
     name: String,

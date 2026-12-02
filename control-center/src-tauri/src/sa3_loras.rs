@@ -285,6 +285,29 @@ pub async fn import_adapter(
     converter: Option<&Path>,
     runtime_path: Option<&std::ffi::OsStr>,
 ) -> Result<NativeLoraState, String> {
+    import_adapter_with(root, name, source, config, dataset, converter, runtime_path, None).await
+}
+
+/// How a registry install differs from importing a picked file.
+pub struct RegistryImport {
+    /// Install over an existing native entry of this name (an update),
+    /// keeping its strength. Without it a taken name is refused.
+    pub replace: bool,
+    /// The strength a new entry starts at.
+    pub strength: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn import_adapter_with(
+    root: &Path,
+    name: &str,
+    source: &Path,
+    config: Option<&Path>,
+    dataset: Option<&Path>,
+    converter: Option<&Path>,
+    runtime_path: Option<&std::ffi::OsStr>,
+    registry: Option<RegistryImport>,
+) -> Result<NativeLoraState, String> {
     let _library = gary4local_core::lora_library::lease(root, gary4local_core::service::Service::Sa3)?;
     let _reservation = PREPARATION
         .try_lock()
@@ -294,10 +317,22 @@ pub async fn import_adapter(
     {
         return Err("Invalid native adapter name".into());
     }
-    if state(root)?.entries.iter().any(|entry| entry.name == name) {
-        return Err(format!(
-            "LoRA '{name}' already exists; choose a different name."
-        ));
+    let replace = registry.as_ref().is_some_and(|registry| registry.replace);
+    let mut strength = registry.as_ref().map_or(1.0, |registry| registry.strength);
+    match state(root)?.entries.into_iter().find(|entry| entry.name == name) {
+        Some(existing) if replace && existing.native_only => strength = existing.strength,
+        Some(_) if replace => {
+            return Err(format!(
+                "LoRA '{name}' comes from the legacy list and can't be updated from the registry."
+            ))
+        }
+        Some(_) => {
+            return Err(format!(
+                "LoRA '{name}' already exists; choose a different name."
+            ))
+        }
+        None if replace => return Err(format!("LoRA '{name}' is not installed.")),
+        None => {}
     }
     let source = source
         .canonicalize()
@@ -335,7 +370,7 @@ pub async fn import_adapter(
         converter_sha256: None,
         native_path: None,
         native_sha256: None,
-        strength: 1.0,
+        strength,
         error: None,
         prompts_path: dataset.as_ref().map(|path| path.to_string_lossy().into()),
         training_checkpoints: Vec::new(),

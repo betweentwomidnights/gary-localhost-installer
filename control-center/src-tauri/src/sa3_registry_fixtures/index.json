@@ -1,0 +1,40 @@
+{
+  "entries": [
+    {
+      "author": null,
+      "created_at": "2026-12-02T18:11:33Z",
+      "description": "Breakcore, glitch and neurofunk.",
+      "dice": {
+        "instrumental": [
+          "breakcore, glitch",
+          "dark neurofunk"
+        ]
+      },
+      "display_name": "koan",
+      "file": {
+        "path": "blobs/72b8d380b8001d9f8f02494447d8380996725f1fe885f89bf1adba0e074f482b.safetensors",
+        "sha256": "72b8d380b8001d9f8f02494447d8380996725f1fe885f89bf1adba0e074f482b",
+        "size": 472
+      },
+      "id": "koan",
+      "lora_config": {
+        "adapter_type": "lora",
+        "alpha": 1.0,
+        "dropout": 0.0,
+        "exclude": null,
+        "include": null,
+        "rank": 1
+      },
+      "model_family": "sa3-medium",
+      "recommended_strength": 1.0,
+      "source": "official",
+      "trigger_word": null,
+      "updated_at": "2026-12-02T18:11:33Z",
+      "version": 1
+    }
+  ],
+  "generated_at": "2026-12-02T18:11:33Z",
+  "removed": [],
+  "schema": 1,
+  "sequence": 2
+}
