@@ -101,12 +101,14 @@
 
   // Registry LoRAs in the list, so their cards can say where they came from.
   let registryInstalled: RegistryInstalled[] = $state([]);
-  const ADD_TAB_KEY = "gary4local.sa3-lora-add-tab";
-  let addTab: "browse" | "file" = $state(localStorage.getItem(ADD_TAB_KEY) === "file" ? "file" : "browse");
+  // The registry takes over the modal, with room to grow (categories, more
+  // LoRAs); back returns to your list. Opening always starts at your list.
+  let view: "manage" | "browse" = $state("manage");
+  let modalElement: HTMLDivElement | undefined = $state();
 
-  function chooseTab(tab: "browse" | "file") {
-    addTab = tab;
-    localStorage.setItem(ADD_TAB_KEY, tab);
+  function showView(next: "manage" | "browse") {
+    view = next;
+    modalElement?.scrollTo({ top: 0 });
   }
 
   let legacySteps = $state<Record<string, number>>({});
@@ -378,6 +380,10 @@
     if (open) void loadState();
   });
 
+  $effect(() => {
+    if (open) view = "manage";
+  });
+
   // Preparation reports each adapter as it goes.
   $effect(() => {
     if (!open) return;
@@ -389,11 +395,32 @@
 {#if open}
   <div class="overlay">
     <button type="button" class="backdrop" aria-label="close sa3 lora manager" onclick={onClose}></button>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sa3-lora-title" tabindex="-1">
+    <div class="modal" class:wide={view === "browse"} bind:this={modalElement}
+      role="dialog" aria-modal="true" aria-labelledby="sa3-lora-title" tabindex="-1">
+      {#if view === "browse"}
+        <div class="eyebrow">sa3 lora manager</div>
+        <div class="title" id="sa3-lora-title">LoRA registry</div>
+        <div class="body">
+          LoRAs from the gary4local community, ready for the plugin's dice. installing one adds it to your LoRAs.
+        </div>
+        {#if pendingRestart}<div class="warning">restart gary4local to use the selected storage before installing LoRAs.</div>{/if}
+        {#if nativeRuntime && sa3Active}<div class="warning">stop SA3 to install LoRAs.</div>{/if}
+        {#if message}<div class="success-note" role="status">{message}</div>{/if}
+        {#if error}<div class="error-note" role="alert">{error}</div>{/if}
+        <Sa3LoraBrowse
+          {nativeRuntime}
+          {blocked}
+          blockedReason={pendingRestart ? "restart gary4local first" : nativeRuntime && sa3Active ? "stop SA3 to install" : null}
+          {busyName}
+          existingNames={cards.map((card) => card.name)}
+          installed={registryInstalled}
+          {run}
+          onBack={() => showView("manage")}
+        />
+      {:else}
       <div class="eyebrow">sa3 lora manager</div>
       <div class="title" id="sa3-lora-title">SA3 LoRAs</div>
       <div class="body">
-        install LoRAs from the gary4local registry, or add your own file.
         {nativeRuntime
           ? "SA3 must be stopped while you change LoRAs. refresh the plugin's LoRA menu afterwards."
           : "SA3 loads LoRAs at startup: restart it to use a new or changed one."}
@@ -404,68 +431,52 @@
 
       <div class="add-header">
         <div class="section-label">add a LoRA</div>
-        <div class="tabs" role="tablist" aria-label="where the LoRA comes from">
-          <button type="button" role="tab" aria-selected={addTab === "browse"} class:active={addTab === "browse"}
-            onclick={() => chooseTab("browse")}>browse</button>
-          <button type="button" role="tab" aria-selected={addTab === "file"} class:active={addTab === "file"}
-            onclick={() => chooseTab("file")}>from a file</button>
-        </div>
+        <button type="button" class="accent" onclick={() => showView("browse")}
+          title="install LoRAs from the gary4local registry">browse the registry</button>
       </div>
-      {#if addTab === "browse"}
-        <Sa3LoraBrowse
-          {nativeRuntime}
-          {blocked}
-          blockedReason={pendingRestart ? "restart gary4local first" : nativeRuntime && sa3Active ? "stop SA3 to install" : null}
-          {busyName}
-          existingNames={cards.map((card) => card.name)}
-          installed={registryInstalled}
-          {run}
-        />
-      {:else}
-        <div class="note">
-          add a LoRA file, and optionally the dataset folder it was trained on: its txt sidecars become the plugin's
-          prompt dice for that LoRA.
-        </div>
-        <div class="form-grid">
-          <label class="field">
-            <span>name</span>
-            <input type="text" bind:value={formName} placeholder="my-lora" disabled={blocked} />
-          </label>
-          <label class="field">
-            <span>LoRA file</span>
-            <div class="path-row">
-              <input type="text" bind:value={sourcePath} disabled={blocked}
-                placeholder={nativeRuntime ? "GGUF, safetensors or CKPT" : "Choose a LoRA checkpoint file"} />
-              <button type="button" onclick={pickSource} disabled={blocked}>pick file</button>
+      <div class="note">
+        add a LoRA file, and optionally the dataset folder it was trained on: its txt sidecars become the plugin's
+        prompt dice for that LoRA.
+      </div>
+      <div class="form-grid">
+        <label class="field">
+          <span>name</span>
+          <input type="text" bind:value={formName} placeholder="my-lora" disabled={blocked} />
+        </label>
+        <label class="field">
+          <span>LoRA file</span>
+          <div class="path-row">
+            <input type="text" bind:value={sourcePath} disabled={blocked}
+              placeholder={nativeRuntime ? "GGUF, safetensors or CKPT" : "Choose a LoRA checkpoint file"} />
+            <button type="button" onclick={pickSource} disabled={blocked}>pick file</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>dataset folder for prompts (optional)</span>
+          <div class="path-row">
+            <input type="text" bind:value={promptsPath} disabled={blocked} placeholder="Choose the training dataset folder" />
+            <button type="button" onclick={pickPrompts} disabled={blocked}>pick folder</button>
+          </div>
+        </label>
+        {#if nativeRuntime && sourcePath.trim() && !isGguf(sourcePath)}
+          <details>
+            <summary>advanced: separate configuration file</summary>
+            <div class="note">
+              most adapters carry their configuration or have a matching JSON beside them, which gary finds itself.
+              choose one only when your safetensors or CKPT export needs a separate model/LoRA configuration.
             </div>
-          </label>
-          <label class="field">
-            <span>dataset folder for prompts (optional)</span>
             <div class="path-row">
-              <input type="text" bind:value={promptsPath} disabled={blocked} placeholder="Choose the training dataset folder" />
-              <button type="button" onclick={pickPrompts} disabled={blocked}>pick folder</button>
+              <input type="text" bind:value={configPath} disabled={blocked} placeholder="use the configuration supplied with your adapter" />
+              <button type="button" onclick={pickConfig} disabled={blocked}>pick JSON</button>
             </div>
-          </label>
-          {#if nativeRuntime && sourcePath.trim() && !isGguf(sourcePath)}
-            <details>
-              <summary>advanced: separate configuration file</summary>
-              <div class="note">
-                most adapters carry their configuration or have a matching JSON beside them, which gary finds itself.
-                choose one only when your safetensors or CKPT export needs a separate model/LoRA configuration.
-              </div>
-              <div class="path-row">
-                <input type="text" bind:value={configPath} disabled={blocked} placeholder="use the configuration supplied with your adapter" />
-                <button type="button" onclick={pickConfig} disabled={blocked}>pick JSON</button>
-              </div>
-            </details>
-          {/if}
-        </div>
-        <div class="actions">
-          <button class="accent" onclick={addLora} disabled={blocked || !formName.trim() || !sourcePath.trim()}>
-            {busyName === ADDING ? "adding..." : "add LoRA"}
-          </button>
-        </div>
-      {/if}
+          </details>
+        {/if}
+      </div>
+      <div class="actions">
+        <button class="accent" onclick={addLora} disabled={blocked || !formName.trim() || !sourcePath.trim()}>
+          {busyName === ADDING ? "adding..." : "add LoRA"}
+        </button>
+      </div>
 
       {#if message}<div class="success-note" role="status">{message}</div>{/if}
       {#if error}<div class="error-note" role="alert">{error}</div>{/if}
@@ -604,6 +615,7 @@
           {/each}
         </div>
       {/if}
+      {/if}
     </div>
   </div>
 {/if}
@@ -701,32 +713,18 @@
 
   .add-header {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
+    margin-top: 18px;
     justify-content: space-between;
     gap: 12px;
   }
 
-  .tabs {
-    display: flex;
-    border: 1px solid var(--border);
+  .add-header .section-label {
+    margin-top: 0;
   }
 
-  .tabs button {
-    border: none;
-    background: transparent;
-    padding: 5px 12px;
-    font-size: 12px;
-    color: var(--text-secondary);
-  }
-
-  .tabs button + button {
-    border-left: 1px solid var(--border);
-  }
-
-  .tabs button.active {
-    background: rgba(187, 0, 0, 0.18);
-    color: var(--text-primary);
-    box-shadow: inset 0 -2px 0 var(--accent);
+  .modal.wide {
+    width: min(1040px, 100%);
   }
 
   .form-grid {

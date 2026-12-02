@@ -66,6 +66,7 @@
     existingNames,
     installed,
     run,
+    onBack,
   }: {
     nativeRuntime: boolean;
     blocked: boolean;
@@ -74,6 +75,7 @@
     existingNames: string[];
     installed: RegistryInstalled[];
     run: (name: string, action: () => Promise<string | void>) => void;
+    onBack: () => void;
   } = $props();
 
   let catalog: Catalog | null = $state(cached);
@@ -221,7 +223,9 @@
 
 
 <div class="browse">
+  <!-- Stays at the top of the modal while the cards scroll beneath it. -->
   <div class="toolbar">
+    <button type="button" class="back" onclick={onBack}>← your LoRAs</button>
     <input class="search" type="search" bind:value={query} placeholder="search names, styles and prompts"
       aria-label="search the LoRA registry" disabled={!catalog} />
     <button type="button" onclick={() => void load()} disabled={loading} title="check the registry for new LoRAs">
@@ -235,7 +239,7 @@
 
   {#each takenDown as item (item.name)}
     <div class="warning" role="status">
-      <strong>{item.name}</strong> was taken down from the registry ({item.reason}). your copy still works; remove it below if
+      <strong>{item.name}</strong> was taken down from the registry ({item.reason}). your copy still works; remove it from your LoRAs if
       you'd rather not keep it.
     </div>
   {/each}
@@ -344,9 +348,17 @@
   }
 
   .toolbar {
+    position: sticky;
+    /* The modal's own padding, so the bar sits flush with its top edge. */
+    top: -20px;
+    z-index: 2;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 8px;
+    margin: 0 -20px;
+    padding: 10px 20px;
+    background: #1f1f1f;
+    border-bottom: 1px solid var(--border);
   }
 
   .note,
@@ -595,6 +607,14 @@
 
   .rename input[aria-invalid="true"] {
     border-color: #b24a4a;
+  }
+
+  @media (max-width: 700px) {
+    .toolbar {
+      top: -16px;
+      margin: 0 -16px;
+      padding: 10px 16px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
