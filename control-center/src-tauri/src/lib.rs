@@ -10573,7 +10573,10 @@ async fn install_native_runtime(
 ) -> Result<(), String> {
     let service_id = info.service_id.clone();
     let root = info.runtime_root.clone();
-    let result = native_runtime::install(info, manager.clone(), handle).await;
+    let result = native_runtime::install(info, manager.clone(), handle.clone()).await;
+    if result.is_ok() && service_id == "sa3" {
+        refresh_sa3_adapters(&root, &manager, &handle).await;
+    }
     let text = match &result {
         Ok(()) => match manager.lock().await.native_service(&service_id) {
             Some((def, dir)) => describe_runtime(&native_runtime::runtime_info(
@@ -10588,6 +10591,44 @@ async fn install_native_runtime(
     };
     runtime_activity::record(&root, &native_backend_key(&service_id), &text, result.is_err());
     result
+}
+
+/// A new SA3 runtime brings a new LoRA converter. Re-convert what the old one
+/// prepared now, while the install still holds SA3 stopped, so the LoRA list
+/// never has to ask. A LoRA the new converter can't handle keeps working on
+/// its current copy, and the install itself never fails over this.
+async fn refresh_sa3_adapters(
+    root: &Path,
+    manager: &Arc<Mutex<ServiceManager>>,
+    handle: &tauri::AppHandle,
+) {
+    let tools = {
+        let services = manager.lock().await;
+        services
+            .native_service("sa3")
+            .and_then(|(def, dir)| native_runtime::installed("sa3", &dir, &def.executable))
+            .map(|installed| {
+                (
+                    installed.executable("sa3-lora-convert.exe"),
+                    native_runtime::path_with_runtimes(root, &installed.runtimes),
+                )
+            })
+    };
+    let Some((converter, runtime_path)) = tools.filter(|(converter, _)| converter.is_file()) else {
+        return;
+    };
+    let result = sa3_loras::refresh_outdated(root, &converter, runtime_path.as_deref(), |state| {
+        let _ = handle.emit("sa3-native-loras-updated", state);
+    })
+    .await;
+    match result {
+        Ok(0) => {}
+        Ok(count) => {
+            log::info!("Prepared {count} SA3 LoRAs with the new runtime's converter");
+            prune_sa3_adapter_revisions(root);
+        }
+        Err(error) => log::warn!("Cannot refresh SA3 LoRAs for the new runtime: {error}"),
+    }
 }
 
 /// "installed v0.1.7 on cuda, NVIDIA GeForce RTX 5070 Laptop GPU (8.0 GB)".

@@ -88,9 +88,6 @@
   let loraState: Sa3LoraState | null = $state(null);
   let nativeState: NativeLoraState | null = $state(null);
   let nativeRuntime = $state(false);
-  // The installed runtime's converter. Only a full load reports it; update
-  // events leave it alone.
-  let currentConverter: string | null = $state(null);
   let loading = $state(false);
   let busy = $state(false);
   // The LoRA an action is working on, or one of these list-wide actions.
@@ -166,10 +163,7 @@
       ]);
       applyLegacy(legacy);
       registryInstalled = fromRegistry;
-      if (native) {
-        applyNative(native);
-        currentConverter = native.converterSha256 ?? null;
-      }
+      if (native) applyNative(native);
       nativeRuntime = services.some((service) => service.id === "sa3" && service.runtime === "native");
     } catch (cause) {
       error = describeError(cause);
@@ -355,19 +349,10 @@
     return !!card.legacy || !!card.native?.nativeOnly || isGguf(card.native?.sourcePath ?? "");
   }
 
-  // Converted by an earlier runtime's converter: preparing converts it again.
-  function outdated(native: NativeLora | null): boolean {
-    return !!native?.nativePath && !!native.converterSha256 && !!currentConverter
-      && native.converterSha256 !== currentConverter;
-  }
-
+  // A LoRA an earlier runtime's converter prepared still loads, so it counts
+  // as ready. Installing a new SA3 runtime re-converts those on its own.
   function readiness(card: LoraCard): { label: string; tone: "ok" | "pending" | "bad"; title?: string } {
     if (card.native?.error) return { label: "failed to prepare", tone: "bad" };
-    if (outdated(card.native)) return {
-      label: "needs preparing",
-      tone: "pending",
-      title: "an earlier sa3.cpp converted this one. prepare it again to pick up the new runtime's fixes",
-    };
     if (card.native?.nativePath) return { label: nativeRuntime ? "ready" : "ready for C++", tone: "ok" };
     if (card.legacy && !card.legacy.registered) return { label: "checkpoint missing", tone: "bad" };
     return { label: nativeRuntime ? "needs preparing" : "not prepared for C++", tone: "pending" };
@@ -384,7 +369,7 @@
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   });
 
-  let unprepared = $derived(cards.filter((card) => card.native && (!card.native.nativePath || card.native.error || outdated(card.native))).length);
+  let unprepared = $derived(cards.filter((card) => card.native && (!card.native.nativePath || card.native.error)).length);
   let legacyCkptPending = $derived(cards.some((card) => card.native && !card.native.nativePath && /\.ckpt$/i.test(card.native.sourcePath)));
   let sa3Active = $derived(["starting", "running", "unhealthy"].includes(serviceStatus));
   let blocked = $derived.by(() => loading || busy || pendingRestart || !!nativeState?.preparing || (nativeRuntime && sa3Active));

@@ -76,7 +76,8 @@ const nativeLora = (name, source) => ({ name, nativeOnly: true, strength: 1, sou
   nativePath: `/data/sa3/native-loras/lora-${name}-f32.gguf`, converterSha256: 'current', error: null, promptsPath: null, trainingCheckpoints: [] });
 let sa3Natives = [
   nativeLora('kev', `/data/sa3/registry/${sha('1')}.safetensors`),
-  nativeLora('koan', '/loras/my-koan.safetensors'),
+  // Converted by an earlier runtime's converter; it still loads.
+  { ...nativeLora('koan', '/loras/my-koan.safetensors'), converterSha256: 'older' },
   nativeLora('ratatat', `/data/sa3/registry/${sha('4')}.safetensors`),
   nativeLora('succession', `/data/sa3/registry/${sha('3')}.safetensors`),
 ];

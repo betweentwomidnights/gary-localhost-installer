@@ -689,6 +689,19 @@ mod tests {
             serde_json::from_slice(&std::fs::read(root.join(format!("sa3/prompts/{id}.json"))).unwrap()).unwrap();
         assert_eq!(pool["dice"], serde_json::to_value(&entry.dice).unwrap());
 
+        // A runtime update re-converts what an older converter prepared.
+        let catalog_file = crate::sa3_loras::catalog_path(&root);
+        let mut native_catalog: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&catalog_file).unwrap()).unwrap();
+        native_catalog[&id]["converterSha256"] = "an older converter".into();
+        std::fs::write(&catalog_file, serde_json::to_vec_pretty(&native_catalog).unwrap()).unwrap();
+        let refreshed = crate::sa3_loras::refresh_outdated(&root, &converter, None, |_| {}).await.unwrap();
+        assert_eq!(refreshed, 1);
+        let entry_now = crate::sa3_loras::state(&root).unwrap().entries.into_iter().find(|item| item.name == id).unwrap();
+        assert_eq!(entry_now.converter_sha256, Some(crate::native_runtime::sha256_file(&converter).await.unwrap()));
+        assert!(entry_now.error.is_none() && Path::new(entry_now.native_path.as_ref().unwrap()).is_file());
+        assert_eq!(crate::sa3_loras::refresh_outdated(&root, &converter, None, |_| {}).await.unwrap(), 0);
+
         // An update replaces the entry in place and keeps the user's strength.
         crate::sa3_loras::set_strength(&root, &id, 0.6).await.unwrap();
         assert!(crate::sa3_loras::import_adapter_with(

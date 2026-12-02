@@ -18,6 +18,10 @@ test('SA3 browse shows each registry LoRA in its install state', async ({ page }
   await expect(card(dialog, 'neon')).toContainText('n30n');
   await expect(dialog.getByText(/ratatat was taken down from the registry \(uploader asked\)/)).toBeVisible();
   await expect(dialog.getByText('registry v1').first()).toBeVisible();
+  // A LoRA an older converter prepared still works: no "needs preparing".
+  await expect(dialog.getByText('ready', { exact: true })).toHaveCount(4);
+  await expect(dialog.getByText('needs preparing')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^prepare/ })).toHaveCount(0);
 
   await card(dialog, 'keygen').getByRole('button', { name: 'LukHash on YouTube ↗' }).click();
   await card(dialog, 'keygen').getByRole('button', { name: 'request takedown' }).click();

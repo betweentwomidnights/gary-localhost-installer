@@ -1366,6 +1366,54 @@ pub async fn prepare(
     state(root)
 }
 
+/// Re-convert adapters an older converter prepared, after a runtime update.
+/// Unlike `prepare`, this never takes a working adapter away: a conversion
+/// that fails leaves the entry exactly as it was, still loading the copy the
+/// old converter made. Returns how many entries now use the new converter.
+pub async fn refresh_outdated(
+    root: &Path,
+    converter: &Path,
+    runtime_path: Option<&std::ffi::OsStr>,
+    mut changed: impl FnMut(NativeLoraState) + Send,
+) -> Result<usize, String> {
+    let _library = gary4local_core::lora_library::lease(root, gary4local_core::service::Service::Sa3)?;
+    let _reservation = PREPARATION
+        .try_lock()
+        .map_err(|_| "SA3 LoRA preparation is already in progress.")?;
+    let converter_hash = sha256_file(converter).await?;
+    let mut entries: BTreeMap<_, _> = state(root)?
+        .entries
+        .into_iter()
+        .map(|entry| (entry.name.clone(), entry))
+        .collect();
+    let stale: Vec<_> = entries
+        .values()
+        .filter(|entry| {
+            entry.native_path.is_some()
+                && entry.error.is_none()
+                && entry
+                    .converter_sha256
+                    .as_ref()
+                    .is_some_and(|hash| *hash != converter_hash)
+        })
+        .map(|entry| entry.name.clone())
+        .collect();
+    let mut refreshed = 0;
+    for name in stale {
+        let mut candidate = entries[&name].clone();
+        match convert_one(root, &mut candidate, converter, &converter_hash, runtime_path).await {
+            Ok(()) => {
+                entries.insert(name, candidate);
+                save_catalog(root, &entries)?;
+                refreshed += 1;
+                changed(state(root)?);
+            }
+            Err(error) => log::warn!("Keeping {name}'s current adapter; the new converter failed: {error}"),
+        }
+    }
+    Ok(refreshed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1397,6 +1445,34 @@ mod tests {
             training_checkpoints: Vec::new(),
             legacy_export: None,
         }
+    }
+
+    #[tokio::test]
+    async fn a_failed_refresh_keeps_the_working_adapter() {
+        let root = root("refresh");
+        let dir = checked_adapters_dir(&root).unwrap();
+        let source = root.join("original.safetensors");
+        safetensors(&source, serde_json::json!({"__metadata__":{"lora_config":"{\"rank\":16}"}}));
+        let native = dir.join(format!("lora-koan-{}-f32.gguf", "a".repeat(24)));
+        std::fs::write(&native, b"converted by the old runtime").unwrap();
+        let mut working = entry(&source);
+        working.native_only = true;
+        working.converter_sha256 = Some("old converter".into());
+        working.native_path = Some(native.to_string_lossy().into());
+        working.native_sha256 = Some(sha256_file(&native).await.unwrap());
+        save_catalog(&root, &BTreeMap::from([("koan".to_string(), working)])).unwrap();
+        let before = std::fs::read(catalog_path(&root)).unwrap();
+
+        // Not a program, so the new "converter" can't run.
+        let converter = root.join("sa3-lora-convert.exe");
+        std::fs::write(&converter, b"not a program").unwrap();
+        let refreshed = refresh_outdated(&root, &converter, None, |_| {}).await.unwrap();
+        assert_eq!(refreshed, 0);
+        assert_eq!(std::fs::read(catalog_path(&root)).unwrap(), before);
+        assert!(native.is_file());
+        let current = state(&root).unwrap().entries.remove(0);
+        assert!(current.error.is_none() && current.native_path.is_some());
+        crate::remove_managed_path(&root, &std::env::temp_dir()).unwrap();
     }
 
     #[test]
