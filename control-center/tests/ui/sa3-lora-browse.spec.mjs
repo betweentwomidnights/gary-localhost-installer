@@ -15,6 +15,8 @@ test('SA3 browse shows each registry LoRA in its install state', async ({ page }
   await expect(card(dialog, 'succession')).toContainText('installed');
   await expect(card(dialog, 'kev')).toContainText('you have v1');
   await expect(card(dialog, 'neon')).toContainText('anonymous');
+  await expect(card(dialog, 'neon')).toContainText('community');
+  await expect(card(dialog, 'keygen')).not.toContainText('official');
   await expect(card(dialog, 'neon')).toContainText('n30n');
   await expect(dialog.getByText(/ratatat was taken down from the registry \(uploader asked\)/)).toBeVisible();
   await expect(dialog.getByText('registry v1').first()).toBeVisible();

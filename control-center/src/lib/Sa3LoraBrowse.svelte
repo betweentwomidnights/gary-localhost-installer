@@ -262,7 +262,8 @@
         <article class="card" class:installed={standing.kind === "installed"}>
           <header>
             <div class="name" title={entry.id}>{entry.displayName}</div>
-            <span class="chip" class:official={entry.source === "official"}>{entry.source}</span>
+            <!-- Ours say "gary4local" in the details line; only uploads get a chip. -->
+            {#if entry.source !== "official"}<span class="chip">{entry.source}</span>{/if}
           </header>
 
           {#if entry.description}<p class="description">{entry.description}</p>{/if}
@@ -444,11 +445,6 @@
     padding: 2px 6px;
     border: 1px solid var(--border);
     color: var(--text-secondary);
-  }
-
-  .chip.official {
-    border-color: #7a2a2a;
-    color: #ff9c9c;
   }
 
   .description {
