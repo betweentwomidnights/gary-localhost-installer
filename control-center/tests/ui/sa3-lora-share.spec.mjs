@@ -36,9 +36,16 @@ test('sharing a LoRA sends the form and shows it in review', async ({ page }) =>
   await form.getByRole('button', { name: 'add a link' }).click();
   await form.getByLabel('link 1 label').fill('KOAN Sound');
   await form.getByLabel('link 1 address').fill('http://youtube.com/@koansound');
-  await expect(form).toContainText('KOAN Sound: use an https:// address');
+  await expect(form).toContainText('the address for “KOAN Sound” must start with https://.');
   await expect(submit).toBeDisabled();
-  await form.getByLabel('link 1 address').fill('https://www.youtube.com/@koansound');
+  // A real parameter after "&" has to go by hand, and the message says which character.
+  await form.getByLabel('link 1 address').fill('https://www.youtube.com/watch?v=abc&t=3');
+  await expect(form).toContainText("the address for “KOAN Sound” can't contain “&”.");
+  // YouTube's share tracker is dropped: it's what puts an "&" in most YouTube links.
+  await form.getByLabel('link 1 address').fill('https://youtube.com/playlist?list=PLkoan&si=AbC-123_x');
+  await expect(form.locator('.hint.bad')).toHaveCount(0);
+  await form.getByLabel('link 1 address').blur();
+  await expect(form.getByLabel('link 1 address')).toHaveValue('https://youtube.com/playlist?list=PLkoan');
   await form.getByRole('button', { name: 'add a link' }).click();
   await form.getByRole('button', { name: 'remove link 2' }).click();
   await submit.click();
@@ -58,7 +65,7 @@ test('sharing a LoRA sends the form and shows it in review', async ({ page }) =>
     name: 'koan',
     form: {
       id: 'my-koan', displayName: 'my koan', description: 'breakcore\nand glitch', triggerWord: null, author: null,
-      links: [{ label: 'KOAN Sound', url: 'https://www.youtube.com/@koansound' }],
+      links: [{ label: 'KOAN Sound', url: 'https://youtube.com/playlist?list=PLkoan' }],
     },
   }]);
 });
