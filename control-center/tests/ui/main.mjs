@@ -101,6 +101,8 @@ const sa3Registry = { sequence: 7, generatedAt: '2026-12-01T00:00:00Z',
   ],
   takedown: 'mailto:takedowns@example.com',
   removed: [{ id: 'ratatat', modelFamily: 'sa3-medium', sha256: sha('4'), removedAt: '2026-11-30T00:00:00Z', reason: 'uploader asked' }] };
+// A LoRA published while the app is open.
+window.publishToRegistry = (id) => { sa3Registry.sequence += 1; sa3Registry.entries.push(registryEntry(id, 1, sha('8'))); };
 const sa3NativeState = () => structuredClone({ entries: sa3Natives, preparing: false, adaptersDir: '/data/sa3/native-loras', converterSha256: 'current' });
 async function sa3RegistryCommand(command, args) {
   switch (command) {
@@ -108,7 +110,7 @@ async function sa3RegistryCommand(command, args) {
     case 'get_sa3_native_lora_state': return sa3NativeState();
     case 'get_sa3_registry_installed': return structuredClone(sa3RegistryInstalled);
     case 'browse_sa3_lora_registry':
-      if (query.has('registry-offline') && !window.registryBack) throw "Can't reach the LoRA registry. Check your connection and try again.";
+      if ((query.has('registry-offline') && !window.registryBack) || window.registryDown) throw "Can't reach the LoRA registry. Check your connection and try again.";
       return structuredClone(sa3Registry);
     case 'open_registry_link': return null;
     case 'install_sa3_registry_lora': {

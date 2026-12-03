@@ -729,8 +729,16 @@
     margin-top: 0;
   }
 
+  /* The registry: the modal itself never scrolls, only its card grid does. */
   .modal.wide {
     width: min(1040px, 100%);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .modal.wide > * {
+    flex: none;
   }
 
   .registry-header {
