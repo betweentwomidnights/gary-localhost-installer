@@ -4,6 +4,43 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.7.9 - 2026-12-03
+
+SA3 LoRAs come from a registry now. **browse the registry** in the SA3 LoRA
+manager opens a page of LoRAs ready for the plugin's dice: kev, keygen, koan
+and succession to start, each with a description, its trigger word, a few of
+its dice prompts, and links to the artists it learned from. **install**
+downloads one, checks it, prepares it for sa3.cpp and adds it to your LoRAs
+with its prompts, so the plugin's dice work as soon as you refresh its LoRA
+menu. when a newer version is published, the card says **update**, and
+updating keeps the strength you set. registry LoRAs install for SA3's C++
+runtime, and SA3 has to be stopped while one installs, the same as adding a
+LoRA from a file. the page fetches a fresh copy of the registry every time it
+opens, so a LoRA published while gary4local is running shows up without a
+restart.
+
+the registry is a static index at loras.thecollabagepatch.com, signed with a
+key whose public half is built into gary4local. the app uses an index only
+after its signature checks out, refuses one older than the newest it has seen,
+and keeps a download only if it matches the size and SHA-256 the index signed.
+a LoRA can be taken down. it then disappears from the page, and anyone who
+installed it is told so, but their copy is never deleted. every card has a
+**request takedown** link that shows where to email and what to put in the
+subject, with buttons to copy each.
+
+"needs preparing" no longer appears after a runtime update. sa3.cpp and yuey's
+converters change with each release, so every LoRA an older converter had
+prepared got that label, though each one still loaded and played fine.
+installing an SA3 or yuey runtime now re-prepares those LoRAs itself while the
+service is stopped, and the list counts them as ready. if a re-preparation
+fails, the LoRA keeps the copy that worked. SA3's runtime is shared with
+stable-audio and foundation, so this happens whichever of the three the update
+came in under.
+
+runtimes don't change, and neither does headless gary, which stays at v0.4.1.
+
+compatible with gary4juce v5.0.9.
+
 ## v0.7.8 - 2026-12-01
 
 yuey trains LoRAs in Control Center. **train lora** in the yuey row opens a
