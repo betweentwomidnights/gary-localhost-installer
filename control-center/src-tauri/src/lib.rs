@@ -38,6 +38,7 @@ mod sa3_migration;
 mod sa3_models;
 mod sa3_prompts;
 mod sa3_registry;
+mod sa3_share;
 mod sa3_runtime;
 mod sa3_training;
 mod yuey_loras;
@@ -5850,6 +5851,12 @@ pub fn run() {
             browse_sa3_lora_registry,
             install_sa3_registry_lora,
             open_registry_link,
+            get_sa3_share_dice,
+            share_sa3_lora,
+            get_sa3_shared_loras,
+            refresh_sa3_shared_loras,
+            withdraw_sa3_shared_lora,
+            dismiss_sa3_shared_lora,
             update_sa3_native_lora,
             get_sa3_native_decoder_state,
             prepare_sa3_native_decoder,
@@ -11097,6 +11104,86 @@ async fn install_sa3_registry_lora(
         let _ = app_handle.emit("sa3-native-loras-updated", state);
     }
     result
+}
+
+/// The dice prompts a share would send, already cut to the registry's limits.
+#[tauri::command]
+async fn get_sa3_share_dice(
+    name: String,
+    repo_root: tauri::State<'_, PathBuf>,
+) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+    let root = repo_root.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || sa3_share::share_dice(&root, &name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Sa3ShareProgress {
+    name: String,
+    sent: u64,
+    total: u64,
+}
+
+/// Upload one of the user's LoRAs to the registry's review queue.
+#[tauri::command]
+async fn share_sa3_lora(
+    name: String,
+    form: sa3_share::ShareForm,
+    repo_root: tauri::State<'_, PathBuf>,
+    app_handle: tauri::AppHandle,
+) -> Result<sa3_share::Shared, String> {
+    let root = repo_root.inner().clone();
+    if storage::storage_info(&root).pending_restart {
+        return Err("Restart to use your chosen storage before sharing a LoRA.".into());
+    }
+    let mut last = std::time::Instant::now() - std::time::Duration::from_secs(1);
+    let progress_name = name.clone();
+    sa3_share::share(&root, &name, form, &mut |sent, total| {
+        if sent == total || last.elapsed() >= std::time::Duration::from_millis(100) {
+            last = std::time::Instant::now();
+            let _ = app_handle.emit(
+                "sa3-share-progress",
+                Sa3ShareProgress { name: progress_name.clone(), sent, total },
+            );
+        }
+    })
+    .await
+}
+
+/// The LoRAs this app shared, as last heard. Local only.
+#[tauri::command]
+async fn get_sa3_shared_loras(repo_root: tauri::State<'_, PathBuf>) -> Result<Vec<sa3_share::Shared>, String> {
+    let root = repo_root.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || sa3_share::list(&root))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// Ask the registry about every shared LoRA still waiting for review.
+#[tauri::command]
+async fn refresh_sa3_shared_loras(repo_root: tauri::State<'_, PathBuf>) -> Result<Vec<sa3_share::Shared>, String> {
+    sa3_share::refresh(repo_root.inner()).await
+}
+
+#[tauri::command]
+async fn withdraw_sa3_shared_lora(
+    submission: String,
+    repo_root: tauri::State<'_, PathBuf>,
+) -> Result<Vec<sa3_share::Shared>, String> {
+    sa3_share::withdraw(repo_root.inner(), &submission).await
+}
+
+#[tauri::command]
+async fn dismiss_sa3_shared_lora(
+    submission: String,
+    repo_root: tauri::State<'_, PathBuf>,
+) -> Result<Vec<sa3_share::Shared>, String> {
+    let root = repo_root.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || sa3_share::dismiss(&root, &submission))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

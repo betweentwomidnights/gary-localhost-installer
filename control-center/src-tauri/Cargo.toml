@@ -22,7 +22,8 @@ log = "0.4"
 tauri = { version = "2.10.3", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tokio = { version = "1", features = ["process", "fs", "io-util", "time", "sync"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 semver = "1.0"
 sha2 = "0.10"
 zip = { version = "4", default-features = false, features = ["deflate"] }
