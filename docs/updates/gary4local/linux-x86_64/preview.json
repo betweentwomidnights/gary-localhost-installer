@@ -1,13 +1,12 @@
 {
     "channel":  "preview",
-    "latest_version":  "0.7.8",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local_0.7.8_amd64.deb",
-    "sha256":  "3c2b274cccf05aee825f63a9623b45f8eb8402164a1fdf94d65c21bb7100b145",
-    "published_at":  "2026-12-01T23:24:42.0000000+00:00",
+    "latest_version":  "0.7.9",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.9/gary4local_0.7.9_amd64.deb",
+    "sha256":  "5e5bb3be3c7ab25d5ead3382ed4b11f780ff515919cd950c2979e94eb93f8d5a",
+    "published_at":  "2026-12-03T18:54:22.0000000+00:00",
     "notes":  [
-                  "Yuey trains LoRAs: open train lora in the Yuey row. It\u0027s experimental.",
-                  "Add lora imports Yuey LoRAs from PEFT safetensors or a GGUF.",
-                  "SA3 durations that aren\u0027t whole seconds no longer give steady noise.",
-                  "New yuey, sa3, gary and carey runtimes: each engine shows update runtime. Compatible with gary4juce v5.0.9."
+                  "Browse the registry in the SA3 LoRA manager to install LoRAs with their dice prompts.",
+                  "Registry LoRAs update in place and keep your strength.",
+                  "Runtime updates re-prepare SA3 and Yuey LoRAs, so \"needs preparing\" no longer appears. Compatible with gary4juce v5.0.9."
               ]
 }

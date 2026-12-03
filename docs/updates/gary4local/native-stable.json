@@ -1,11 +1,11 @@
 {
-    "version":  "0.7.8",
-    "notes":  "Yuey trains LoRAs: open train lora in the Yuey row. It\u0027s experimental.\nAdd lora imports Yuey LoRAs from PEFT safetensors or a GGUF.\nSA3 durations that aren\u0027t whole seconds no longer give steady noise.\nNew yuey, sa3, gary and carey runtimes: each engine shows update runtime. Compatible with gary4juce v5.0.9.",
-    "pub_date":  "2026-12-01T23:24:42.0000000+00:00",
+    "version":  "0.7.9",
+    "notes":  "Browse the registry in the SA3 LoRA manager to install LoRAs with their dice prompts.\nRegistry LoRAs update in place and keep your strength.\nRuntime updates re-prepare SA3 and Yuey LoRAs, so \"needs preparing\" no longer appears. Compatible with gary4juce v5.0.9.",
+    "pub_date":  "2026-12-03T18:54:22.0000000+00:00",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDME5vWkFVZmdUdEhaLzVKK3dLTXpuUTlYSWtlSVk4cC9oQXpwWlNHeVVNZ2R4UENFQlVMc2E4dEZTWFVDREtQbUQvdjRNY1NudTV4by9makVvUlJGb3c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY2OTM2CWZpbGU6Z2FyeTRsb2NhbF8wLjcuOF94NjQtc2V0dXAuZXhlCk1QUGJZbW9aQk43TGNFR3krQTFGcHkrTU5JOXRaRlBiZzh5R0tvZWVhOFd1RStoWitHM2lpUTFrUjlGaVFFSHAyMHlIdk5IK3hlaHdDZE1USDhlU0RBPT0K",
-                                             "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local_0.7.8_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDME9hc0NOSFJZUjd1Ri9ZS0ZBcWFDRDBaTnlFVkozWFVIY3RHWFBnK1pDVDgyUmhaY3NrK2M5KzBYUmh0c0ZkWG1uQ3QxaXlwbnViUllpQ3ZZektNOXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzIzNDA5CWZpbGU6Z2FyeTRsb2NhbF8wLjcuOV94NjQtc2V0dXAuZXhlCm02cHdCdTFZN3J0NW9oMndwUW5ub0JhUDM3N2c0bWZWenR3V1o0QWtEV0gwT0NqZHVxY1BMc1IwWUVUaDlaTHB4V1pqVkIydElEN2FiNGo4Nm1mT0JnPT0K",
+                                             "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.9/gary4local_0.7.9_x64-setup.exe"
                                          }
                   }
 }
