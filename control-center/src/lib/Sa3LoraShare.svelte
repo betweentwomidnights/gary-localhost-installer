@@ -27,6 +27,26 @@
   export function validLink(url: string): boolean {
     return url.length <= 300 && HTTPS_RE.test(url);
   }
+
+  /** A link as it will be sent: trimmed, and without YouTube's `si` share
+   * tracker, which is usually the only reason a YouTube link has an "&". */
+  export function cleanLink(url: string): string {
+    const trimmed = url.trim();
+    if (!/^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be)(\/|$)/i.test(trimmed)) return trimmed;
+    return trimmed
+      .replace(/([?&])si=[^&#]*(&?)/, (_, separator: string, next: string) => (next ? separator : ""))
+      .replace(/\?(#|$)/, "$1");
+  }
+
+  /** Why the registry would refuse an address, said about the address. */
+  export function addressProblem(url: string): string | null {
+    if (!url) return "needs an address";
+    if (!/^https:\/\//i.test(url)) return "must start with https://";
+    if (url.length > 300) return "is longer than 300 characters";
+    const bad = url.slice("https://".length).match(/[^A-Za-z0-9._~/@:+=?#-]/);
+    if (bad) return bad[0] === " " ? "can't contain spaces" : `can't contain “${bad[0]}”`;
+    return validLink(url) ? null : "isn't a web address the registry accepts";
+  }
 </script>
 
 <script lang="ts">
@@ -68,7 +88,8 @@
   let linkProblem = $derived.by(() => {
     for (const link of links) {
       if (!link.label.trim()) return "give each link a label.";
-      if (!validLink(link.url.trim())) return `${link.label.trim()}: use an https:// address without spaces, quotes, % or &.`;
+      const problem = addressProblem(cleanLink(link.url));
+      if (problem) return `the address for “${link.label.trim()}” ${problem}.`;
     }
     return null;
   });
@@ -100,7 +121,7 @@
           description: description.trim() || null,
           triggerWord: triggerWord.trim() || null,
           author: author.trim() || null,
-          links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
+          links: links.map((link) => ({ label: link.label.trim(), url: cleanLink(link.url) })),
         },
       });
       onShared(shared);
@@ -150,7 +171,8 @@
       {#each links as link, index (index)}
         <div class="link-row">
           <input type="text" bind:value={link.label} maxlength="40" placeholder="label" aria-label="link {index + 1} label" disabled={sending} />
-          <input type="text" bind:value={link.url} maxlength="300" placeholder="https://" aria-label="link {index + 1} address" disabled={sending} />
+          <input type="text" bind:value={link.url} maxlength="300" placeholder="https://" aria-label="link {index + 1} address" disabled={sending}
+            onblur={() => (link.url = cleanLink(link.url))} />
           <button type="button" class="quiet" aria-label="remove link {index + 1}" disabled={sending}
             onclick={() => (links = links.filter((_, i) => i !== index))}>×</button>
         </div>
