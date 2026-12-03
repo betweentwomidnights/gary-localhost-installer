@@ -50,6 +50,10 @@ test('SA3 registry shows each LoRA in its install state', async ({ page }) => {
   await expect(dialog.locator('article')).toHaveCount(1);
   await dialog.getByLabel('search the LoRA registry').fill('zzz');
   await expect(dialog.getByText('nothing matches "zzz".')).toBeVisible();
+
+  // The corner arrow is the other way back.
+  await dialog.getByRole('button', { name: 'back to your LoRAs' }).click();
+  await expect(page.getByRole('dialog', { name: 'SA3 LoRAs' }).getByText('your LoRAs (4)')).toBeVisible();
 });
 
 test('SA3 registry installs with progress, and back shows the new LoRA', async ({ page }) => {

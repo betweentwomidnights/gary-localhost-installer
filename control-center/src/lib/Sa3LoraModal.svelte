@@ -398,8 +398,14 @@
     <div class="modal" class:wide={view === "browse"} bind:this={modalElement}
       role="dialog" aria-modal="true" aria-labelledby="sa3-lora-title" tabindex="-1">
       {#if view === "browse"}
-        <div class="eyebrow">sa3 lora manager</div>
-        <div class="title" id="sa3-lora-title">LoRA registry</div>
+        <div class="registry-header">
+          <div>
+            <div class="eyebrow">sa3 lora manager</div>
+            <div class="title" id="sa3-lora-title">LoRA registry</div>
+          </div>
+          <button type="button" class="accent back-corner" aria-label="back to your LoRAs" title="back to your LoRAs"
+            onclick={() => showView("manage")}>←</button>
+        </div>
         <div class="body">
           LoRAs from the gary4local community, ready for the plugin's dice. installing one adds it to your LoRAs.
         </div>
@@ -725,6 +731,20 @@
 
   .modal.wide {
     width: min(1040px, 100%);
+  }
+
+  .registry-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .back-corner {
+    min-width: 44px;
+    padding: 6px 12px;
+    font-size: 18px;
+    line-height: 1;
   }
 
   .form-grid {
