@@ -83,6 +83,9 @@ test('SA3 registry installs with progress, and back shows the new LoRA', async (
   await page.setViewportSize({ width: 1024, height: 420 });
   await dialog.locator('article').last().scrollIntoViewIfNeeded();
   await expect(dialog.getByRole('button', { name: '← your LoRAs' })).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'back to your LoRAs' })).toBeInViewport();
+  // Only the cards scroll; the modal itself stays put.
+  expect(await dialog.evaluate((modal) => modal.scrollTop)).toBe(0);
   await dialog.getByRole('button', { name: '← your LoRAs' }).click();
   await expect(page.getByRole('dialog', { name: 'SA3 LoRAs' }).getByText('your LoRAs (5)')).toBeVisible();
 });

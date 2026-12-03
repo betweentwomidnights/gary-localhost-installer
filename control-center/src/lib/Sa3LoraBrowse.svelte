@@ -249,7 +249,7 @@
 
 
 <div class="browse">
-  <!-- Stays at the top of the modal while the cards scroll beneath it. -->
+  <!-- Stays put with the modal's title; only .scroll below it scrolls. -->
   <div class="toolbar">
     <button type="button" class="back" onclick={onBack}>← your LoRAs</button>
     <input class="search" type="search" bind:value={query} placeholder="search names, styles and prompts"
@@ -259,6 +259,7 @@
     </button>
   </div>
 
+  <div class="scroll">
   {#if !nativeRuntime}
     <div class="note">registry LoRAs install for SA3's C++ runtime. switch SA3 to it in the service settings to install them.</div>
   {/if}
@@ -395,18 +396,31 @@
       {/each}
     </div>
   {/if}
+  </div>
 </div>
 
 <style>
+  /* Fills what the modal has left under its title, so the cards scroll in
+     .scroll while the title and toolbar stay put. */
   .browse {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
     margin-top: 12px;
   }
 
+  .scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    /* Out to the modal's edges, so the scrollbar sits on its border. */
+    margin: 0 -20px -20px;
+    padding: 0 20px 20px;
+  }
+
   .toolbar {
-    position: sticky;
-    /* The modal's own padding, so the bar sits flush with its top edge. */
-    top: -20px;
-    z-index: 2;
+    flex: none;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 8px;
@@ -699,9 +713,13 @@
 
   @media (max-width: 700px) {
     .toolbar {
-      top: -16px;
       margin: 0 -16px;
       padding: 10px 16px;
+    }
+
+    .scroll {
+      margin: 0 -16px -16px;
+      padding: 0 16px 16px;
     }
   }
 
