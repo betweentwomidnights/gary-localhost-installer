@@ -67,9 +67,72 @@ let yueyStyles = [
 const yueyLoraState = () => structuredClone({ styles: yueyStyles, adaptersDir: '/models/yuey',
   converterSha256: query.has('no-converter') ? null : 'current' });
 let yueyAutolabel = { status: '', phase: '', message: '', total: 0, done: 0, currentPath: '', style: '', error: null, pid: null };
+
+// SA3 LoRAs and the registry. The user has kev v1 (v2 is out), their own
+// koan (so the registry's koan needs another name), succession (current),
+// and ratatat, which the registry has since taken down.
+const sha = (c) => c.repeat(64);
+const nativeLora = (name, source) => ({ name, nativeOnly: true, strength: 1, sourcePath: source,
+  nativePath: `/data/sa3/native-loras/lora-${name}-f32.gguf`, converterSha256: 'current', error: null, promptsPath: null, trainingCheckpoints: [] });
+let sa3Natives = [
+  nativeLora('kev', `/data/sa3/registry/${sha('1')}.safetensors`),
+  // Converted by an earlier runtime's converter; it still loads.
+  { ...nativeLora('koan', '/loras/my-koan.safetensors'), converterSha256: 'older' },
+  nativeLora('ratatat', `/data/sa3/registry/${sha('4')}.safetensors`),
+  nativeLora('succession', `/data/sa3/registry/${sha('3')}.safetensors`),
+];
+let sa3RegistryInstalled = [
+  { name: 'kev', id: 'kev', version: 1, sha256: sha('1'), displayName: 'kev' },
+  { name: 'ratatat', id: 'ratatat', version: 1, sha256: sha('4'), displayName: 'ratatat' },
+  { name: 'succession', id: 'succession', version: 1, sha256: sha('3'), displayName: 'succession' },
+];
+const registryEntry = (id, version, digest, extra = {}) => ({ id, modelFamily: 'sa3-medium', source: 'official', version,
+  displayName: id, description: null, triggerWord: null, author: null, recommendedStrength: 1, links: [],
+  dice: { instrumental: [`${id} groove`, `${id} breaks`, `${id} pads`, `${id} bass`] },
+  file: { path: `blobs/${digest}.safetensors`, sha256: digest, size: 13_000_000 }, updatedAt: '2026-12-01T00:00:00Z', ...extra });
+const sa3Registry = { sequence: 7, generatedAt: '2026-12-01T00:00:00Z',
+  entries: [
+    registryEntry('keygen', 1, sha('5'), { description: 'Chiptune and demoscene tracker music.',
+      links: [{ label: 'LukHash on YouTube', url: 'https://www.youtube.com/channel/UCPOeoWonGJfK6wM3S8hZ0Tw' }] }),
+    registryEntry('kev', 2, sha('2'), { description: 'Breakbeat and acoustic textures.' }),
+    registryEntry('koan', 1, sha('6'), { description: 'Breakcore, glitch and neurofunk.' }),
+    registryEntry('neon', 1, sha('7'), { source: 'community', triggerWord: 'n30n', description: 'Synthwave leads.' }),
+    registryEntry('succession', 1, sha('3')),
+  ],
+  takedown: 'mailto:takedowns@example.com',
+  removed: [{ id: 'ratatat', modelFamily: 'sa3-medium', sha256: sha('4'), removedAt: '2026-11-30T00:00:00Z', reason: 'uploader asked' }] };
+const sa3NativeState = () => structuredClone({ entries: sa3Natives, preparing: false, adaptersDir: '/data/sa3/native-loras', converterSha256: 'current' });
+async function sa3RegistryCommand(command, args) {
+  switch (command) {
+    case 'get_sa3_lora_state': return { entries: [], pools: { kev: 4, succession: 4, ratatat: 4 }, catalogPath: '/data/sa3/lora_catalog.json', registryPath: '/data/sa3/lora_registry.json', promptsDir: '/data/sa3/prompts' };
+    case 'get_sa3_native_lora_state': return sa3NativeState();
+    case 'get_sa3_registry_installed': return structuredClone(sa3RegistryInstalled);
+    case 'browse_sa3_lora_registry':
+      if (query.has('registry-offline') && !window.registryBack) throw "Can't reach the LoRA registry. Check your connection and try again.";
+      return structuredClone(sa3Registry);
+    case 'open_registry_link': return null;
+    case 'install_sa3_registry_lora': {
+      const entry = sa3Registry.entries.find((item) => item.id === args.id);
+      const total = entry.file.size;
+      await emit('sa3-registry-progress', { id: args.id, phase: 'downloading', received: total / 2, total });
+      if (query.has('hold-install')) await new Promise((resolve) => window.finishInstall = resolve);
+      await emit('sa3-registry-progress', { id: args.id, phase: 'installing', received: total, total });
+      sa3Natives = sa3Natives.filter((lora) => lora.name !== args.name);
+      sa3Natives.push(nativeLora(args.name, `/data/sa3/registry/${entry.file.sha256}.safetensors`));
+      sa3RegistryInstalled = sa3RegistryInstalled.filter((item) => item.name !== args.name);
+      sa3RegistryInstalled.push({ name: args.name, id: entry.id, version: entry.version, sha256: entry.file.sha256, displayName: entry.displayName });
+      return sa3NativeState();
+    }
+  }
+  return undefined;
+}
 window.testCalls = [];
 mockIPC(async (command, args) => {
   window.testCalls.push({ command, args });
+  if (query.has('sa3-loras')) {
+    const handled = await sa3RegistryCommand(command, args);
+    if (handled !== undefined) return handled;
+  }
   switch (command) {
     case 'yuey_training_status':
       return { running: yueyGenerationRunning, configured: true, supervising: yueyRuns.some((run) => run.active), supervisingId: yueyRuns.find((run) => run.active)?.id, captioning: false, runs: yueyRuns, device: 'cuda', companion: !query.has('yuey-no-companion') };
@@ -221,4 +284,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });

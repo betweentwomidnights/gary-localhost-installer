@@ -3,6 +3,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { rememberedDialogDirectory, rememberDialogSelection } from "./dialogMemory";
+  import Sa3LoraBrowse, { type RegistryInstalled } from "./Sa3LoraBrowse.svelte";
 
   // One list of SA3 LoRAs. Two registries sit behind it: the legacy catalog
   // (Python-era entries and Python training runs) and the native catalog
@@ -87,9 +88,6 @@
   let loraState: Sa3LoraState | null = $state(null);
   let nativeState: NativeLoraState | null = $state(null);
   let nativeRuntime = $state(false);
-  // The installed runtime's converter. Only a full load reports it; update
-  // events leave it alone.
-  let currentConverter: string | null = $state(null);
   let loading = $state(false);
   let busy = $state(false);
   // The LoRA an action is working on, or one of these list-wide actions.
@@ -100,6 +98,18 @@
   let message: string | null = $state(null);
   let error: string | null = $state(null);
   let buildOutput: string | null = $state(null);
+
+  // Registry LoRAs in the list, so their cards can say where they came from.
+  let registryInstalled: RegistryInstalled[] = $state([]);
+  // The registry takes over the modal, with room to grow (categories, more
+  // LoRAs); back returns to your list. Opening always starts at your list.
+  let view: "manage" | "browse" = $state("manage");
+  let modalElement: HTMLDivElement | undefined = $state();
+
+  function showView(next: "manage" | "browse") {
+    view = next;
+    modalElement?.scrollTo({ top: 0 });
+  }
 
   let legacySteps = $state<Record<string, number>>({});
   let nativeCheckpoints = $state<Record<string, string>>({});
@@ -142,7 +152,7 @@
     loading = true;
     if (!keepNotes) error = null;
     try {
-      const [legacy, native, services] = await Promise.all([
+      const [legacy, native, services, fromRegistry] = await Promise.all([
         invoke<Sa3LoraState>("get_sa3_lora_state"),
         // A legacy entry the native registry cannot take fails only this
         // half: the list still shows, with that reason.
@@ -151,12 +161,11 @@
           return null;
         }),
         invoke<{ id: string; runtime: string }[]>("get_services"),
+        invoke<RegistryInstalled[]>("get_sa3_registry_installed").catch(() => []),
       ]);
       applyLegacy(legacy);
-      if (native) {
-        applyNative(native);
-        currentConverter = native.converterSha256 ?? null;
-      }
+      registryInstalled = fromRegistry;
+      if (native) applyNative(native);
       nativeRuntime = services.some((service) => service.id === "sa3" && service.runtime === "native");
     } catch (cause) {
       error = describeError(cause);
@@ -167,7 +176,11 @@
 
   // Run one action: clear the notes, mark the LoRA busy, and refresh both
   // registries afterwards, since an action on one can change the other.
-  async function run(name: string | null, action: () => Promise<string | void>) {
+  function run(name: string | null, action: () => Promise<string | void>) {
+    void runAction(name, action);
+  }
+
+  async function runAction(name: string | null, action: () => Promise<string | void>) {
     busy = true;
     busyName = name;
     error = null;
@@ -225,7 +238,7 @@
 
   function addLora() {
     const name = formName.trim();
-    void run(ADDING, async () => {
+    run(ADDING, async () => {
       if (nativeRuntime) {
         await invoke<NativeLoraState>("import_sa3_native_lora", {
           name,
@@ -249,7 +262,7 @@
   }
 
   function prepare() {
-    void run(PREPARING, async () => {
+    run(PREPARING, async () => {
       const state = await invoke<NativeLoraState>("prepare_sa3_native_loras");
       const prepared = state.entries.filter((entry) => entry.nativePath && !entry.error).length;
       return `${prepared} of ${state.entries.length} LoRAs ready for C++. originals are preserved.`;
@@ -257,7 +270,7 @@
   }
 
   function buildAllPrompts() {
-    void run(null, async () => {
+    run(null, async () => {
       const result = await invoke<Sa3PromptsBuildResult>("build_sa3_lora_prompts");
       buildOutput = result.output;
       return "prompt pools rebuilt";
@@ -265,14 +278,14 @@
   }
 
   function rebuildPrompts(card: LoraCard) {
-    void run(card.name, async () => {
+    run(card.name, async () => {
       await invoke("update_sa3_native_lora", { name: card.name, change: { action: "build_prompts" } });
       return `rebuilt ${card.name}'s prompts`;
     });
   }
 
   function saveStrength(card: LoraCard) {
-    void run(card.name, async () => {
+    run(card.name, async () => {
       await invoke("update_sa3_native_lora", { name: card.name, change: { action: "strength", value: strengths[card.name] } });
       return `saved ${card.name}'s strength`;
     });
@@ -287,7 +300,7 @@
   }
 
   function useCheckpoint(card: LoraCard) {
-    void run(card.name, async () => {
+    run(card.name, async () => {
       if (usesLegacyCheckpoints(card)) {
         const step = legacyStep(card);
         await invoke("activate_sa3_lora_checkpoint", { name: card.name, step });
@@ -299,7 +312,7 @@
   }
 
   function remove(card: LoraCard) {
-    void run(card.name, async () => {
+    run(card.name, async () => {
       if (card.legacy) {
         await invoke("remove_sa3_lora", { name: card.name });
       } else {
@@ -316,7 +329,7 @@
       `Your original audio dataset and sidecars will not be changed.`
     );
     if (!confirmed) return;
-    void run(card.name, async () => {
+    run(card.name, async () => {
       await invoke("delete_sa3_trained_lora", { name: card.name });
       return `deleted ${card.name} and its Gary training files`;
     });
@@ -338,19 +351,10 @@
     return !!card.legacy || !!card.native?.nativeOnly || isGguf(card.native?.sourcePath ?? "");
   }
 
-  // Converted by an earlier runtime's converter: preparing converts it again.
-  function outdated(native: NativeLora | null): boolean {
-    return !!native?.nativePath && !!native.converterSha256 && !!currentConverter
-      && native.converterSha256 !== currentConverter;
-  }
-
+  // A LoRA an earlier runtime's converter prepared still loads, so it counts
+  // as ready. Installing a new SA3 runtime re-converts those on its own.
   function readiness(card: LoraCard): { label: string; tone: "ok" | "pending" | "bad"; title?: string } {
     if (card.native?.error) return { label: "failed to prepare", tone: "bad" };
-    if (outdated(card.native)) return {
-      label: "needs preparing",
-      tone: "pending",
-      title: "an earlier sa3.cpp converted this one. prepare it again to pick up the new runtime's fixes",
-    };
     if (card.native?.nativePath) return { label: nativeRuntime ? "ready" : "ready for C++", tone: "ok" };
     if (card.legacy && !card.legacy.registered) return { label: "checkpoint missing", tone: "bad" };
     return { label: nativeRuntime ? "needs preparing" : "not prepared for C++", tone: "pending" };
@@ -367,13 +371,17 @@
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   });
 
-  let unprepared = $derived(cards.filter((card) => card.native && (!card.native.nativePath || card.native.error || outdated(card.native))).length);
+  let unprepared = $derived(cards.filter((card) => card.native && (!card.native.nativePath || card.native.error)).length);
   let legacyCkptPending = $derived(cards.some((card) => card.native && !card.native.nativePath && /\.ckpt$/i.test(card.native.sourcePath)));
   let sa3Active = $derived(["starting", "running", "unhealthy"].includes(serviceStatus));
   let blocked = $derived.by(() => loading || busy || pendingRestart || !!nativeState?.preparing || (nativeRuntime && sa3Active));
 
   $effect(() => {
     if (open) void loadState();
+  });
+
+  $effect(() => {
+    if (open) view = "manage";
   });
 
   // Preparation reports each adapter as it goes.
@@ -387,12 +395,38 @@
 {#if open}
   <div class="overlay">
     <button type="button" class="backdrop" aria-label="close sa3 lora manager" onclick={onClose}></button>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sa3-lora-title" tabindex="-1">
+    <div class="modal" class:wide={view === "browse"} bind:this={modalElement}
+      role="dialog" aria-modal="true" aria-labelledby="sa3-lora-title" tabindex="-1">
+      {#if view === "browse"}
+        <div class="registry-header">
+          <div>
+            <div class="eyebrow">sa3 lora manager</div>
+            <div class="title" id="sa3-lora-title">LoRA registry</div>
+          </div>
+          <button type="button" class="accent back-corner" aria-label="back to your LoRAs" title="back to your LoRAs"
+            onclick={() => showView("manage")}>←</button>
+        </div>
+        <div class="body">
+          LoRAs from the gary4local community, ready for the plugin's dice. installing one adds it to your LoRAs.
+        </div>
+        {#if pendingRestart}<div class="warning">restart gary4local to use the selected storage before installing LoRAs.</div>{/if}
+        {#if nativeRuntime && sa3Active}<div class="warning">stop SA3 to install LoRAs.</div>{/if}
+        {#if message}<div class="success-note" role="status">{message}</div>{/if}
+        {#if error}<div class="error-note" role="alert">{error}</div>{/if}
+        <Sa3LoraBrowse
+          {nativeRuntime}
+          {blocked}
+          blockedReason={pendingRestart ? "restart gary4local first" : nativeRuntime && sa3Active ? "stop SA3 to install" : null}
+          {busyName}
+          existingNames={cards.map((card) => card.name)}
+          installed={registryInstalled}
+          {run}
+          onBack={() => showView("manage")}
+        />
+      {:else}
       <div class="eyebrow">sa3 lora manager</div>
       <div class="title" id="sa3-lora-title">SA3 LoRAs</div>
       <div class="body">
-        add a LoRA file, and optionally the dataset folder it was trained on: its txt sidecars become the plugin's
-        prompt dice for that LoRA.
         {nativeRuntime
           ? "SA3 must be stopped while you change LoRAs. refresh the plugin's LoRA menu afterwards."
           : "SA3 loads LoRAs at startup: restart it to use a new or changed one."}
@@ -401,7 +435,15 @@
       {#if pendingRestart}<div class="warning">restart gary4local to use the selected storage before changing LoRAs.</div>{/if}
       {#if nativeRuntime && sa3Active}<div class="warning">stop SA3 to add, prepare or change LoRAs.</div>{/if}
 
-      <div class="section-label">add a LoRA</div>
+      <div class="add-header">
+        <div class="section-label">add a LoRA</div>
+        <button type="button" class="accent" onclick={() => showView("browse")}
+          title="install LoRAs from the gary4local registry">browse the registry</button>
+      </div>
+      <div class="note">
+        add a LoRA file, and optionally the dataset folder it was trained on: its txt sidecars become the plugin's
+        prompt dice for that LoRA.
+      </div>
       <div class="form-grid">
         <label class="field">
           <span>name</span>
@@ -478,6 +520,7 @@
             {@const status = readiness(card)}
             {@const prompts = loraState?.pools[card.name] ?? card.legacy?.promptCount ?? 0}
             {@const promptSource = card.legacy?.promptsPath ?? card.native?.promptsPath ?? null}
+            {@const fromRegistry = registryInstalled.find((item) => item.name === card.name)}
             <div class="entry-card">
               <div class="entry-top">
                 <div class="entry-heading">
@@ -485,6 +528,9 @@
                   <span class="chip {status.tone}" title={status.title}>{status.label}</span>
                   {#if card.legacy?.trainingJobId || card.native?.trainingCheckpoints.length}
                     <span class="chip">gary-trained</span>
+                  {/if}
+                  {#if fromRegistry}
+                    <span class="chip" title="installed from the registry as {fromRegistry.id}">registry v{fromRegistry.version}</span>
                   {/if}
                 </div>
                 <div class="entry-actions">
@@ -542,7 +588,7 @@
                 {/if}
 
                 <span class="entry-meta prompts">
-                  {promptSource ? `${prompts} prompts` : "no prompt dataset: the plugin's dice use defaults"}
+                  {promptSource ? `${prompts} prompts` : fromRegistry ? `${prompts} prompts from the registry` : "no prompt dataset: the plugin's dice use defaults"}
                 </span>
                 {#if promptSource && card.native}
                   <button onclick={() => rebuildPrompts(card)} disabled={blocked}
@@ -575,6 +621,7 @@
           {/each}
         </div>
       {/if}
+      {/if}
     </div>
   </div>
 {/if}
@@ -601,7 +648,7 @@
   .modal {
     position: relative;
     z-index: 1;
-    width: min(760px, 100%);
+    width: min(820px, 100%);
     max-height: min(88vh, 980px);
     overflow: auto;
     border: 1px solid var(--border);
@@ -668,6 +715,36 @@
     letter-spacing: 1px;
     color: var(--text-secondary);
     font-weight: 600;
+  }
+
+  .add-header {
+    display: flex;
+    align-items: center;
+    margin-top: 18px;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .add-header .section-label {
+    margin-top: 0;
+  }
+
+  .modal.wide {
+    width: min(1040px, 100%);
+  }
+
+  .registry-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .back-corner {
+    min-width: 44px;
+    padding: 6px 12px;
+    font-size: 18px;
+    line-height: 1;
   }
 
   .form-grid {
