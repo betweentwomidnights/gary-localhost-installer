@@ -104,6 +104,19 @@ const sa3Registry = { sequence: 7, generatedAt: '2026-12-01T00:00:00Z',
 // A LoRA published while the app is open.
 window.publishToRegistry = (id) => { sa3Registry.sequence += 1; sa3Registry.entries.push(registryEntry(id, 1, sha('8'))); };
 const sa3NativeState = () => structuredClone({ entries: sa3Natives, preparing: false, adaptersDir: '/data/sa3/native-loras', converterSha256: 'current' });
+// LoRAs the user shared. `sa3-shared` starts with koan in review and an
+// older declined upload; `review=<state>` is what the reviewer decides.
+const sharedLora = (submission, name, entryId, state, extra = {}) => ({ submission: submission.repeat(32), name, entryId,
+  displayName: entryId, sharedAt: 1_796_256_000, state, reason: null, published: null, ...extra });
+let sa3Shared = query.has('sa3-shared')
+  ? [sharedLora('a', 'koan', 'my-koan', 'pending'), sharedLora('b', 'old', 'old', 'declined', { sharedAt: 1_796_000_000, reason: 'too quiet to hear' })]
+  : [];
+const reviewOutcome = () => {
+  const state = query.get('review');
+  if (state === 'approved') return { state, published: { id: 'my-koan', version: 1 } };
+  if (state === 'declined') return { state, reason: 'sounds like the registry koan' };
+  return null;
+};
 async function sa3RegistryCommand(command, args) {
   switch (command) {
     case 'get_sa3_lora_state': return { entries: [], pools: { kev: 4, succession: 4, ratatat: 4 }, catalogPath: '/data/sa3/lora_catalog.json', registryPath: '/data/sa3/lora_registry.json', promptsDir: '/data/sa3/prompts' };
@@ -113,6 +126,31 @@ async function sa3RegistryCommand(command, args) {
       if ((query.has('registry-offline') && !window.registryBack) || window.registryDown) throw "Can't reach the LoRA registry. Check your connection and try again.";
       return structuredClone(sa3Registry);
     case 'open_registry_link': return null;
+    case 'get_sa3_share_dice':
+      if (args.name === 'koan') return { instrumental: ['breakcore, glitch', 'neurofunk bass', 'glitch drums', 'half-time'] };
+      throw 'Build this LoRA\'s dice prompts first: the registry lists each LoRA with them.';
+    case 'share_sa3_lora': {
+      const total = 86_311_360;
+      await emit('sa3-share-progress', { name: args.name, sent: total / 2, total });
+      if (query.has('hold-share')) await new Promise((resolve) => window.finishShare = resolve);
+      if (window.shareRefusal) throw window.shareRefusal;
+      await emit('sa3-share-progress', { name: args.name, sent: total, total });
+      const item = sharedLora('c', args.name, args.form.id, 'pending', { displayName: args.form.displayName ?? args.form.id, sharedAt: 1_796_300_000 });
+      sa3Shared.push(item);
+      return structuredClone(item);
+    }
+    case 'get_sa3_shared_loras': return structuredClone(sa3Shared);
+    case 'refresh_sa3_shared_loras': {
+      const outcome = reviewOutcome();
+      if (outcome) sa3Shared = sa3Shared.map((item) => item.state === 'pending' ? { ...item, ...outcome } : item);
+      return structuredClone(sa3Shared);
+    }
+    case 'withdraw_sa3_shared_lora':
+      sa3Shared = sa3Shared.map((item) => item.submission === args.submission ? { ...item, state: 'withdrawn' } : item);
+      return structuredClone(sa3Shared);
+    case 'dismiss_sa3_shared_lora':
+      sa3Shared = sa3Shared.filter((item) => item.submission !== args.submission);
+      return structuredClone(sa3Shared);
     case 'install_sa3_registry_lora': {
       const entry = sa3Registry.entries.find((item) => item.id === args.id);
       const total = entry.file.size;

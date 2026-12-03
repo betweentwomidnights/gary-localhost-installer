@@ -4,6 +4,7 @@
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { rememberedDialogDirectory, rememberDialogSelection } from "./dialogMemory";
   import Sa3LoraBrowse, { type RegistryInstalled } from "./Sa3LoraBrowse.svelte";
+  import Sa3LoraShare, { type SharedLora } from "./Sa3LoraShare.svelte";
 
   // One list of SA3 LoRAs. Two registries sit behind it: the legacy catalog
   // (Python-era entries and Python training runs) and the native catalog
@@ -103,12 +104,87 @@
   let registryInstalled: RegistryInstalled[] = $state([]);
   // The registry takes over the modal, with room to grow (categories, more
   // LoRAs); back returns to your list. Opening always starts at your list.
-  let view: "manage" | "browse" = $state("manage");
+  let view: "manage" | "browse" | "share" = $state("manage");
   let modalElement: HTMLDivElement | undefined = $state();
+  // The LoRA the share view is for.
+  let shareName: string | null = $state(null);
+  let shareSending = $state(false);
+  // LoRAs this app sent to the registry, newest first, as last heard.
+  let shared: SharedLora[] = $state([]);
 
-  function showView(next: "manage" | "browse") {
+  function showView(next: "manage" | "browse" | "share") {
     view = next;
     modalElement?.scrollTo({ top: 0 });
+  }
+
+  function applyShared(list: SharedLora[]) {
+    shared = [...list].sort((a, b) => b.sharedAt - a.sharedAt);
+  }
+
+  // Ask the registry about uploads still waiting for review. Quietly: being
+  // offline mustn't get in the way of managing LoRAs.
+  async function checkShared() {
+    if (!shared.some((item) => item.state === "pending" || item.state === "uploading")) return;
+    try {
+      applyShared(await invoke<SharedLora[]>("refresh_sa3_shared_loras"));
+    } catch {
+      // The last known states stay on screen.
+    }
+  }
+
+  function openShare(card: LoraCard) {
+    shareName = card.name;
+    message = null;
+    error = null;
+    showView("share");
+  }
+
+  function sharedDone(item: SharedLora) {
+    applyShared([item, ...shared.filter((other) => other.submission !== item.submission)]);
+    message = `sent ${item.name} for review. it shows below until a reviewer decides.`;
+    showView("manage");
+  }
+
+  function withdrawShared(item: SharedLora) {
+    if (!window.confirm(`Withdraw ${item.displayName} from review? Its upload is deleted.`)) return;
+    run(null, async () => {
+      applyShared(await invoke<SharedLora[]>("withdraw_sa3_shared_lora", { submission: item.submission }));
+      return `withdrew ${item.displayName}`;
+    });
+  }
+
+  function dismissShared(item: SharedLora) {
+    run(null, async () => {
+      applyShared(await invoke<SharedLora[]>("dismiss_sa3_shared_lora", { submission: item.submission }));
+    });
+  }
+
+  function latestShare(name: string): SharedLora | undefined {
+    return shared.find((item) => item.name === name && item.state !== "withdrawn");
+  }
+
+  function shareChip(item: SharedLora): { label: string; tone: "ok" | "pending" | "bad"; title: string } {
+    if (item.state === "approved") {
+      const listed = item.published ? `${item.published.id} v${item.published.version}` : item.entryId;
+      return { label: "in the registry", tone: "ok", title: `listed as ${listed}` };
+    }
+    if (item.state === "declined") return { label: "declined", tone: "bad", title: item.reason ?? "" };
+    return { label: "in review", tone: "pending", title: `shared as ${item.entryId}` };
+  }
+
+  function shareState(item: SharedLora): string {
+    switch (item.state) {
+      case "approved":
+        return item.published ? `listed as ${item.published.id} v${item.published.version}` : "listed";
+      case "declined":
+        return `declined: ${item.reason ?? "no reason given"}`;
+      case "withdrawn":
+        return "withdrawn";
+      case "uploading":
+        return "upload unfinished";
+      default:
+        return "waiting for review";
+    }
   }
 
   let legacySteps = $state<Record<string, number>>({});
@@ -152,7 +228,7 @@
     loading = true;
     if (!keepNotes) error = null;
     try {
-      const [legacy, native, services, fromRegistry] = await Promise.all([
+      const [legacy, native, services, fromRegistry, sharedList] = await Promise.all([
         invoke<Sa3LoraState>("get_sa3_lora_state"),
         // A legacy entry the native registry cannot take fails only this
         // half: the list still shows, with that reason.
@@ -162,9 +238,11 @@
         }),
         invoke<{ id: string; runtime: string }[]>("get_services"),
         invoke<RegistryInstalled[]>("get_sa3_registry_installed").catch(() => []),
+        invoke<SharedLora[]>("get_sa3_shared_loras").catch(() => []),
       ]);
       applyLegacy(legacy);
       registryInstalled = fromRegistry;
+      applyShared(sharedList);
       if (native) applyNative(native);
       nativeRuntime = services.some((service) => service.id === "sa3" && service.runtime === "native");
     } catch (cause) {
@@ -377,7 +455,7 @@
   let blocked = $derived.by(() => loading || busy || pendingRestart || !!nativeState?.preparing || (nativeRuntime && sa3Active));
 
   $effect(() => {
-    if (open) void loadState();
+    if (open) void loadState().then(checkShared);
   });
 
   $effect(() => {
@@ -397,7 +475,23 @@
     <button type="button" class="backdrop" aria-label="close sa3 lora manager" onclick={onClose}></button>
     <div class="modal" class:wide={view === "browse"} bind:this={modalElement}
       role="dialog" aria-modal="true" aria-labelledby="sa3-lora-title" tabindex="-1">
-      {#if view === "browse"}
+      {#if view === "share" && shareName}
+        <div class="registry-header">
+          <div>
+            <div class="eyebrow">sa3 lora manager</div>
+            <div class="title" id="sa3-lora-title">share a LoRA</div>
+          </div>
+          <button type="button" class="accent back-corner" aria-label="back to your LoRAs" title="back to your LoRAs"
+            disabled={shareSending} onclick={() => showView("manage")}>←</button>
+        </div>
+        <Sa3LoraShare
+          name={shareName}
+          bind:sending={shareSending}
+          blockedReason={pendingRestart ? "restart gary4local to use the selected storage before sharing." : null}
+          onShared={sharedDone}
+          onBack={() => showView("manage")}
+        />
+      {:else if view === "browse"}
         <div class="registry-header">
           <div>
             <div class="eyebrow">sa3 lora manager</div>
@@ -521,6 +615,7 @@
             {@const prompts = loraState?.pools[card.name] ?? card.legacy?.promptCount ?? 0}
             {@const promptSource = card.legacy?.promptsPath ?? card.native?.promptsPath ?? null}
             {@const fromRegistry = registryInstalled.find((item) => item.name === card.name)}
+            {@const sharing = latestShare(card.name)}
             <div class="entry-card">
               <div class="entry-top">
                 <div class="entry-heading">
@@ -532,8 +627,17 @@
                   {#if fromRegistry}
                     <span class="chip" title="installed from the registry as {fromRegistry.id}">registry v{fromRegistry.version}</span>
                   {/if}
+                  {#if sharing}
+                    {@const chip = shareChip(sharing)}
+                    <span class="chip {chip.tone}" title={chip.title}>{chip.label}</span>
+                  {/if}
                 </div>
                 <div class="entry-actions">
+                  {#if card.native?.nativePath && !card.native.error && !fromRegistry
+                    && !(sharing && ["pending", "uploading", "approved"].includes(sharing.state))}
+                    <button onclick={() => openShare(card)} disabled={busy || pendingRestart}
+                      title="send it to the gary4local registry for review">share</button>
+                  {/if}
                   {#if canRemove(card)}
                     <button class="danger" onclick={() => remove(card)} disabled={blocked}
                       title="take it off the list. its files are preserved">remove</button>
@@ -597,6 +701,9 @@
               </div>
 
               {#if card.native?.error}<div class="error-note">{card.native.error}</div>{/if}
+              {#if sharing?.state === "declined"}
+                <div class="error-note">the registry declined it: {sharing.reason ?? "no reason given"}</div>
+              {/if}
 
               <details class="paths">
                 <summary>files</summary>
@@ -620,6 +727,37 @@
             </div>
           {/each}
         </div>
+      {/if}
+
+      {#if shared.length}
+        <div class="list-header">
+          <div class="section-label">shared with the registry</div>
+          <div class="actions">
+            <button onclick={() => void checkShared()} disabled={busy}
+              title="ask the registry about uploads waiting for review">check now</button>
+          </div>
+        </div>
+        <ul class="shared-list" aria-label="shared with the registry">
+          {#each shared as item (item.submission)}
+            <li class="shared-row">
+              <div>
+                <span class="entry-name">{item.displayName}</span>
+                <span class="entry-meta">
+                  {item.name === item.entryId ? item.name : `${item.name} as ${item.entryId}`},
+                  {new Date(item.sharedAt * 1000).toLocaleDateString()}
+                </span>
+                <div class="shared-state {item.state}">{shareState(item)}</div>
+              </div>
+              <div class="entry-actions">
+                {#if item.state === "pending" || item.state === "uploading"}
+                  <button class="danger" onclick={() => withdrawShared(item)} disabled={busy}>withdraw</button>
+                {:else}
+                  <button onclick={() => dismissShared(item)} disabled={busy} title="take it off this list">dismiss</button>
+                {/if}
+              </div>
+            </li>
+          {/each}
+        </ul>
       {/if}
       {/if}
     </div>
@@ -952,6 +1090,46 @@
 
   .delete-files {
     background: #6f2020;
+  }
+
+  .shared-list {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+
+  .shared-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.02);
+    padding: 8px 12px;
+  }
+
+  .shared-row .entry-meta {
+    margin-left: 8px;
+  }
+
+  .shared-state {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #ffcb8f;
+  }
+
+  .shared-state.approved {
+    color: #9bd8aa;
+  }
+
+  .shared-state.declined {
+    color: #ff8f8f;
+  }
+
+  .shared-state.withdrawn {
+    color: var(--text-secondary);
   }
 
   .empty {

@@ -40,6 +40,10 @@ pub struct Link {
     pub url: String,
 }
 
+/// Adapter formats the registry serves: safetensors (converted on install)
+/// and sa3.cpp's own GGUF (installed as is).
+const FORMATS: [&str; 2] = ["safetensors", "gguf"];
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all(serialize = "camelCase"))]
 pub struct Entry {
@@ -61,6 +65,15 @@ pub struct Entry {
     pub links: Vec<Link>,
     pub file: FileRef,
     pub updated_at: String,
+}
+
+impl Entry {
+    /// The adapter's format, from its blob path `blobs/<sha256>.<format>`.
+    /// `parse` drops entries whose path has any other shape.
+    fn format(&self) -> Option<&'static str> {
+        let name = self.file.path.strip_prefix("blobs/")?.strip_prefix(self.file.sha256.as_str())?;
+        FORMATS.into_iter().find(|format| name.strip_prefix('.') == Some(format))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -269,7 +282,7 @@ fn parse(body: &[u8]) -> Result<(u64, String, Vec<Entry>, Vec<Removed>, Option<S
                 && !["none", "default", "defaults"].contains(&entry.id.as_str())
                 && entry.id.len() <= 48
                 && is_sha256(&entry.file.sha256)
-                && entry.file.path == format!("blobs/{}.safetensors", entry.file.sha256)
+                && entry.format().is_some()
                 && (1..=MAX_ADAPTER_BYTES).contains(&entry.file.size)
                 && entry.recommended_strength.is_finite()
                 && (-4.0..=4.0).contains(&entry.recommended_strength)
@@ -349,7 +362,8 @@ pub async fn download(
 ) -> Result<PathBuf, String> {
     let source = source()?;
     let dir = registry_dir(root)?;
-    let dest = dir.join(format!("{}.safetensors", entry.file.sha256));
+    let format = entry.format().ok_or("This registry entry has an unknown file type.")?;
+    let dest = dir.join(format!("{}.{format}", entry.file.sha256));
     let expected = entry.file.size;
     if dest.is_file() && crate::native_runtime::sha256_file(&dest).await? == entry.file.sha256 {
         on_progress(expected, expected);
@@ -507,7 +521,7 @@ pub fn installed(root: &Path) -> Result<Vec<Installed>, String> {
         let Some(sha) = source
             .file_name()
             .and_then(|name| name.to_str())
-            .and_then(|name| name.strip_suffix(".safetensors"))
+            .and_then(|name| FORMATS.iter().find_map(|format| name.strip_suffix(&format!(".{format}")[..])))
             .filter(|sha| is_sha256(sha))
         else {
             continue;
@@ -539,7 +553,7 @@ pub fn prune(root: &Path) -> Result<(), String> {
         let path = file.path();
         let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else { continue };
         let kind = path.extension().and_then(|ext| ext.to_str());
-        if is_sha256(stem) && matches!(kind, Some("safetensors" | "json")) && !used.contains(stem) {
+        if is_sha256(stem) && matches!(kind, Some("safetensors" | "gguf" | "json")) && !used.contains(stem) {
             let _ = crate::remove_managed_path(&path, &dir);
         }
     }
@@ -615,6 +629,10 @@ mod tests {
             "schema": 1, "sequence": 1, "generated_at": "x", "removed": [],
             "entries": [
                 entry("koan", &good),
+                entry("eye", &format!("blobs/{}.gguf", "a".repeat(64))),
+                entry("ckpt", &format!("blobs/{}.ckpt", "a".repeat(64))),
+                entry("wrong-sha", &format!("blobs/{}.gguf", "b".repeat(64))),
+                entry("no-dot", &format!("blobs/{}gguf", "a".repeat(64))),
                 entry("../evil", &good),
                 entry("Koan", &good),
                 entry("none", &good),
@@ -625,7 +643,8 @@ mod tests {
             ]
         });
         let (_, _, entries, _, _) = parse(&serde_json::to_vec(&index).unwrap()).unwrap();
-        assert_eq!(entries.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["koan"]);
+        assert_eq!(entries.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["koan", "eye"]);
+        assert_eq!(entries[1].format(), Some("gguf"));
         let newer = serde_json::json!({"schema": 2, "sequence": 1, "generated_at": "x", "entries": []});
         assert!(parse(&serde_json::to_vec(&newer).unwrap()).unwrap_err().contains("newer"));
     }
