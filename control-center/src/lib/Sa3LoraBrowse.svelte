@@ -45,13 +45,15 @@
     total: number;
   }
 
-  // Survives closing the manager, so reopening it doesn't refetch.
+  // The last copy fetched, shown at once when the registry opens again while
+  // a fresh copy loads, so reopening never starts from an empty page.
   let cached: Catalog | null = null;
 </script>
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import { onMount } from "svelte";
 
   // The registry's LoRAs, one card each, installable in one click. The index
   // arrives verified (signature and rollback checks happen in Rust), and an
@@ -162,12 +164,36 @@
     }
   }
 
-  // A mailto contact gets a subject naming the entry; a web form opens as is.
+  // A web form opens as is. An email contact is spelled out on the card to
+  // copy, because a mailto link only works with a mail app set up: without
+  // one, Windows opens a blank browser tab.
+  let takedownFor: string | null = $state(null);
+  let copied: string | null = $state(null);
+
+  function takedownMail(entry: RegistryEntry): { address: string; subject: string } | null {
+    const contact = catalog?.takedown;
+    if (!contact?.startsWith("mailto:")) return null;
+    return { address: contact.slice("mailto:".length).split("?")[0], subject: `takedown request: ${entry.modelFamily}/${entry.id}` };
+  }
+
   function requestTakedown(entry: RegistryEntry) {
     const contact = catalog?.takedown;
     if (!contact) return;
-    const subject = encodeURIComponent(`takedown request: ${entry.modelFamily}/${entry.id}`);
-    void openLink(contact.startsWith("mailto:") ? `${contact}?subject=${subject}` : contact);
+    if (!takedownMail(entry)) {
+      void openLink(contact);
+      return;
+    }
+    takedownFor = takedownFor === entry.id ? null : entry.id;
+    copied = null;
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = text;
+    } catch (cause) {
+      loadError = `couldn't copy: ${describeError(cause)}`;
+    }
   }
 
   function samplePrompts(entry: RegistryEntry): { shown: string[]; more: number } {
@@ -209,9 +235,9 @@
     !nativeRuntime ? "registry LoRAs install for SA3's C++ runtime" : blocked ? (blockedReason ?? "busy") : null,
   );
 
-  $effect(() => {
-    if (!catalog && !loading && !loadError) void load();
-  });
+  // Every time the registry opens, so LoRAs published since the last look show
+  // up without restarting the app.
+  onMount(() => void load());
 
   $effect(() => {
     const stop = listen<Progress>("sa3-registry-progress", (event) => {
@@ -244,15 +270,19 @@
     </div>
   {/each}
 
+  <!-- A failed refresh keeps the last copy's cards below the error. -->
   {#if loadError}
     <div class="state">
       <div class="error-note" role="alert">{loadError}</div>
       <button type="button" onclick={() => void load()} disabled={loading}>try again</button>
     </div>
-  {:else if !catalog}
-    <div class="grid" aria-busy="true">
-      {#each [0, 1, 2, 3] as index (index)}<div class="card skeleton"></div>{/each}
-    </div>
+  {/if}
+  {#if !catalog}
+    {#if !loadError}
+      <div class="grid" aria-busy="true">
+        {#each [0, 1, 2, 3] as index (index)}<div class="card skeleton"></div>{/each}
+      </div>
+    {/if}
   {:else if catalog.entries.length === 0}
     <div class="state empty">the registry has no LoRAs yet.</div>
   {:else if visible.length === 0}
@@ -295,9 +325,34 @@
             </div>
           {/if}
 
+          {#if takedownFor === entry.id}
+            {@const mail = takedownMail(entry)}
+            {#if mail}
+              <div class="takedown" role="group" aria-label="request takedown of {entry.displayName}">
+                <p>
+                  email <strong>{mail.address}</strong> with the subject <strong>{mail.subject}</strong>, and say why
+                  it should come down. installed copies are never deleted.
+                </p>
+                <div class="takedown-actions">
+                  <button type="button" onclick={() => void copy(mail.address)}>
+                    {copied === mail.address ? "✓ copied" : "copy address"}
+                  </button>
+                  <button type="button" onclick={() => void copy(mail.subject)}>
+                    {copied === mail.subject ? "✓ copied" : "copy subject"}
+                  </button>
+                  <button type="button" class="link" title="needs a mail app set up"
+                    onclick={() => void openLink(`mailto:${mail.address}?subject=${encodeURIComponent(mail.subject)}`)}>
+                    open mail app ↗
+                  </button>
+                </div>
+              </div>
+            {/if}
+          {/if}
+
           <footer>
             {#if catalog.takedown && !(working && progress) && renaming !== entry.id}
               <button type="button" class="link quiet" onclick={() => requestTakedown(entry)}
+                aria-expanded={takedownMail(entry) ? takedownFor === entry.id : undefined}
                 title="ask for this LoRA to be removed from the registry">request takedown</button>
             {/if}
             {#if working && progress}
@@ -522,6 +577,39 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px;
+  }
+
+  .takedown {
+    display: grid;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.2);
+  }
+
+  .takedown p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .takedown strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .takedown-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .takedown-actions button:not(.link) {
+    padding: 4px 8px;
+    font-size: 11px;
   }
 
   .link {

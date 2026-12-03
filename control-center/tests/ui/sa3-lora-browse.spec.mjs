@@ -40,7 +40,19 @@ test('SA3 registry shows each LoRA in its install state', async ({ page }) => {
   await expect(dialog.getByText(/ratatat was taken down from the registry \(uploader asked\)/)).toBeVisible();
 
   await card(dialog, 'keygen').getByRole('button', { name: 'LukHash on YouTube ↗' }).click();
+  // The address is spelled out to copy: a mailto link needs a mail app set up.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard',
+    { value: { writeText: async (text) => { window.copied = text; } } }));
   await card(dialog, 'keygen').getByRole('button', { name: 'request takedown' }).click();
+  const takedown = dialog.getByRole('group', { name: 'request takedown of keygen' });
+  await expect(takedown).toContainText('takedowns@example.com');
+  await expect(takedown).toContainText('takedown request: sa3-medium/keygen');
+  await takedown.getByRole('button', { name: 'copy address' }).click();
+  await expect(takedown.getByRole('button', { name: '✓ copied' })).toBeVisible();
+  expect(await page.evaluate(() => window.copied)).toBe('takedowns@example.com');
+  await takedown.getByRole('button', { name: 'open mail app ↗' }).click();
+  await card(dialog, 'keygen').getByRole('button', { name: 'request takedown' }).click();
+  await expect(takedown).toHaveCount(0);
   expect(await calls(page, 'open_registry_link')).toEqual([
     { url: 'https://www.youtube.com/channel/UCPOeoWonGJfK6wM3S8hZ0Tw' },
     { url: 'mailto:takedowns@example.com?subject=takedown%20request%3A%20sa3-medium%2Fkeygen' },
@@ -92,6 +104,26 @@ test('SA3 registry asks for another name when one is taken, and updates in place
     { id: 'koan', name: 'koan-registry', update: false },
     { id: 'kev', name: 'kev', update: true },
   ]);
+});
+
+test('SA3 registry fetches a fresh copy each time it opens', async ({ page }) => {
+  const dialog = await openRegistry(page);
+  await expect(card(dialog, 'keygen')).toBeVisible();
+  await expect(dialog.locator('article')).toHaveCount(5);
+
+  // Published while gary4local is open: going back and browsing again shows it.
+  await page.evaluate(() => window.publishToRegistry('fresh'));
+  await dialog.getByRole('button', { name: '← your LoRAs' }).click();
+  await page.getByRole('dialog', { name: 'SA3 LoRAs' }).getByRole('button', { name: 'browse the registry' }).click();
+  await expect(card(dialog, 'fresh')).toBeVisible();
+  expect(await calls(page, 'browse_sa3_lora_registry')).toHaveLength(2);
+
+  // Offline on the next look: the last copy stays, under the error.
+  await page.evaluate(() => { window.registryDown = true; });
+  await dialog.getByRole('button', { name: 'back to your LoRAs' }).click();
+  await page.getByRole('dialog', { name: 'SA3 LoRAs' }).getByRole('button', { name: 'browse the registry' }).click();
+  await expect(dialog.getByRole('alert')).toContainText("Can't reach the LoRA registry");
+  await expect(card(dialog, 'fresh')).toBeVisible();
 });
 
 test('SA3 registry waits for SA3 to stop and recovers from being offline', async ({ page }) => {
