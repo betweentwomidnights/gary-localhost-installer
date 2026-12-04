@@ -9,19 +9,19 @@ to run the models inside your DAW, or from the standalone app.
 gary4local is built with Tauri, Rust, and Svelte. the old
 PyInstaller/Inno Setup flow remains available in the older branch history.
 
-## update 12/03 - v0.7.9
+## update 12/03 - v0.7.10
 
-[download gary4local v0.7.9](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.7.9).
+[download gary4local v0.7.10](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.7.10).
 
-SA3 LoRAs come from a registry now. **browse the registry** in the SA3 LoRA
-manager lists LoRAs ready for the plugin's dice, starting with kev, keygen,
-koan and succession. **install** adds one to your LoRAs with its prompts, and
-**update** brings in a newer version without touching your strength. every
-download is checked against a signed index, and a LoRA taken down from the
-registry stays on your computer if you installed it.
+share your own SA3 LoRAs with the registry. **share** in the SA3 LoRA manager
+sends one, with its dice prompts, a description and credit links, to be
+listened to before it's listed. the manager shows whether each upload is still
+waiting, listed or declined (with the reason), and you can withdraw one until
+it's reviewed. leave **credited as** blank to share anonymously. LoRAs up to
+512 MB.
 
-"needs preparing" no longer shows up after a runtime update: installing the
-runtime re-prepares SA3 and yuey LoRAs itself.
+v0.7.9 brought the registry itself: **browse the registry** installs and
+updates LoRAs with their prompts, each checked against a signed index.
 
 pair it with [gary4juce v5.0.9](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.0.9).
 headless gary stays at v0.4.1. older release notes live in [CHANGELOG.md](CHANGELOG.md).

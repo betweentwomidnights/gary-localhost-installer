@@ -4,6 +4,43 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.7.10 - 2026-12-03
+
+you can share your own SA3 LoRAs with the registry now. every LoRA you trained
+or added yourself has a **share** button in the SA3 LoRA manager; ones you
+installed from the registry don't. it opens a form for the registry name people
+will install it as, and optionally a title, a description, a trigger word, how
+you'd like to be credited, and up to four links to the artists it learned from
+or your own page. its dice prompts go with it. **share for review** uploads the
+LoRA as sa3.cpp prepared it, so prepare it first if it isn't.
+
+a person listens to every upload before it's listed, so nothing goes public
+straight from the form. the manager keeps a **shared with the registry** list
+that says where each upload stands: waiting for review, listed (with the name
+and version it went in under), or declined, with the reviewer's reason. it
+checks for news each time the manager opens. **withdraw** takes back an upload
+that's still waiting, and **dismiss** clears a finished one from the list. a
+declined LoRA can be shared again.
+
+leave **credited as** blank and the upload is anonymous: it carries only what
+you typed in the form, the reviewer is told about it without any trace of who
+sent it, and the intake keeps no request logs. gary4local keeps a private token
+for each upload, which is how it checks the status and withdraws it, and that
+token never leaves your computer except to ask about that upload.
+
+two limits. the registry takes LoRAs up to 512 MB; a bigger one says so instead
+of uploading. and the intake forgets an upload 30 days after it's sent, so a
+LoRA still waiting then keeps the last status the app saw.
+
+link addresses have to start with `https://` and can't contain spaces or most
+punctuation, `&` included. YouTube's share links add an `&si=` tracker, so
+gary4local drops it, and a link that still breaks the rules says which address
+is wrong and why.
+
+runtimes don't change, and neither does headless gary, which stays at v0.4.1.
+
+compatible with gary4juce v5.0.9.
+
 ## v0.7.9 - 2026-12-03
 
 SA3 LoRAs come from a registry now. **browse the registry** in the SA3 LoRA
