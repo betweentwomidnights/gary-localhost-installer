@@ -1,12 +1,12 @@
 {
     "channel":  "stable",
-    "latest_version":  "0.7.9",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.9/gary4local_0.7.9_x64-setup.exe",
-    "sha256":  "4fe5e0d015a66c5ba5ab92d26822d9f3d7f587d871b360b50e9f87573d4499a9",
-    "published_at":  "2026-12-03T18:54:22.0000000+00:00",
+    "latest_version":  "0.7.10",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.10/gary4local_0.7.10_x64-setup.exe",
+    "sha256":  "fb22c0cacaa666eb3850b25e192b966387cc710d4eeaf98ec9de4962c05be407",
+    "published_at":  "2026-12-04T01:24:25.0000000+00:00",
     "notes":  [
-                  "Browse the registry in the SA3 LoRA manager to install LoRAs with their dice prompts.",
-                  "Registry LoRAs update in place and keep your strength.",
-                  "Runtime updates re-prepare SA3 and Yuey LoRAs, so \"needs preparing\" no longer appears. Compatible with gary4juce v5.0.9."
+                  "Share your own SA3 LoRAs with the registry from the SA3 LoRA manager; each is reviewed before it\u0027s listed.",
+                  "The manager shows whether each upload is waiting, listed or declined, and you can withdraw one until it\u0027s reviewed.",
+                  "Leave \"credited as\" blank to share anonymously. LoRAs up to 512 MB. Compatible with gary4juce v5.0.9."
               ]
 }
