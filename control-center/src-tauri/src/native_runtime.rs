@@ -1841,6 +1841,45 @@ mod tests {
             });
     }
 
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires local Darius and shared CUDA archives plus an NVIDIA GPU"]
+    fn installs_darius_cuda_with_the_shared_runtime() {
+        let root = crate::storage::active_runtime_root();
+        assert!(std::env::var_os("GARY4LOCAL_ACTIVE_RUNTIME_ROOT").is_some(), "set an isolated runtime root");
+        assert!(std::env::var_os("GARY4LOCAL_NATIVE_PACKAGE_DIR").is_some(), "set the local package directory");
+        assert_eq!(crate::native_backend_preference("darius"), "cuda");
+
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let manifest = crate::manifest::load_manifest(&root.join("services/manifests/services.json")).unwrap();
+                let mut manager = ServiceManager::new(manifest.services, root.clone());
+                manager.set_native_runtimes(manifest.native_runtimes);
+                let info = manager.get_native_build_info("darius").unwrap();
+                let native = info.env_dir.clone();
+                manager.set_build_started("darius", info.total_steps());
+                let manager = Arc::new(Mutex::new(manager));
+                let result = install_reported(info, manager.clone(), None).await;
+                let services = manager.lock().await.get_service_info();
+                let service = services.iter().find(|service| service.id == "darius").unwrap();
+                println!("{}", service.build_status.as_ref().unwrap().log);
+                result.unwrap();
+
+                let install = installed("darius", &native, "darius-server.exe").unwrap();
+                assert_eq!(install.backend, "cuda");
+                assert_eq!(install.runtimes, ["cudart-12.8"]);
+                assert!(native.join("ggml-cuda.dll").is_file());
+                let shared = runtime_dir(&root, "cudart-12.8");
+                for dll in ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"] {
+                    assert!(shared.join(dll).is_file(), "missing shared {dll}");
+                    assert!(!native.join(dll).exists(), "duplicated {dll} in the service directory");
+                }
+            });
+    }
+
     #[test]
     fn replacing_a_runtime_keeps_only_the_new_one() {
         let root = temp_dir("replace");

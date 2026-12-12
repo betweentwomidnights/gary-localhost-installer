@@ -309,6 +309,19 @@ two overrides, both read from gary4local's environment at launch:
   nothing is installed; gary4local just runs that executable.
   `GARY4LOCAL_NATIVE_BACKEND_<ID>` picks the device, and defaults to auto.
 
+The Windows Darius CUDA smoke test uses the desktop installer to check that
+the engine can load the shared CUDA runtime. Set
+`GARY4LOCAL_ACTIVE_RUNTIME_ROOT` to an isolated directory with the Darius
+manifest at `services/manifests/services.json` and
+`{"nativeBackends":{"darius":"cuda"}}` in `app_settings.json`. Set
+`GARY4LOCAL_NATIVE_PACKAGE_DIR` to the folder with the Darius core and CUDA
+archives, the matching shared CUDA archive, and their `SHA256SUMS` entries.
+Run the opt-in test from the installer checkout.
+
+```sh
+cargo test --manifest-path control-center/src-tauri/Cargo.toml --lib installs_darius_cuda_with_the_shared_runtime -- --ignored --nocapture
+```
+
 ## releasing, end to end
 
 1. **the service.** cut and publish its release by its own checklist (yuey's is
