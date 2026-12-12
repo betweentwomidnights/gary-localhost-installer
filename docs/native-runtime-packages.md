@@ -38,6 +38,11 @@ distribution or validation target; CPU libraries are there to support GPU
 pipelines.
 The headless installer verifies the same manifest pins and probes before activation. Local archives can be used for development.
 
+On Windows, a headless profile whose runtime executable would exceed the
+launch path limit uses a shorter folder name derived from both package hashes.
+An affected profile can use `gary install` again with its existing package
+cache and model settings.
+
 
 - **each service repo** builds and publishes its own packages from a GitHub
   release: `ci/package-windows.ps1` does the building and

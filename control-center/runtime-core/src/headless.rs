@@ -403,12 +403,27 @@ impl Config {
         }
     }
     pub(crate) fn installed_dir(&self) -> PathBuf {
-        self.runtime_root.join("runtimes").join(format!(
-            "{}-{}-{}",
-            self.service.package(),
-            self.core.sha256.to_ascii_lowercase(),
-            self.backend.sha256.to_ascii_lowercase()
-        ))
+        let package = self.service.package();
+        let core = self.core.sha256.to_ascii_lowercase();
+        let backend = self.backend.sha256.to_ascii_lowercase();
+        let runtimes = self.runtime_root.join("runtimes");
+        let directory = runtimes.join(format!("{package}-{core}-{backend}"));
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStrExt;
+            const MAX_PATH: usize = 260;
+            // Keep all members of a shared bundle on the same runtime path.
+            let executable_len = Service::ALL.into_iter()
+                .filter(|service| service.package() == package)
+                .map(|service| service.executable().encode_utf16().count())
+                .max()
+                .unwrap_or(0);
+            if directory.as_os_str().encode_wide().count() + 1 + executable_len >= MAX_PATH {
+                let digest = Sha256::digest(format!("{core}:{backend}").as_bytes());
+                return runtimes.join(format!("{package}-{digest:x}"));
+            }
+        }
+        directory
     }
     pub(crate) fn launch(&self, directory: PathBuf, native_port: u16) -> NativeLaunch {
         let install = NativeInstall {
@@ -605,6 +620,30 @@ mod tests {
             expected_version: None,
         }
     }
+    #[cfg(windows)]
+    #[test]
+    fn headless_runtime_compacts_long_windows_paths_without_aliasing_packages() {
+        use std::os::windows::ffi::OsStrExt;
+
+        let root = PathBuf::from(r"C:\gary4local");
+        let mut config = config(root.clone());
+        config.service = Service::Darius;
+        let legacy = format!("darius-{}-{}", "a".repeat(64), "b".repeat(64));
+        assert_eq!(config.installed_dir(), root.join("runtimes").join(&legacy));
+
+        config.runtime_root = root.join("x".repeat(88));
+        let runtimes = config.runtime_root.join("runtimes");
+        let old_executable = runtimes.join(&legacy).join(config.service.executable());
+        assert!(old_executable.as_os_str().encode_wide().count() >= 260);
+        let compact = config.installed_dir();
+        assert_eq!(compact.parent(), Some(runtimes.as_path()));
+        assert!(compact.join(config.service.executable()).as_os_str().encode_wide().count() < 260);
+        config.core.sha256 = "A".repeat(64);
+        assert_eq!(config.installed_dir(), compact);
+        config.backend.sha256 = "c".repeat(64);
+        assert_ne!(config.installed_dir(), compact);
+    }
+
     #[test]
     fn yuey_launches_with_desktops_natural_length_ceiling() {
         let root = std::env::temp_dir().join(format!("gary-headless-{}", serial()));
