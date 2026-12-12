@@ -29,7 +29,7 @@ impl PinnedHfFile {
             || self.revision.len() != 40
             || !self.revision.bytes().all(|b| b.is_ascii_hexdigit())
             || !self.filename.split('/').all(safe_part)
-            || ![".gguf", ".safetensors", ".json", ".tiktoken"]
+            || ![".gguf", ".safetensors", ".json", ".tiktoken", ".tflite", ".model"]
                 .iter()
                 .any(|ext| self.filename.ends_with(ext))
             || !is_sha256(&self.sha256)
@@ -45,6 +45,31 @@ impl PinnedHfFile {
             "https://huggingface.co/{}/resolve/{}/{}",
             self.repo, self.revision, self.filename
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PinnedHfFile;
+
+    #[test]
+    fn musiccoca_assets_use_the_same_revision_and_path_checks_as_other_models() {
+        let mut asset = PinnedHfFile {
+            repo: "example/mrt3-gguf".into(),
+            revision: "a".repeat(40),
+            filename: "musiccoca/text_encoder.tflite".into(),
+            sha256: "b".repeat(64),
+            bytes: 1,
+        };
+        for file in ["musiccoca/text_encoder.tflite", "musiccoca/spm.model"] {
+            asset.filename = file.into();
+            assert!(asset.validate().is_ok());
+            assert!(asset.url().ends_with(file));
+        }
+        for file in ["../spm.model", "/spm.model", "musiccoca/spm.exe"] {
+            asset.filename = file.into();
+            assert!(asset.validate().is_err(), "{file}");
+        }
     }
 }
 
