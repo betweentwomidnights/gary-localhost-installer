@@ -1038,6 +1038,14 @@
             serviceStatus={selectedService?.status ?? "stopped"}
             onUpdated={onGaryFp16SettingUpdated}
           />
+        {:else if selectedServiceId === "darius" && selectedService}
+          <NativeRuntimeBanner
+            serviceId="darius"
+            label="Darius"
+            serviceStatus={selectedService.status}
+            nativeBackend={selectedService.native_backend}
+            building={selectedService.build_status?.building ?? false}
+          />
         {:else if selectedServiceId === "yuey"}
           <YueyRuntimeBanner
             serviceStatus={selectedService?.status ?? "stopped"}

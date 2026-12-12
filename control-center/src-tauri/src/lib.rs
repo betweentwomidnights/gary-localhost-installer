@@ -5552,20 +5552,32 @@ pub fn run() {
                 .join("services.json");
             log::info!("Loading manifest from: {}", manifest_path.display());
 
-            let (services, native_runtimes) = match manifest::load_manifest(&manifest_path) {
+            let (mut services, native_runtimes) = match manifest::load_manifest(&manifest_path) {
                 Ok(manifest) => (manifest.services, manifest.native_runtimes),
                 Err(e) => {
                     log::error!("Failed to load manifest: {}", e);
                     (Vec::new(), HashMap::new())
                 }
             };
+            if !services.iter().any(|service| service.id == "darius") {
+                if let Some(preview) = std::env::var_os("GARY4LOCAL_NATIVE_PACKAGE_DIR")
+                    .and_then(|dir| native_runtime::local_darius_preview(
+                        std::path::Path::new(&dir), native_runtime::current_platform()))
+                {
+                    services.push(preview);
+                }
+            }
 
+            let mut models = ModelManager::new(runtime_root.clone());
+            if services.iter().any(|service| service.id == "darius") {
+                models.enable_darius_catalog();
+            }
             let mut service_manager = ServiceManager::new(services, runtime_root.clone());
             service_manager.set_native_runtimes(native_runtimes);
             let manager = Arc::new(Mutex::new(service_manager));
             app.manage(manager.clone());
 
-            let model_mgr = Arc::new(Mutex::new(ModelManager::new(runtime_root.clone())));
+            let model_mgr = Arc::new(Mutex::new(models));
             app.manage(model_mgr.clone());
 
             // Store runtime_root for model downloads
@@ -6643,15 +6655,16 @@ async fn get_models(
     Ok(model_mgr.lock().await.all_models())
 }
 
-/// The migrating service whose native catalog holds `model_id`, and that
-/// component.
+/// The native catalog and service responsible for a model component.
 fn native_component(
     model_id: &str,
-) -> Option<(String, &'static dyn migration::Service, &'static native_models::CatalogComponent)> {
+) -> Option<(String, &'static str, &'static native_models::Catalog, &'static native_models::CatalogComponent)> {
+    if let Some(component) = native_models::darius_catalog().component(model_id) {
+        return Some(("darius".into(), "Darius", native_models::darius_catalog(), component));
+    }
     manifest::bundled().services.iter().find_map(|service| {
-        let migrating = migration::service(&service.id)?;
-        let component = migrating.models().component(model_id)?;
-        Some((service.id.clone(), migrating, component))
+        let (label, catalog) = native_models::service_catalog(&service.id)?;
+        Some((service.id.clone(), label, catalog, catalog.component(model_id)?))
     })
 }
 
@@ -6666,8 +6679,7 @@ async fn download_model(
 ) -> Result<(), String> {
     // Native services download GGUFs directly; there is no Python env to borrow.
     storage::ensure_mutations_allowed(repo_root.inner())?;
-    if let Some((owner, service, component)) = native_component(&model_id) {
-        let label = service.target().label();
+    if let Some((owner, label, catalog, component)) = native_component(&model_id) {
         if storage::storage_info(repo_root.inner()).pending_restart {
             return Err(format!("Restart to use your chosen storage before preparing {label} models."));
         }
@@ -6686,7 +6698,7 @@ async fn download_model(
             if mgr.is_downloading(&model_id) {
                 return Err("This model is already downloading.".into());
             }
-            let dir = service.models().checked_models_dir(&mgr.runtime_root())?;
+            let dir = catalog.checked_models_dir(&mgr.runtime_root())?;
             svc_mgr.begin_native_model_mutation(&owner, &format!("{label} model preparation"))?;
             mgr.set_download_started(&model_id);
             dir
@@ -6832,10 +6844,9 @@ async fn remove_model(
     app_handle: tauri::AppHandle,
 ) -> Result<ModelRemovalResult, String> {
     storage::ensure_mutations_allowed(repo_root.inner())?;
-    if let Some((owner, service, component)) =
-        native_component(&model_id).filter(|(owner, _, _)| *owner == service_id)
+    if let Some((owner, label, catalog, component)) =
+        native_component(&model_id).filter(|(owner, _, _, _)| *owner == service_id)
     {
-        let label = service.target().label();
         {
             if storage::storage_info(repo_root.inner()).pending_restart {
                 return Err(format!(
@@ -6857,8 +6868,8 @@ async fn remove_model(
             if models.is_downloading(&model_id) {
                 return Err("Wait for this model download to finish first.".into());
             }
-            let root = service.models().checked_models_dir(&models.runtime_root())?;
-            let files = service.models().removable_files(&component.id, &root);
+            let root = catalog.checked_models_dir(&models.runtime_root())?;
+            let files = catalog.removable_files(&component.id, &root);
             let removed_bytes = tauri::async_runtime::spawn_blocking(move || {
                 let mut removed_bytes = 0;
                 for file in files {
@@ -10779,14 +10790,14 @@ async fn prepare_native_models(
     svc_mgr: tauri::State<'_, ManagerState>,
     app_handle: tauri::AppHandle,
 ) -> Result<Vec<String>, String> {
-    let service = migrating(&service_id)?;
-    let label = service.target().label();
+    let (label, catalog) = native_models::service_catalog(&service_id)
+        .ok_or_else(|| format!("No native model catalog for {service_id}"))?;
     if storage::storage_info(repo_root.inner()).pending_restart {
         return Err(format!("Restart to use your chosen storage before preparing {label} models."));
     }
-    let catalog = service.models();
     let mut ids: Vec<String> = Vec::new();
-    for id in component_ids.into_iter().chain(service.implied_components()) {
+    let implied = migration::service(&service_id).map(|service| service.implied_components()).unwrap_or_default();
+    for id in component_ids.into_iter().chain(implied) {
         if catalog.component(&id).is_none() {
             return Err(format!("Unknown {label} model component: {id}"));
         }

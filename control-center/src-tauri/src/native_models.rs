@@ -13,6 +13,28 @@ use tokio::sync::Mutex;
 
 pub use gary4local_core::model_catalog::{CatalogComponent, PinnedHfFile};
 
+pub fn darius_catalog() -> &'static Catalog {
+    static CATALOG: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| Catalog::bundled("darius", include_str!("../../runtime-core/darius-models.json")))
+}
+
+pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
+    let catalog = darius_catalog();
+    let dir = catalog.models_dir(runtime_root);
+    ["darius-native::base::Q4_K_M", "darius-native::base::Q8_0"].iter().find_map(|id| {
+        let component = catalog.component(id)?;
+        let file = component.files.first()?;
+        Catalog::present(component, &dir).then(|| dir.join(&file.filename))
+    })
+}
+
+pub fn service_catalog(service_id: &str) -> Option<(&'static str, &'static Catalog)> {
+    if service_id == "darius" {
+        return Some(("Darius", darius_catalog()));
+    }
+    crate::migration::service(service_id).map(|service| (service.target().label(), service.models()))
+}
+
 fn download_headers() -> reqwest::header::HeaderMap {
     let mut headers = reqwest::header::HeaderMap::new();
     if let Some(token) = crate::read_hf_token() {

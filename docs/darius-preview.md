@@ -12,4 +12,6 @@ gary serve --config /absolute/path/darius.json
 
 The service port carries the native `POST /render` and `/stream` endpoints. A local Jam client can use that port directly. A remote Jam client can use the existing SSH tunnel to the service port. The authenticated gary4local LAN listener exposes Darius HTTP through `/darius`. Live WebSocket traffic currently uses the native service port or the tunnel.
 
-The desktop catalog and bundled runtime pins follow once GitHub release archives are available. The headless preview uses the real Hugging Face pins and an explicit archive pair in the meantime.
+The desktop preview uses the Control Center's existing `GARY4LOCAL_NATIVE_PACKAGE_DIR` override. Point it at the local candidate folder containing the core and Vulkan ZIPs plus `SHA256SUMS` (or the Linux platform's checksum file). A matching pair adds Darius to the service list. Install the runtime, then download the recommended model bundle or choose the shared files and a transformer under Models. The app starts the native server on port 8765. Q4_K_M is preferred when both transformers are installed.
+
+The regular desktop release will use the same install and download paths with GitHub package pins in the bundled manifest.

@@ -847,9 +847,7 @@ fn package_source(package: &NativePackage, runtime: Option<&str>) -> Result<Pack
         .to_string();
 
     if let Some(dir) = std::env::var_os("GARY4LOCAL_NATIVE_PACKAGE_DIR").map(PathBuf::from) {
-        let sums = std::fs::read_to_string(dir.join("SHA256SUMS"))
-            .map(|raw| parse_sha256sums(&raw))
-            .map_err(|error| format!("cannot read {}\\SHA256SUMS: {error}", dir.display()))?;
+        let sums = read_local_package_sums(&dir, current_platform())?;
         let (name, sha256) = local_entry(&sums, &file_name, runtime)
             .ok_or_else(|| format!("{} has no entry for {file_name}", dir.display()))?;
         return Ok(PackageSource {
@@ -871,6 +869,42 @@ fn package_source(package: &NativePackage, runtime: Option<&str>) -> Result<Pack
         file_name,
         local: None,
     })
+}
+
+fn read_local_package_sums(dir: &Path, platform: &str) -> Result<HashMap<String, String>, String> {
+    let specific = dir.join(format!("SHA256SUMS-{platform}"));
+    let path = if specific.is_file() { specific } else { dir.join("SHA256SUMS") };
+    std::fs::read_to_string(&path)
+        .map(|raw| parse_sha256sums(&raw))
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))
+}
+
+/// Make the Darius card available for a developer's verified local runtime pair,
+/// using the same override as the other desktop runtime installers.
+pub(crate) fn local_darius_preview(dir: &Path, platform: &str) -> Option<crate::manifest::ServiceDef> {
+    if !matches!(platform, "windows-x64" | "linux-x64" | "linux-arm64") {
+        return None;
+    }
+    let mut service = gary4local_core::service::Service::Darius.definition().clone();
+    let native = service.native.as_mut()?;
+    let sums = read_local_package_sums(dir, platform).ok()?;
+    let file = |suffix| {
+        let name = format!("darius-{}-{platform}-{suffix}.zip", native.version);
+        let sha256 = sums.get(&name)?.clone();
+        (is_sha256(&sha256) && dir.join(&name).is_file()).then_some(NativePackage {
+            url: name,
+            sha256,
+            requires: Vec::new(),
+        })
+    };
+    let core = file("core")?;
+    let vulkan = file("vulkan")?;
+    native.platforms.insert(platform.to_string(), crate::manifest::NativePlatform {
+        core,
+        backends: HashMap::from([("vulkan".into(), vulkan)]),
+        prefer: vec!["vulkan".into()],
+    });
+    Some(service)
 }
 
 async fn fetch(
@@ -1679,6 +1713,26 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("gary4local-native-{label}-{unique}"));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn darius_preview_requires_a_matching_core_and_vulkan_pair() {
+        let dir = temp_dir("darius-preview");
+        let core = "darius-v0.1.0-linux-arm64-core.zip";
+        let vulkan = "darius-v0.1.0-linux-arm64-vulkan.zip";
+        let digest = "a".repeat(64);
+        std::fs::write(dir.join("SHA256SUMS-linux-arm64"), format!("{digest}  {core}\n{digest}  {vulkan}\n")).unwrap();
+        std::fs::write(dir.join(core), b"test archive name").unwrap();
+        assert!(local_darius_preview(&dir, "linux-arm64").is_none());
+        std::fs::write(dir.join(vulkan), b"test archive name").unwrap();
+        let service = local_darius_preview(&dir, "linux-arm64").unwrap();
+        assert_eq!(service.id, "darius");
+        assert_eq!(service.env["MRT_MUSICCOCA"], "${MODELS_DIR}/darius/resources/musiccoca");
+        let package = &service.native.unwrap().platforms["linux-arm64"];
+        assert_eq!(package.core.url, core);
+        assert_eq!(package.backends["vulkan"].url, vulkan);
+        assert!(local_darius_preview(&dir, "windows-x64").is_none());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -147,6 +147,7 @@
     sa3: "SA3",
     foundation: "Foundation-1",
     yuey: "yuey",
+    darius: "Darius",
   };
 
   function canRemoveModel(model: ModelEntry): boolean {
@@ -310,6 +311,7 @@
     serviceId === "carey" ? "carey (ace-step)" :
     serviceId === "foundation" ? "foundation-1" :
     serviceId === "yuey" ? "yuey (yue2)" :
+    serviceId === "darius" ? "darius (magenta realtime 3)" :
     serviceId
   );
 
@@ -904,7 +906,7 @@
               <div class="model-row" class:downloaded={model.status === "downloaded"} class:downloading={model.status === "downloading"}>
                 <div class="model-info">
                   <span class="model-name">{model.display_name}</span>
-                  <span class="model-path">{model.id}</span>
+                  <span class="model-path">{serviceId === "darius" ? model.group : model.id}</span>
                   {#if model.status === "downloaded" && model.downloaded_bytes}
                     <span class="model-size">{formatBytes(model.downloaded_bytes)} on disk</span>
                   {/if}

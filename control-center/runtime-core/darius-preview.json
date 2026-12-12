@@ -16,5 +16,12 @@
     "timeoutSeconds": 5,
     "startupGraceSeconds": 15
   },
+  "env": {
+    "MRT_PORT": "8765",
+    "MRT_BACKEND": "${NATIVE_BACKEND}",
+    "MRT_MODELS_DIR": "${MODELS_DIR}/darius",
+    "MRT_CODEC": "${MODELS_DIR}/darius/spectrostream-mrt3-F32.gguf",
+    "MRT_MUSICCOCA": "${MODELS_DIR}/darius/resources/musiccoca"
+  },
   "dependsOn": []
 }

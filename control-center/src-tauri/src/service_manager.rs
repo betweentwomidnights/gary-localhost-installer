@@ -540,6 +540,11 @@ impl ServiceManager {
                 launch.env.push((key.into(), value.into()));
             }
         }
+        if svc.id == "darius" {
+            if let Some(model) = crate::native_models::darius_transformer(&self.repo_root) {
+                launch.env.push(("MRT_MODEL".into(), model.into_os_string()));
+            }
+        }
         Ok(launch)
     }
 
@@ -1226,6 +1231,17 @@ impl ServiceManager {
         if svc.id == "yuey" {
             return crate::yuey_missing_models(&self.models_dir());
         }
+        if svc.id == "darius" {
+            let catalog = crate::native_models::darius_catalog();
+            let dir = catalog.models_dir(&self.repo_root);
+            let shared = catalog.component("darius-native::shared").is_some_and(|component| {
+                crate::native_models::Catalog::present(component, &dir)
+            });
+            if !shared || crate::native_models::darius_transformer(&self.repo_root).is_none()
+            {
+                return Some("download the shared assets and an MRT3 transformer in Models".into());
+            }
+        }
         None
     }
 
@@ -1711,9 +1727,9 @@ mod native_start_tests {
             })).unwrap()).unwrap();
         }
         fn component(&self, id: &str, component_id: &str) {
-            let service = crate::migration::service(id).unwrap();
-            let dir = service.models().models_dir(&self.root);
-            for file in &service.models().component(component_id).unwrap().files {
+            let (_, catalog) = crate::native_models::service_catalog(id).unwrap();
+            let dir = catalog.models_dir(&self.root);
+            for file in &catalog.component(component_id).unwrap().files {
                 let path = dir.join(&file.filename);
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
                 let output = std::fs::File::create(&path).unwrap();
@@ -1742,6 +1758,24 @@ mod native_start_tests {
         }
     }
     impl Drop for Fixture { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.root); } }
+
+    #[test]
+    fn incomplete_darius_q4_does_not_hide_a_complete_q8_model() {
+        let mut fixture = Fixture::new();
+        let service = gary4local_core::service::Service::Darius.definition().clone();
+        fixture.manager.services.push(service);
+        fixture.component("darius", "darius-native::shared");
+        assert!(fixture.info("darius").start_blocker.is_some());
+        fixture.component("darius", "darius-native::base::Q8_0");
+        let dir = crate::native_models::darius_catalog().models_dir(&fixture.root);
+        let q4 = dir.join("magenta-realtime-3-base-Q4_K_M.gguf");
+        let q8 = dir.join("magenta-realtime-3-base-Q8_0.gguf");
+        std::fs::write(&q4, b"partial Q4").unwrap();
+        assert_eq!(crate::native_models::darius_transformer(&fixture.root), Some(q8));
+        assert!(fixture.info("darius").start_blocker.is_none());
+        fixture.component("darius", "darius-native::base::Q4_K_M");
+        assert_eq!(crate::native_models::darius_transformer(&fixture.root), Some(q4));
+    }
 
     #[test]
     fn single_complete_precision_is_ready_without_persisting_or_launching() {

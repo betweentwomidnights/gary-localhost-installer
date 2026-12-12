@@ -199,6 +199,7 @@ pub struct ModelManager {
     finetune_checkpoints: HashMap<String, Vec<CheckpointEntry>>,
     /// Root of gary4local's writable runtime storage.
     repo_root: PathBuf,
+    darius_available: bool,
 }
 
 impl ModelManager {
@@ -208,7 +209,12 @@ impl ModelManager {
             model_cache: HashMap::new(),
             finetune_checkpoints: HashMap::new(),
             repo_root,
+            darius_available: false,
         }
+    }
+
+    pub fn enable_darius_catalog(&mut self) {
+        self.darius_available = true;
     }
 
     /// Get the selected writable runtime root.
@@ -665,6 +671,9 @@ impl ModelManager {
         models.extend(self.get_carey_models());
         models.extend(self.get_foundation_models());
         models.extend(self.get_yuey_models());
+        if self.darius_available {
+            models.extend(self.get_native_models("darius"));
+        }
         for service in &crate::manifest::bundled().services {
             if service.migration.is_some() {
                 models.extend(self.get_native_models(&service.id));
@@ -684,10 +693,9 @@ impl ModelManager {
 
     /// A migrating service's native model components and their status.
     pub fn get_native_models(&self, service_id: &str) -> Vec<ModelEntry> {
-        let Some(service) = crate::migration::service(service_id) else {
+        let Some((_, catalog)) = crate::native_models::service_catalog(service_id) else {
             return Vec::new();
         };
-        let catalog = service.models();
         let dir = catalog.models_dir(&self.repo_root);
         catalog
             .components()
