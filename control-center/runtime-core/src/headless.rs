@@ -284,7 +284,11 @@ impl Config {
             .iter()
             .find(|s| s.id == self.service.id())
             .and_then(|s| s.native.as_ref())
-            .ok_or("The manifest lacks this native service")?;
+            .ok_or(if self.service == Service::Darius {
+                "Darius preview setup requires a verified local core and backend archive pair"
+            } else {
+                "The manifest lacks this native service"
+            })?;
         let platform = runtime::current_platform();
         let packages = native
             .platforms
@@ -374,6 +378,9 @@ impl Config {
         if self.public_port == 0 {
             return Err("Use a nonzero public loopback port".into());
         }
+        if self.service == Service::Darius {
+            self.model_files()?;
+        }
         if !(self.device.starts_with("CUDA") || self.device.starts_with("Vulkan"))
             || self.threads == 0
             || self.threads > 256
@@ -411,6 +418,23 @@ impl Config {
             version: None,
             fallback_reason: None,
         };
+        if self.service == Service::Darius {
+            let model = format!("magenta-realtime-3-base-{}.gguf", self.encoding.to_ascii_uppercase());
+            return NativeLaunch::new(
+                &self.runtime_root,
+                self.service.executable(),
+                &install,
+                Vec::new(),
+                vec![
+                    ("MRT_PORT".into(), native_port.to_string()),
+                    ("MRT_BACKEND".into(), self.device.clone()),
+                    ("MRT_MODELS_DIR".into(), self.models_dir.to_string_lossy().into()),
+                    ("MRT_MODEL".into(), self.models_dir.join(model).to_string_lossy().into()),
+                    ("MRT_MUSICCOCA".into(), self.models_dir.join("resources/musiccoca").to_string_lossy().into()),
+                ],
+                &[],
+            );
+        }
         if self.service != Service::Sa3 {
             let mut args = vec![
                 "--host".into(),
@@ -447,7 +471,7 @@ impl Config {
                         .to_string_lossy()
                         .into_owned(),
                 ]),
-                Service::Sa3 => unreachable!(),
+                Service::Sa3 | Service::Darius => unreachable!(),
             }
             let mut env = vec![
                 (
@@ -1429,6 +1453,7 @@ pub(crate) fn clean_command_env(command: &mut std::process::Command, launch: &Na
             .any(|prefix| name.starts_with(prefix))
             || name.starts_with("SA3_")
             || name.starts_with("SAT_")
+            || name.starts_with("MRT_")
             || name.starts_with("GGML_")
             || name == "LD_LIBRARY_PATH"
         {

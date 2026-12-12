@@ -12,9 +12,10 @@ pub enum Service {
     Carey,
     Foundation,
     Yuey,
+    Darius,
 }
 impl Service {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Sa3,
         Self::Gary,
         Self::Melodyflow,
@@ -22,6 +23,7 @@ impl Service {
         Self::Carey,
         Self::Foundation,
         Self::Yuey,
+        Self::Darius,
     ];
     pub fn id(self) -> &'static str {
         match self {
@@ -32,6 +34,7 @@ impl Service {
             Self::Carey => "carey",
             Self::Foundation => "foundation",
             Self::Yuey => "yuey",
+            Self::Darius => "darius",
         }
     }
     pub fn parse(id: &str) -> Result<Self, String> {
@@ -41,11 +44,18 @@ impl Service {
             .ok_or_else(|| format!("Unknown service: {id}"))
     }
     pub fn definition(self) -> &'static ServiceDef {
-        manifest::bundled()
+        let bundled = manifest::bundled()
             .services
             .iter()
-            .find(|s| s.id == self.id())
-            .expect("bundled service")
+            .find(|s| s.id == self.id());
+        if self == Self::Darius && bundled.is_none() {
+            static PREVIEW: std::sync::OnceLock<ServiceDef> = std::sync::OnceLock::new();
+            return PREVIEW.get_or_init(|| {
+                serde_json::from_str(include_str!("../darius-preview.json"))
+                    .expect("bundled Darius preview")
+            });
+        }
+        bundled.expect("bundled service")
     }
     pub fn executable(self) -> &'static str {
         &self
@@ -61,6 +71,7 @@ impl Service {
             Self::Gary | Self::Melodyflow => "audiocraft",
             Self::Carey => "acestep",
             Self::Yuey => "yuey",
+            Self::Darius => "darius",
         }
     }
     pub fn probe_id(self) -> &'static str {
@@ -84,6 +95,7 @@ impl Service {
             Self::Foundation => ("foundation-1", "q4_k_m"),
             Self::Carey => ("base", "q4_k_m"),
             Self::Yuey => ("yue2", "q4_k_m"),
+            Self::Darius => ("base", "q4_k_m"),
         }
     }
 }

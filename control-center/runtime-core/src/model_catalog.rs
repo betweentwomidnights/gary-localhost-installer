@@ -133,6 +133,7 @@ pub fn removable_variant_files(
         Service::Sa3 => format!("sa3-native::medium-{tier}"),
         Service::Gary | Service::Carey => format!("{}-native::{model}::{tier}", service.id()),
         Service::Yuey => tier,
+        Service::Darius => format!("darius-native::{model}::{tier}"),
         Service::StableAudio if model != "saos" && model != "arc" => {
             format!("stable-audio-native::{model}::{tier}")
         }
@@ -208,6 +209,7 @@ pub fn service_files(
             format!("carey-native::{model}::{tier}"),
         ],
         Yuey => vec!["shared".into(), tier],
+        Darius => vec!["darius-native::shared".into(), format!("darius-native::{model}::{tier}")],
         Sa3 => return Err("Use the SA3 component encodings".into()),
     };
     let mut files = Vec::new();
@@ -245,6 +247,7 @@ fn catalog(service: Service) -> &'static [CatalogComponent] {
         Service::Foundation => catalog!("../../src-tauri/foundation-models.json"),
         Service::Carey => catalog!("../../src-tauri/carey-models.json"),
         Service::Yuey => catalog!("../yuey-models.json"),
+        Service::Darius => catalog!("../darius-models.json"),
     }
 }
 
