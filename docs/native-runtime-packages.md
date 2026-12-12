@@ -323,6 +323,15 @@ version, never a new file under an old tag. the one exception is rerunning a
 service's workflow to attach assets that are missing, before anything has
 pinned the release.
 
+Darius uses the same pin command for its first release. Run it after the
+Windows x64, Linux x64, and Linux ARM64 checksums have been attached to the tag.
+The script adds Darius to the bundled manifest once all seven installer
+archives have checksums. The Windows standalone archive is a separate download.
+
+```sh
+node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.1.0
+```
+
 ## bringing another service over
 
 for sa3.cpp, audiocraft.cpp and acestep.cpp:
