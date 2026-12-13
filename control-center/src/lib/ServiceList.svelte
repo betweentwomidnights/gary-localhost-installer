@@ -156,7 +156,7 @@
     ["stable-audio", "sa3"].includes(service.id) && service.runtime === "python" && !service.python_retired;
 
   // Services that have downloadable models
-  const servicesWithModels = new Set(["gary", "melodyflow", "stable-audio", "sa3", "carey", "foundation", "yuey"]);
+  const servicesWithModels = new Set(["gary", "melodyflow", "stable-audio", "sa3", "carey", "foundation", "yuey", "darius"]);
 
   // Services sharing a native runtime are listed together under it, where
   // the first of them would have been.

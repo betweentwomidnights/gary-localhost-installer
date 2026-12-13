@@ -4998,6 +4998,28 @@ async fn stop_application_workloads(manager: &ManagerState) {
     manager.lock().await.stop_all();
 }
 
+/// The default height shows the whole service list. On a screen too short for
+/// it, shrink the window to the monitor's work area and center it, so its
+/// bottom edge never opens under the taskbar.
+fn fit_window_to_work_area(window: &tauri::WebviewWindow) {
+    let (Ok(Some(monitor)), Ok(outer), Ok(inner)) =
+        (window.current_monitor(), window.outer_size(), window.inner_size())
+    else {
+        return;
+    };
+    let available = monitor.work_area().size.height;
+    if outer.height <= available {
+        return;
+    }
+    let frame = outer.height.saturating_sub(inner.height);
+    let height = available.saturating_sub(frame);
+    if let Err(error) = window.set_size(tauri::PhysicalSize::new(inner.width, height)) {
+        log::warn!("Could not fit the window to the screen: {error}");
+        return;
+    }
+    let _ = window.center();
+}
+
 async fn quit_application(handle: &tauri::AppHandle, manager: &ManagerState) {
     stop_application_workloads(manager).await;
     handle.exit(0);
@@ -5675,6 +5697,10 @@ pub fn run() {
             }
 
             tray_builder.build(app)?;
+
+            if let Some(window) = app.get_webview_window("main") {
+                fit_window_to_work_area(&window);
+            }
 
             // --- Window close: ask whether to quit or minimize to tray ---
             let close_handle = handle.clone();

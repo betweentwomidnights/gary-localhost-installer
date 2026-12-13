@@ -14,9 +14,10 @@
       {
         "title": "gary4local",
         "width": 1100,
-        "height": 700,
+        "height": 860,
         "minWidth": 900,
         "minHeight": 550,
+        "center": true,
         "resizable": true,
         "fullscreen": false
       }
