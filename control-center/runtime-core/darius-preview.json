@@ -2,7 +2,7 @@
   "id": "darius",
   "displayName": "Darius (Magenta RealTime 3)",
   "description": "Offline and live accompaniment with MRT3",
-  "port": 8765,
+  "port": 8008,
   "runtime": "native",
   "workingDir": "services/darius",
   "native": {
@@ -17,7 +17,7 @@
     "startupGraceSeconds": 15
   },
   "env": {
-    "MRT_PORT": "8765",
+    "MRT_PORT": "8008",
     "MRT_BACKEND": "${NATIVE_BACKEND}",
     "MRT_MODELS_DIR": "${MODELS_DIR}/darius",
     "MRT_CODEC": "${MODELS_DIR}/darius/spectrostream-mrt3-F32.gguf",
