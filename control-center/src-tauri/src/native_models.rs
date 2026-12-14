@@ -30,7 +30,7 @@ pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
 
 pub fn service_catalog(service_id: &str) -> Option<(&'static str, &'static Catalog)> {
     if service_id == "darius" {
-        return Some(("Darius", darius_catalog()));
+        return Some(("darius", darius_catalog()));
     }
     crate::migration::service(service_id).map(|service| (service.target().label(), service.models()))
 }

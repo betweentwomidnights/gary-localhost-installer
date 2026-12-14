@@ -285,7 +285,7 @@ impl Config {
             .find(|s| s.id == self.service.id())
             .and_then(|s| s.native.as_ref())
             .ok_or(if self.service == Service::Darius {
-                "Darius preview setup requires a verified local core and backend archive pair"
+                "darius preview setup requires a verified local core and backend archive pair"
             } else {
                 "The manifest lacks this native service"
             })?;

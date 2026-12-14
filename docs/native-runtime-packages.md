@@ -309,12 +309,12 @@ two overrides, both read from gary4local's environment at launch:
   nothing is installed; gary4local just runs that executable.
   `GARY4LOCAL_NATIVE_BACKEND_<ID>` picks the device, and defaults to auto.
 
-The Windows Darius CUDA smoke test uses the desktop installer to check that
+The Windows darius CUDA smoke test uses the desktop installer to check that
 the engine can load the shared CUDA runtime. Set
-`GARY4LOCAL_ACTIVE_RUNTIME_ROOT` to an isolated directory with the Darius
+`GARY4LOCAL_ACTIVE_RUNTIME_ROOT` to an isolated directory with the darius
 manifest at `services/manifests/services.json` and
 `{"nativeBackends":{"darius":"cuda"}}` in `app_settings.json`. Set
-`GARY4LOCAL_NATIVE_PACKAGE_DIR` to the folder with the Darius core and CUDA
+`GARY4LOCAL_NATIVE_PACKAGE_DIR` to the folder with the darius core and CUDA
 archives, the matching shared CUDA archive, and their `SHA256SUMS` entries.
 Run the opt-in test from the installer checkout.
 
@@ -341,13 +341,14 @@ version, never a new file under an old tag. the one exception is rerunning a
 service's workflow to attach assets that are missing, before anything has
 pinned the release.
 
-Darius uses the same pin command for its first release. Run it after the
-Windows x64, Linux x64, and Linux ARM64 checksums have been attached to the tag.
-The script adds Darius to the bundled manifest once all seven installer
-archives have checksums. The Windows standalone archive is a separate download.
+darius pins like any other service now that it is in the bundled manifest.
+the script rewrites its Windows, Linux and macOS archives from the release's
+`SHA256SUMS`, `SHA256SUMS-linux-x64`, `SHA256SUMS-linux-arm64` and
+`SHA256SUMS-macos`. the macOS archive is Apple Silicon only and needs macOS 14.
+the Windows standalone archive is a separate download and isn't pinned.
 
 ```sh
-node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.2.0
+node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.3.0
 ```
 
 ## bringing another service over

@@ -879,7 +879,7 @@ fn read_local_package_sums(dir: &Path, platform: &str) -> Result<HashMap<String,
         .map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
-/// Make the Darius card available for a developer's verified local runtime pair,
+/// Make the darius card available for a developer's verified local runtime pair,
 /// using the same override as the other desktop runtime installers.
 pub(crate) fn local_darius_preview(dir: &Path, platform: &str) -> Option<crate::manifest::ServiceDef> {
     if !matches!(platform, "windows-x64" | "linux-x64" | "linux-arm64") {
@@ -1173,11 +1173,12 @@ async fn install_inner(
         // resolve_backends only returns published backends.
         let package = &packages.backends[&choice.backend];
         // The macOS universal archive already contains the Metal plugin.
-        let backend_archive = if package.url == packages.core.url && package.sha256 == packages.core.sha256 {
-            None
+        let (backend_archive, backend_sha256) = if package.url == packages.core.url && package.sha256 == packages.core.sha256 {
+            (None, core_source.sha256.clone())
         } else {
             let source = package_source(package, None)?;
-            Some(fetch(
+            let sha256 = source.sha256.clone();
+            (Some(fetch(
                 reporter,
                 &client,
                 &source,
@@ -1185,7 +1186,7 @@ async fn install_inner(
                 2,
                 &format!("Downloading {}'s {} backend (engine-specific plugin)", info.service_id, choice.backend),
                 fetched,
-            ).await?)
+            ).await?), sha256)
         };
         for name in &package.requires {
             let runtime = info.native_runtimes.get(name).ok_or_else(|| {
@@ -1209,9 +1210,11 @@ async fn install_inner(
         let runtimes = package.requires.clone();
 
         reporter.step(3, "Unpacking...").await;
+        // The hashes the archives were checked against: the manifest's, or a
+        // local package folder's SHA256SUMS under GARY4LOCAL_NATIVE_PACKAGE_DIR.
         let stamp = NativeStamp {
-            core_sha256: Some(packages.core.sha256.clone()),
-            backend_sha256: Some(package.sha256.clone()),
+            core_sha256: Some(core_source.sha256.clone()),
+            backend_sha256: Some(backend_sha256),
             version: def.version.clone(),
             platform: platform.to_string(),
             backend: choice.backend.clone(),
@@ -1718,8 +1721,9 @@ mod tests {
     #[test]
     fn darius_preview_requires_a_matching_core_and_vulkan_pair() {
         let dir = temp_dir("darius-preview");
-        let core = "darius-v0.1.0-linux-arm64-core.zip";
-        let vulkan = "darius-v0.1.0-linux-arm64-vulkan.zip";
+        let version = &gary4local_core::service::Service::Darius.definition().native.as_ref().unwrap().version;
+        let core = &format!("darius-{version}-linux-arm64-core.zip");
+        let vulkan = &format!("darius-{version}-linux-arm64-vulkan.zip");
         let digest = "a".repeat(64);
         std::fs::write(dir.join("SHA256SUMS-linux-arm64"), format!("{digest}  {core}\n{digest}  {vulkan}\n")).unwrap();
         std::fs::write(dir.join(core), b"test archive name").unwrap();
@@ -1729,8 +1733,8 @@ mod tests {
         assert_eq!(service.id, "darius");
         assert_eq!(service.env["MRT_MUSICCOCA"], "${MODELS_DIR}/darius/resources/musiccoca");
         let package = &service.native.unwrap().platforms["linux-arm64"];
-        assert_eq!(package.core.url, core);
-        assert_eq!(package.backends["vulkan"].url, vulkan);
+        assert_eq!(&package.core.url, core);
+        assert_eq!(&package.backends["vulkan"].url, vulkan);
         assert!(local_darius_preview(&dir, "windows-x64").is_none());
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -1843,7 +1847,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    #[ignore = "requires local Darius and shared CUDA archives plus an NVIDIA GPU"]
+    #[ignore = "requires local darius and shared CUDA archives plus an NVIDIA GPU"]
     fn installs_darius_cuda_with_the_shared_runtime() {
         let root = crate::storage::active_runtime_root();
         assert!(std::env::var_os("GARY4LOCAL_ACTIVE_RUNTIME_ROOT").is_some(), "set an isolated runtime root");

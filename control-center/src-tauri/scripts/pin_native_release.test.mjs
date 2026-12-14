@@ -144,7 +144,7 @@ function pinDarius(f, missingLinux = false) {
     '--tag', 'v0.1.0', '--manifest', f.manifest, '--sums', sums, '--linux-sums', linuxSums], { encoding: 'utf8' });
 }
 
-test('first Darius release registers verified packages without changing the existing services', () => {
+test('first darius release registers verified packages without changing the existing services', () => {
   const f = fixture();
   try {
     const result = pinDarius(f);
@@ -170,7 +170,7 @@ test('first Darius release registers verified packages without changing the exis
   } finally { fs.rmSync(f.root, { recursive: true }); }
 });
 
-test('first Darius release leaves the manifest intact if an architecture is incomplete', () => {
+test('first darius release leaves the manifest intact if an architecture is incomplete', () => {
   const f = fixture();
   try {
     const before = fs.readFileSync(f.manifest, 'utf8');

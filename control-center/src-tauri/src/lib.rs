@@ -175,7 +175,7 @@ struct Sa3LoudnessSettingsPatch {
     continuation_mask_overlap: Option<String>,
 }
 
-/// How much of a source one Darius render accompanies. Passed to darius-server as
+/// How much of a source one darius render accompanies. Passed to darius-server as
 /// MRT_MAX_SECONDS at launch, so it applies to every client: a longer source is
 /// accompanied up to this many seconds, and gary4juce says so.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -6775,7 +6775,7 @@ fn native_component(
     model_id: &str,
 ) -> Option<(String, &'static str, &'static native_models::Catalog, &'static native_models::CatalogComponent)> {
     if let Some(component) = native_models::darius_catalog().component(model_id) {
-        return Some(("darius".into(), "Darius", native_models::darius_catalog(), component));
+        return Some(("darius".into(), "darius", native_models::darius_catalog(), component));
     }
     manifest::bundled().services.iter().find_map(|service| {
         let (label, catalog) = native_models::service_catalog(&service.id)?;

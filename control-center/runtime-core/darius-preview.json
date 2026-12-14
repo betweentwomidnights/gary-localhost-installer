@@ -1,6 +1,6 @@
 {
   "id": "darius",
-  "displayName": "Darius (Magenta RealTime 3)",
+  "displayName": "darius (magenta realtime 3)",
   "description": "Offline and live accompaniment with MRT3",
   "port": 8008,
   "runtime": "native",
@@ -8,7 +8,7 @@
   "native": {
     "executable": "darius-server.exe",
     "modelsDir": "darius",
-    "version": "v0.2.0"
+    "version": "v0.3.0"
   },
   "healthCheck": {
     "endpoint": "/health",

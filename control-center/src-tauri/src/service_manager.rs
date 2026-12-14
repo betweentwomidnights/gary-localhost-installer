@@ -868,8 +868,11 @@ impl ServiceManager {
                 let native_install = (svc.runtime == ServiceRuntime::Native || self.python_retired(svc))
                     .then(|| self.native_install(svc))
                     .flatten();
+                // A developer build named by GARY4LOCAL_NATIVE_DIR_<ID> (no version)
+                // runs whether or not this platform has a package yet.
+                let dev_build = native_install.as_ref().is_some_and(|install| install.version.is_none());
                 let native_runtime_unavailable = svc.native.as_ref()
-                    .filter(|native| !native.platforms.contains_key(native_runtime::current_platform()))
+                    .filter(|native| !dev_build && !native.platforms.contains_key(native_runtime::current_platform()))
                     .map(|_| {
                         let platform = native_runtime::current_platform();
                         let platform = if platform == "macos-arm64" { "Apple Silicon" } else { platform };
@@ -2460,7 +2463,7 @@ mod tests {
         for service in manager.services.iter_mut().filter(|service| ["gary", "melodyflow"].contains(&service.id.as_str())) {
             service.runtime = ServiceRuntime::Native;
         }
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "stable-audio", "carey", "yuey"]);
+        assert_eq!(manager.outdated_native_runtimes(), ["gary", "stable-audio", "carey", "yuey", "darius"]);
 
         let svc = manager.find_service("gary").unwrap();
         let native = svc.native.clone().unwrap();
@@ -2478,9 +2481,9 @@ mod tests {
             runtimes: vec![],
         };
         std::fs::write(native_dir.join("gary-native.json"), serde_json::to_vec(&stamp(&native.version)).unwrap()).unwrap();
-        assert_eq!(manager.outdated_native_runtimes(), ["stable-audio", "carey", "yuey"]);
+        assert_eq!(manager.outdated_native_runtimes(), ["stable-audio", "carey", "yuey", "darius"]);
         std::fs::write(native_dir.join("gary-native.json"), serde_json::to_vec(&stamp("v0.0.1")).unwrap()).unwrap();
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "stable-audio", "carey", "yuey"]);
+        assert_eq!(manager.outdated_native_runtimes(), ["gary", "stable-audio", "carey", "yuey", "darius"]);
         let svc = manager.find_service("stable-audio").unwrap();
         let native = svc.native.as_ref().unwrap();
         let dir = manager.native_dir(svc);
@@ -2495,10 +2498,10 @@ mod tests {
             assert!(!info.migration_complete && manager.selection(id).is_none());
             assert!(!manager.is_native(id), "model activation is still a separate choice");
         }
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "carey", "yuey"]);
+        assert_eq!(manager.outdated_native_runtimes(), ["gary", "carey", "yuey", "darius"]);
         let carey = manager.services.iter_mut().find(|service| service.id == "carey").unwrap();
         carey.native.as_mut().unwrap().platforms.remove(native_runtime::current_platform());
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "yuey"]);
+        assert_eq!(manager.outdated_native_runtimes(), ["gary", "yuey", "darius"]);
         let carey = manager.get_service_info().into_iter().find(|info| info.id == "carey").unwrap();
         assert!(carey.native_runtime_unavailable.is_some());
         let _ = std::fs::remove_dir_all(&root);

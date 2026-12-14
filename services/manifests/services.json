@@ -803,7 +803,7 @@
     },
     {
       "id": "darius",
-      "displayName": "Darius (Magenta RealTime 3)",
+      "displayName": "darius (magenta realtime 3)",
       "description": "Offline and live accompaniment with MRT3",
       "port": 8008,
       "runtime": "native",
@@ -811,24 +811,39 @@
       "native": {
         "executable": "darius-server.exe",
         "modelsDir": "darius",
-        "version": "v0.2.0",
+        "version": "v0.3.0",
         "platforms": {
+          "macos-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-macos-arm64.zip",
+              "sha256": "d32dcbf887aeab2924bde218affc0f4eab7fb4b7435eaa5b3398ac2ccd4ea3b7"
+            },
+            "backends": {
+              "metal": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-macos-arm64.zip",
+                "sha256": "d32dcbf887aeab2924bde218affc0f4eab7fb4b7435eaa5b3398ac2ccd4ea3b7"
+              }
+            },
+            "prefer": [
+              "metal"
+            ]
+          },
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-windows-x64-core.zip",
-              "sha256": "5a7910b564513b30008de1f15cb74ad0273ad28d0fe1cbff0067209f13209b8d"
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-windows-x64-core.zip",
+              "sha256": "9d500ebc4ff5008b20732af522bd6815fb1187c7989bcd629996aae487777f7d"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-windows-x64-cuda.zip",
-                "sha256": "31287c73f12e38caede8bd4e4c1659efe7767515e7a71a98dbe74273cdc68866",
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-windows-x64-cuda.zip",
+                "sha256": "7885f1556d0417b122a95cd471a49878a33fc2f9f85c521f954fc71815fe2799",
                 "requires": [
                   "cudart-12.8"
                 ]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-windows-x64-vulkan.zip",
-                "sha256": "30ab507d4b7d5ebd1d26b616fd07fce61d800d15102f4a6fc9fc096a31f085a3"
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-windows-x64-vulkan.zip",
+                "sha256": "12b741c19943aa77afe1c4bc2c069e5878c0d4e569519e52559c7be30cdc4f23"
               }
             },
             "prefer": [
@@ -838,13 +853,13 @@
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-x64-core.zip",
-              "sha256": "d5e3194194370415e785eb5962279d19e8a4fa02043dfdec6baa19109a8db92d"
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-x64-core.zip",
+              "sha256": "608b6048ba46e8f97833045fd313435bbfdc490d0d30d8ca4b66ff784b7f4efb"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-x64-vulkan.zip",
-                "sha256": "32f50e081d9aaaa86b66a50bad525ae99090528eb368555349fa459ba857b0c9"
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-x64-vulkan.zip",
+                "sha256": "471ca18ffd7a7c9018b8c0cdbc5835a659d410394da88b5354228afa931e2a96"
               }
             },
             "prefer": [
@@ -853,13 +868,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-arm64-core.zip",
-              "sha256": "1496ffa5f04e2785008fa5fe423db8caeadbc1d7265aa058be29c977c0f38db4"
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-arm64-core.zip",
+              "sha256": "31e25e8f3b02515f3f5d9a1f2c0337ea789a6d0b8abacfd3a25a1e95a197eadc"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-arm64-vulkan.zip",
-                "sha256": "94dca50ee534bfa7188e2e456dba8bec6c51a45995300cbde7c90a40de9d3eaa"
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-arm64-vulkan.zip",
+                "sha256": "f7203439cb42b45265df019dab158e0b29a1c4fce4662b0ee113e706890045ee"
               }
             },
             "prefer": [

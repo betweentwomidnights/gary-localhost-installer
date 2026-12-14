@@ -113,8 +113,8 @@ const target = args.bundle
 if (args.service === 'darius' && !manifest.services.some(({ id }) => id === args.service)) {
   // The preview stays out of the bundled manifest until the first complete release.
   const service = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', 'runtime-core', 'darius-preview.json'), 'utf8'));
-  if (!/^v\d+\.\d+\.\d+$/.test(args.tag)) fail('Darius requires a vX.Y.Z release tag');
-  if (!manifest.nativeRuntimes?.['cudart-12.8']) fail('The Darius CUDA backend requires the cudart-12.8 runtime pin');
+  if (!/^v\d+\.\d+\.\d+$/.test(args.tag)) fail('darius requires a vX.Y.Z release tag');
+  if (!manifest.nativeRuntimes?.['cudart-12.8']) fail('The darius CUDA backend requires the cudart-12.8 runtime pin');
   service.native.version = args.tag;
   service.native.platforms = {};
   for (const platform of ['windows-x64', 'linux-x64', 'linux-arm64']) {

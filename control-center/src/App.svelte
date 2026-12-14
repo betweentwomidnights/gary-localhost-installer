@@ -1020,7 +1020,7 @@
             <!-- ace-server picks XL or 2B per request; the XL and scrag VAE switches are Python Carey's. -->
             <NativeRuntimeBanner
               serviceId="carey"
-              label="Carey"
+              label="carey"
               serviceStatus={selectedService.status}
               nativeBackend={selectedService.native_backend}
               building={selectedService.build_status?.building ?? false}
@@ -1048,7 +1048,7 @@
         {:else if selectedServiceId === "darius" && selectedService}
           <NativeRuntimeBanner
             serviceId="darius"
-            label="Darius"
+            label="darius"
             serviceStatus={selectedService.status}
             nativeBackend={selectedService.native_backend}
             building={selectedService.build_status?.building ?? false}

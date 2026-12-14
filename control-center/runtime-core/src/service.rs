@@ -52,7 +52,7 @@ impl Service {
             static PREVIEW: std::sync::OnceLock<ServiceDef> = std::sync::OnceLock::new();
             return PREVIEW.get_or_init(|| {
                 serde_json::from_str(include_str!("../darius-preview.json"))
-                    .expect("bundled Darius preview")
+                    .expect("bundled darius preview")
             });
         }
         bundled.expect("bundled service")
