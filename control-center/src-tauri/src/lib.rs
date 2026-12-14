@@ -175,6 +175,37 @@ struct Sa3LoudnessSettingsPatch {
     continuation_mask_overlap: Option<String>,
 }
 
+/// How much of a source one Darius render accompanies. Passed to darius-server as
+/// MRT_MAX_SECONDS at launch, so it applies to every client: a longer source is
+/// accompanied up to this many seconds, and gary4juce says so.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct DariusGenerationSettings {
+    #[serde(default = "default_darius_max_seconds")]
+    max_seconds: u32,
+}
+
+impl Default for DariusGenerationSettings {
+    fn default() -> Self {
+        Self { max_seconds: default_darius_max_seconds() }
+    }
+}
+
+/// darius-server's own ceiling, so nothing is cut short unless someone asks for it.
+/// The remote backend holds renders to less, because its GPU is shared.
+fn default_darius_max_seconds() -> u32 {
+    600
+}
+
+const DARIUS_MAX_SECONDS: std::ops::RangeInclusive<u32> = 10..=600;
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DariusGenerationSettingsPatch {
+    #[serde(default)]
+    max_seconds: Option<u32>,
+}
+
 /// What yuey does with instrumental requests that leave these out, and how long
 /// a song it may plan on its own. Passed to the server as YUE2_* env at launch,
 /// so they apply to every client, gary4juce included; a request that sets a
@@ -282,6 +313,8 @@ struct AppSettings {
     #[serde(default)]
     yuey_generation: YueyGenerationSettings,
     #[serde(default)]
+    darius_generation: DariusGenerationSettings,
+    #[serde(default)]
     close_action_on_x: CloseActionOnX,
     #[serde(default = "default_auto_check_updates")]
     auto_check_updates: bool,
@@ -303,6 +336,7 @@ impl Default for AppSettings {
             native_backends: BTreeMap::new(),
             yuey_encoding: String::new(),
             yuey_generation: YueyGenerationSettings::default(),
+            darius_generation: DariusGenerationSettings::default(),
             close_action_on_x: CloseActionOnX::Ask,
             auto_check_updates: default_auto_check_updates(),
             skipped_update_version: None,
@@ -351,6 +385,8 @@ struct AppSettingsPatch {
     yuey_encoding: Option<String>,
     #[serde(default)]
     yuey_generation: Option<YueyGenerationSettingsPatch>,
+    #[serde(default)]
+    darius_generation: Option<DariusGenerationSettingsPatch>,
     #[serde(default)]
     close_action_on_x: Option<CloseActionOnX>,
     #[serde(default)]
@@ -1620,6 +1656,17 @@ fn merge_yuey_generation_settings(
     }
 }
 
+// The panel checks the range first and says so, so clamping only guards a
+// hand-edited settings file.
+fn merge_darius_generation_settings(
+    current: &mut DariusGenerationSettings,
+    patch: DariusGenerationSettingsPatch,
+) {
+    if let Some(seconds) = patch.max_seconds {
+        current.max_seconds = seconds.clamp(*DARIUS_MAX_SECONDS.start(), *DARIUS_MAX_SECONDS.end());
+    }
+}
+
 fn merge_sa3_loudness_settings(current: &mut Sa3LoudnessSettings, patch: Sa3LoudnessSettingsPatch) {
     if let Some(value) = patch.peak_normalize_db {
         current.peak_normalize_db = clean_setting_value(value);
@@ -1698,6 +1745,10 @@ fn merge_app_settings(patch: AppSettingsPatch) -> AppSettings {
 
     if let Some(yuey_generation) = patch.yuey_generation {
         merge_yuey_generation_settings(&mut current.yuey_generation, yuey_generation);
+    }
+
+    if let Some(darius_generation) = patch.darius_generation {
+        merge_darius_generation_settings(&mut current.darius_generation, darius_generation);
     }
 
     if let Some(close_action_on_x) = patch.close_action_on_x {
@@ -5267,6 +5318,44 @@ fn yuey_generation_env_for(settings: &YueyGenerationSettings) -> Vec<(&'static s
         ),
         ("YUE2_NATURAL_MAX_SECONDS", settings.natural_max_seconds.to_string()),
     ]
+}
+
+pub(crate) fn darius_generation_env() -> Vec<(&'static str, String)> {
+    darius_generation_env_for(&read_app_settings().darius_generation)
+}
+
+fn darius_generation_env_for(settings: &DariusGenerationSettings) -> Vec<(&'static str, String)> {
+    vec![("MRT_MAX_SECONDS", settings.max_seconds.to_string())]
+}
+
+#[cfg(test)]
+mod darius_generation_tests {
+    use super::*;
+
+    #[test]
+    fn the_default_is_the_servers_own_ceiling() {
+        assert_eq!(
+            darius_generation_env_for(&DariusGenerationSettings::default()),
+            vec![("MRT_MAX_SECONDS", "600".to_string())]
+        );
+        let settings: AppSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(settings.darius_generation, DariusGenerationSettings::default());
+    }
+
+    #[test]
+    fn a_saved_limit_is_held_to_what_the_server_accepts() {
+        let save = |seconds| {
+            let mut settings = DariusGenerationSettings::default();
+            merge_darius_generation_settings(
+                &mut settings,
+                DariusGenerationSettingsPatch { max_seconds: Some(seconds) },
+            );
+            settings.max_seconds
+        };
+        assert_eq!(save(120), 120);
+        assert_eq!(save(0), 10);
+        assert_eq!(save(5000), 600);
+    }
 }
 
 #[cfg(test)]

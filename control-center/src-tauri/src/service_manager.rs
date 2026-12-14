@@ -544,6 +544,9 @@ impl ServiceManager {
             if let Some(model) = crate::native_models::darius_transformer(&self.repo_root) {
                 launch.env.push(("MRT_MODEL".into(), model.into_os_string()));
             }
+            for (key, value) in crate::darius_generation_env() {
+                launch.env.push((key.into(), value.into()));
+            }
         }
         Ok(launch)
     }
