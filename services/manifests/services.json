@@ -800,6 +800,88 @@
         "YUE2_DEVICE": "${NATIVE_BACKEND}"
       },
       "dependsOn": []
+    },
+    {
+      "id": "darius",
+      "displayName": "Darius (Magenta RealTime 3)",
+      "description": "Offline and live accompaniment with MRT3",
+      "port": 8008,
+      "runtime": "native",
+      "workingDir": "services/darius",
+      "native": {
+        "executable": "darius-server.exe",
+        "modelsDir": "darius",
+        "version": "v0.2.0",
+        "platforms": {
+          "windows-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-windows-x64-core.zip",
+              "sha256": "5a7910b564513b30008de1f15cb74ad0273ad28d0fe1cbff0067209f13209b8d"
+            },
+            "backends": {
+              "cuda": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-windows-x64-cuda.zip",
+                "sha256": "31287c73f12e38caede8bd4e4c1659efe7767515e7a71a98dbe74273cdc68866",
+                "requires": [
+                  "cudart-12.8"
+                ]
+              },
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-windows-x64-vulkan.zip",
+                "sha256": "30ab507d4b7d5ebd1d26b616fd07fce61d800d15102f4a6fc9fc096a31f085a3"
+              }
+            },
+            "prefer": [
+              "cuda",
+              "vulkan"
+            ]
+          },
+          "linux-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-x64-core.zip",
+              "sha256": "d5e3194194370415e785eb5962279d19e8a4fa02043dfdec6baa19109a8db92d"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-x64-vulkan.zip",
+                "sha256": "32f50e081d9aaaa86b66a50bad525ae99090528eb368555349fa459ba857b0c9"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          },
+          "linux-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-arm64-core.zip",
+              "sha256": "1496ffa5f04e2785008fa5fe423db8caeadbc1d7265aa058be29c977c0f38db4"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.2.0/darius-v0.2.0-linux-arm64-vulkan.zip",
+                "sha256": "94dca50ee534bfa7188e2e456dba8bec6c51a45995300cbde7c90a40de9d3eaa"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          }
+        }
+      },
+      "healthCheck": {
+        "endpoint": "/health",
+        "intervalSeconds": 15,
+        "timeoutSeconds": 5,
+        "startupGraceSeconds": 15
+      },
+      "env": {
+        "MRT_PORT": "8008",
+        "MRT_BACKEND": "${NATIVE_BACKEND}",
+        "MRT_MODELS_DIR": "${MODELS_DIR}/darius",
+        "MRT_CODEC": "${MODELS_DIR}/darius/spectrostream-mrt3-F32.gguf",
+        "MRT_MUSICCOCA": "${MODELS_DIR}/darius/resources/musiccoca"
+      },
+      "dependsOn": []
     }
   ],
   "nativeRuntimes": {

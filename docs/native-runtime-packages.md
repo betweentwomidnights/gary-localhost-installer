@@ -347,7 +347,7 @@ The script adds Darius to the bundled manifest once all seven installer
 archives have checksums. The Windows standalone archive is a separate download.
 
 ```sh
-node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.1.0
+node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.2.0
 ```
 
 ## bringing another service over
