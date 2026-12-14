@@ -56,6 +56,16 @@
   let removingModelId: string | null = $state(null);
   let modelActionError: string | null = $state(null);
   let modelActionMessage: string | null = $state(null);
+  // A download refused because another one was running: the refusal stops
+  // applying once nothing is downloading, so it goes away then.
+  let errorClearsWhenIdle = $state(false);
+  const anyDownloading = () => models.some((model) => model.status === "downloading");
+  $effect(() => {
+    if (errorClearsWhenIdle && !anyDownloading()) {
+      modelActionError = null;
+      errorClearsWhenIdle = false;
+    }
+  });
 
   // Jerry finetune state
   let finetuneRepo: string = $state("thepatch/jerry_grunge");
@@ -112,6 +122,7 @@
   async function startDownload(modelId: string) {
     modelActionError = null;
     modelActionMessage = null;
+    errorClearsWhenIdle = false;
     try {
       await invoke("download_model", { modelId, serviceId });
       await loadModels();
@@ -119,6 +130,7 @@
     } catch (e) {
       console.error("Download failed:", e);
       modelActionError = e instanceof Error ? e.message : String(e);
+      errorClearsWhenIdle = anyDownloading();
     }
   }
 
@@ -140,13 +152,14 @@
   }
 
   const serviceOwnerLabel: Record<string, string> = {
-    carey: "Carey",
-    melodyflow: "Terry",
-    gary: "Gary",
-    "stable-audio": "Jerry",
-    sa3: "SA3",
+    carey: "carey",
+    melodyflow: "terry",
+    gary: "gary",
+    "stable-audio": "jerry",
+    sa3: "sa3",
     foundation: "Foundation-1",
     yuey: "yuey",
+    darius: "darius",
   };
 
   function canRemoveModel(model: ModelEntry): boolean {
@@ -310,6 +323,7 @@
     serviceId === "carey" ? "carey (ace-step)" :
     serviceId === "foundation" ? "foundation-1" :
     serviceId === "yuey" ? "yuey (yue2)" :
+    serviceId === "darius" ? "darius (magenta realtime 3)" :
     serviceId
   );
 
@@ -904,7 +918,7 @@
               <div class="model-row" class:downloaded={model.status === "downloaded"} class:downloading={model.status === "downloading"}>
                 <div class="model-info">
                   <span class="model-name">{model.display_name}</span>
-                  <span class="model-path">{model.id}</span>
+                  <span class="model-path">{serviceId === "darius" ? model.group : model.id}</span>
                   {#if model.status === "downloaded" && model.downloaded_bytes}
                     <span class="model-size">{formatBytes(model.downloaded_bytes)} on disk</span>
                   {/if}

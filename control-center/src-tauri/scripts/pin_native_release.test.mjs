@@ -129,3 +129,54 @@ test('incomplete release hashes leave the manifest intact', () => {
     assert.equal(fs.readFileSync(f.manifest, 'utf8'), before);
   } finally { fs.rmSync(f.root, { recursive: true }); }
 });
+
+function pinDarius(f, missingLinux = false) {
+  const sums = path.join(f.root, 'SHA256SUMS');
+  const linuxSums = path.join(f.root, 'SHA256SUMS-linux');
+  fs.writeFileSync(sums, ['core', 'cuda', 'vulkan', 'standalone'].map((part, i) =>
+    `${String(i + 1).repeat(64)}  darius-v0.1.0-windows-x64-${part}.zip\n`).join(''));
+  const linuxFiles = ['linux-x64', 'linux-arm64'].flatMap((platform) =>
+    ['core', 'vulkan'].map((part) => `darius-v0.1.0-${platform}-${part}.zip`));
+  if (missingLinux) linuxFiles.pop();
+  fs.writeFileSync(linuxSums, linuxFiles.map((file, i) =>
+    `${String(i + 5).repeat(64)}  ${file}\n`).join(''));
+  return spawnSync(process.execPath, [script, '--service', 'darius', '--repo', 'betweentwomidnights/mrt.cpp',
+    '--tag', 'v0.1.0', '--manifest', f.manifest, '--sums', sums, '--linux-sums', linuxSums], { encoding: 'utf8' });
+}
+
+test('first darius release registers verified packages without changing the existing services', () => {
+  const f = fixture();
+  try {
+    const result = pinDarius(f);
+    assert.equal(result.status, 0, result.stderr);
+    const { services, ...otherSections } = JSON.parse(fs.readFileSync(f.manifest, 'utf8'));
+    const { services: oldServices, ...oldSections } = f.source;
+    assert.deepEqual(services.slice(0, -1), oldServices);
+    assert.deepEqual(otherSections, oldSections);
+    const darius = services.at(-1);
+    assert.equal(darius.id, 'darius');
+    assert.equal(darius.native.executable, 'darius-server.exe');
+    assert.equal(darius.env.MRT_MODELS_DIR, '${MODELS_DIR}/darius');
+    const platforms = darius.native.platforms;
+    assert.equal(platforms['windows-x64'].core.sha256, '1'.repeat(64));
+    assert.deepEqual(platforms['windows-x64'].backends.cuda.requires, ['cudart-12.8']);
+    assert.deepEqual(platforms['windows-x64'].prefer, ['cuda', 'vulkan']);
+    assert.equal(platforms['linux-x64'].backends.vulkan.sha256, '6'.repeat(64));
+    assert.equal(platforms['linux-arm64'].backends.vulkan.sha256, '8'.repeat(64));
+    assert.match(platforms['linux-arm64'].core.url, /mrt\.cpp\/releases\/download\/v0\.1\.0\/darius-v0\.1\.0-linux-arm64-core\.zip$/);
+    const before = fs.readFileSync(f.manifest, 'utf8');
+    assert.equal(pinDarius(f).status, 0);
+    assert.equal(fs.readFileSync(f.manifest, 'utf8'), before);
+  } finally { fs.rmSync(f.root, { recursive: true }); }
+});
+
+test('first darius release leaves the manifest intact if an architecture is incomplete', () => {
+  const f = fixture();
+  try {
+    const before = fs.readFileSync(f.manifest, 'utf8');
+    const result = pinDarius(f, true);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /no darius-v0\.1\.0-linux-arm64-vulkan\.zip/);
+    assert.equal(fs.readFileSync(f.manifest, 'utf8'), before);
+  } finally { fs.rmSync(f.root, { recursive: true }); }
+});

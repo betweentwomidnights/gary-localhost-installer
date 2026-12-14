@@ -800,6 +800,103 @@
         "YUE2_DEVICE": "${NATIVE_BACKEND}"
       },
       "dependsOn": []
+    },
+    {
+      "id": "darius",
+      "displayName": "darius (magenta realtime 3)",
+      "description": "Offline and live accompaniment with MRT3",
+      "port": 8008,
+      "runtime": "native",
+      "workingDir": "services/darius",
+      "native": {
+        "executable": "darius-server.exe",
+        "modelsDir": "darius",
+        "version": "v0.3.0",
+        "platforms": {
+          "macos-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-macos-arm64.zip",
+              "sha256": "d32dcbf887aeab2924bde218affc0f4eab7fb4b7435eaa5b3398ac2ccd4ea3b7"
+            },
+            "backends": {
+              "metal": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-macos-arm64.zip",
+                "sha256": "d32dcbf887aeab2924bde218affc0f4eab7fb4b7435eaa5b3398ac2ccd4ea3b7"
+              }
+            },
+            "prefer": [
+              "metal"
+            ]
+          },
+          "windows-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-windows-x64-core.zip",
+              "sha256": "9d500ebc4ff5008b20732af522bd6815fb1187c7989bcd629996aae487777f7d"
+            },
+            "backends": {
+              "cuda": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-windows-x64-cuda.zip",
+                "sha256": "7885f1556d0417b122a95cd471a49878a33fc2f9f85c521f954fc71815fe2799",
+                "requires": [
+                  "cudart-12.8"
+                ]
+              },
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-windows-x64-vulkan.zip",
+                "sha256": "12b741c19943aa77afe1c4bc2c069e5878c0d4e569519e52559c7be30cdc4f23"
+              }
+            },
+            "prefer": [
+              "cuda",
+              "vulkan"
+            ]
+          },
+          "linux-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-x64-core.zip",
+              "sha256": "608b6048ba46e8f97833045fd313435bbfdc490d0d30d8ca4b66ff784b7f4efb"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-x64-vulkan.zip",
+                "sha256": "471ca18ffd7a7c9018b8c0cdbc5835a659d410394da88b5354228afa931e2a96"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          },
+          "linux-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-arm64-core.zip",
+              "sha256": "31e25e8f3b02515f3f5d9a1f2c0337ea789a6d0b8abacfd3a25a1e95a197eadc"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/mrt.cpp/releases/download/v0.3.0/darius-v0.3.0-linux-arm64-vulkan.zip",
+                "sha256": "f7203439cb42b45265df019dab158e0b29a1c4fce4662b0ee113e706890045ee"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          }
+        }
+      },
+      "healthCheck": {
+        "endpoint": "/health",
+        "intervalSeconds": 15,
+        "timeoutSeconds": 5,
+        "startupGraceSeconds": 15
+      },
+      "env": {
+        "MRT_PORT": "8008",
+        "MRT_BACKEND": "${NATIVE_BACKEND}",
+        "MRT_MODELS_DIR": "${MODELS_DIR}/darius",
+        "MRT_CODEC": "${MODELS_DIR}/darius/spectrostream-mrt3-F32.gguf",
+        "MRT_MUSICCOCA": "${MODELS_DIR}/darius/resources/musiccoca"
+      },
+      "dependsOn": []
     }
   ],
   "nativeRuntimes": {

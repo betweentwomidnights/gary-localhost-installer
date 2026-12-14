@@ -38,6 +38,11 @@ distribution or validation target; CPU libraries are there to support GPU
 pipelines.
 The headless installer verifies the same manifest pins and probes before activation. Local archives can be used for development.
 
+On Windows, a headless profile whose runtime executable would exceed the
+launch path limit uses a shorter folder name derived from both package hashes.
+An affected profile can use `gary install` again with its existing package
+cache and model settings.
+
 
 - **each service repo** builds and publishes its own packages from a GitHub
   release: `ci/package-windows.ps1` does the building and
@@ -304,6 +309,19 @@ two overrides, both read from gary4local's environment at launch:
   nothing is installed; gary4local just runs that executable.
   `GARY4LOCAL_NATIVE_BACKEND_<ID>` picks the device, and defaults to auto.
 
+The Windows darius CUDA smoke test uses the desktop installer to check that
+the engine can load the shared CUDA runtime. Set
+`GARY4LOCAL_ACTIVE_RUNTIME_ROOT` to an isolated directory with the darius
+manifest at `services/manifests/services.json` and
+`{"nativeBackends":{"darius":"cuda"}}` in `app_settings.json`. Set
+`GARY4LOCAL_NATIVE_PACKAGE_DIR` to the folder with the darius core and CUDA
+archives, the matching shared CUDA archive, and their `SHA256SUMS` entries.
+Run the opt-in test from the installer checkout.
+
+```sh
+cargo test --manifest-path control-center/src-tauri/Cargo.toml --lib installs_darius_cuda_with_the_shared_runtime -- --ignored --nocapture
+```
+
 ## releasing, end to end
 
 1. **the service.** cut and publish its release by its own checklist (yuey's is
@@ -322,6 +340,16 @@ once gary4local pins a release, its assets don't change. a fix is a new patch
 version, never a new file under an old tag. the one exception is rerunning a
 service's workflow to attach assets that are missing, before anything has
 pinned the release.
+
+darius pins like any other service now that it is in the bundled manifest.
+the script rewrites its Windows, Linux and macOS archives from the release's
+`SHA256SUMS`, `SHA256SUMS-linux-x64`, `SHA256SUMS-linux-arm64` and
+`SHA256SUMS-macos`. the macOS archive is Apple Silicon only and needs macOS 14.
+the Windows standalone archive is a separate download and isn't pinned.
+
+```sh
+node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.3.0
+```
 
 ## bringing another service over
 

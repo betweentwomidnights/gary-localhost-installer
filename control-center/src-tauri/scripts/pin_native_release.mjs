@@ -6,6 +6,8 @@
 //   node control-center/src-tauri/scripts/pin_native_release.mjs \
 //     --service yuey --repo betweentwomidnights/yuey.cpp --tag v0.2.1 [--sums path/to/SHA256SUMS]
 //   node control-center/src-tauri/scripts/pin_native_release.mjs \
+//     --service darius --repo betweentwomidnights/mrt.cpp --tag v0.1.0
+//   node control-center/src-tauri/scripts/pin_native_release.mjs \
 //     --runtime cudart-12.8 --repo betweentwomidnights/gary-localhost-installer --tag runtime-cudart-12.8.1
 //   node control-center/src-tauri/scripts/pin_native_release.mjs \
 //     --bundle sa3 --repo betweentwomidnights/sa3.cpp --tag v0.1.1
@@ -103,17 +105,58 @@ if (args.runtime) {
 }
 
 const manifest = JSON.parse(text);
+const releasePrefix = `https://github.com/${args.repo}/releases/download/`;
 const target = args.bundle
   ? manifest.nativeBundles?.[args.bundle]
   : manifest.services.find((entry) => entry.id === args.service)?.native;
+
+if (args.service === 'darius' && !manifest.services.some(({ id }) => id === args.service)) {
+  // The preview stays out of the bundled manifest until the first complete release.
+  const service = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', 'runtime-core', 'darius-preview.json'), 'utf8'));
+  if (!/^v\d+\.\d+\.\d+$/.test(args.tag)) fail('darius requires a vX.Y.Z release tag');
+  if (!manifest.nativeRuntimes?.['cudart-12.8']) fail('The darius CUDA backend requires the cudart-12.8 runtime pin');
+  service.native.version = args.tag;
+  service.native.platforms = {};
+  for (const platform of ['windows-x64', 'linux-x64', 'linux-arm64']) {
+    const backends = platform === 'windows-x64' ? ['cuda', 'vulkan'] : ['vulkan'];
+    const checksums = platform === 'windows-x64' ? sums : linuxSums;
+    const archive = (kind) => {
+      const file = `darius-${args.tag}-${platform}-${kind}.zip`;
+      const sha256 = checksums.get(file);
+      if (!sha256) fail(`the ${args.tag} SHA256SUMS has no ${file}`);
+      const pkg = { url: `${releasePrefix}${args.tag}/${file}`, sha256 };
+      if (kind === 'cuda') pkg.requires = ['cudart-12.8'];
+      return pkg;
+    };
+    service.native.platforms[platform] = {
+      core: archive('core'),
+      backends: Object.fromEntries(backends.map((backend) => [backend, archive(backend)])),
+      prefer: backends,
+    };
+  }
+  // Keep other services' formatting and checksums as they were.
+  const list = /^([ \t]*)"services"[ \t]*:[ \t]*\[/m.exec(text);
+  if (!list) fail('could not find the services array');
+  const lineEnding = text.includes('\r\n') ? '\r\n' : '\n';
+  const indent = `${list[1]}  `;
+  const addition = JSON.stringify(service, null, 2).split('\n').map((line) => indent + line).join(lineEnding);
+  const [, end] = containerRange(text, list.index, '[', ']');
+  const at = text.slice(0, end - 1).trimEnd().length;
+  const updated = text.slice(0, at) + (manifest.services.length ? ',' : '') + lineEnding + addition + text.slice(at);
+  JSON.parse(updated);
+  fs.writeFileSync(manifestPath, updated);
+  console.log(`[pin-native] darius ${args.tag}: pinned Windows x64, Linux x64 and Linux ARM64 packages`);
+  process.exit(0);
+}
+
 if (!target) fail(`${args.bundle ?? args.service} has no native package definition in ${manifestPath}`);
 if (target.bundle) fail(`pin the shared package with --bundle ${target.bundle}`);
 const oldTag = target.version;
 
 // Work within the selected definition. Another service may pin a different
 // version of the same repository; it must not change as a side effect.
-function objectRange(source, at) {
-  const start = source.indexOf('{', at);
+function containerRange(source, at, open = '{', close = '}') {
+  const start = source.indexOf(open, at);
   let depth = 0;
   let quoted = false;
   let escaped = false;
@@ -124,8 +167,8 @@ function objectRange(source, at) {
       else if (character === '\\') escaped = true;
       else if (character === '"') quoted = false;
     } else if (character === '"') quoted = true;
-    else if (character === '{') depth++;
-    else if (character === '}' && --depth === 0) return [start, i + 1];
+    else if (character === open) depth++;
+    else if (character === close && --depth === 0) return [start, i + 1];
   }
   fail('could not locate the selected package definition');
 }
@@ -136,7 +179,7 @@ function namedObject(source, name, from = 0) {
   match.lastIndex = from;
   const found = match.exec(source);
   if (!found) fail(`could not find ${name}'s package definition`);
-  return objectRange(source, found.index);
+  return containerRange(source, found.index);
 }
 let range;
 if (args.bundle) {
@@ -150,7 +193,6 @@ if (args.bundle) {
 }
 const definition = text.slice(...range);
 
-const releasePrefix = `https://github.com/${args.repo}/releases/download/`;
 let pinned = 0;
 let updated = definition.replace(
   /("url":\s*")([^"]+)(",\s*"sha256":\s*")([^"]*)(")/g,

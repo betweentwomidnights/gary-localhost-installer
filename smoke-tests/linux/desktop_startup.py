@@ -7,7 +7,10 @@ import re
 import subprocess
 import time
 
-root = Path(__file__).resolve().parents[2] / 'control-center/src-tauri/target/desktop-linux'
+repo = Path(__file__).resolve().parents[2]
+root = repo / 'control-center/src-tauri/target/desktop-linux'
+# Every service the app ships with, so a new one needs no change here.
+expected_services = len(json.loads((repo / 'services/manifests/services.json').read_text())['services'])
 profile = root / 'startup-data'
 assert not profile.exists()
 evidence = root / 'STARTUP.log'
@@ -42,8 +45,8 @@ with evidence.open('w') as log:
         colors = int(subprocess.check_output(['identify', '-format', '%k', str(screenshot)], text=True))
         assert colors > 32, f'Blank or unrendered desktop: only {colors} colors'
         data = json.loads(manifest.read_text())
-        assert len(data['services']) == 7
-        result = {'installed_package_started': True, 'services_seeded': 7,
+        assert len(data['services']) == expected_services, len(data['services'])
+        result = {'installed_package_started': True, 'services_seeded': expected_services,
                   'rendered_ui_screenshot': 'STARTUP.png', 'rendered_colors': colors,
                   'runtime_root': str(profile / 'data'), 'engine_started': False,
                   'display': 'Xvfb software rendering; hardware GUI validation remains manual'}

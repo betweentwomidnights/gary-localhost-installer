@@ -284,7 +284,11 @@ impl Config {
             .iter()
             .find(|s| s.id == self.service.id())
             .and_then(|s| s.native.as_ref())
-            .ok_or("The manifest lacks this native service")?;
+            .ok_or(if self.service == Service::Darius {
+                "darius preview setup requires a verified local core and backend archive pair"
+            } else {
+                "The manifest lacks this native service"
+            })?;
         let platform = runtime::current_platform();
         let packages = native
             .platforms
@@ -374,6 +378,9 @@ impl Config {
         if self.public_port == 0 {
             return Err("Use a nonzero public loopback port".into());
         }
+        if self.service == Service::Darius {
+            self.model_files()?;
+        }
         if !(self.device.starts_with("CUDA") || self.device.starts_with("Vulkan"))
             || self.threads == 0
             || self.threads > 256
@@ -396,12 +403,27 @@ impl Config {
         }
     }
     pub(crate) fn installed_dir(&self) -> PathBuf {
-        self.runtime_root.join("runtimes").join(format!(
-            "{}-{}-{}",
-            self.service.package(),
-            self.core.sha256.to_ascii_lowercase(),
-            self.backend.sha256.to_ascii_lowercase()
-        ))
+        let package = self.service.package();
+        let core = self.core.sha256.to_ascii_lowercase();
+        let backend = self.backend.sha256.to_ascii_lowercase();
+        let runtimes = self.runtime_root.join("runtimes");
+        let directory = runtimes.join(format!("{package}-{core}-{backend}"));
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStrExt;
+            const MAX_PATH: usize = 260;
+            // Keep all members of a shared bundle on the same runtime path.
+            let executable_len = Service::ALL.into_iter()
+                .filter(|service| service.package() == package)
+                .map(|service| service.executable().encode_utf16().count())
+                .max()
+                .unwrap_or(0);
+            if directory.as_os_str().encode_wide().count() + 1 + executable_len >= MAX_PATH {
+                let digest = Sha256::digest(format!("{core}:{backend}").as_bytes());
+                return runtimes.join(format!("{package}-{digest:x}"));
+            }
+        }
+        directory
     }
     pub(crate) fn launch(&self, directory: PathBuf, native_port: u16) -> NativeLaunch {
         let install = NativeInstall {
@@ -411,6 +433,23 @@ impl Config {
             version: None,
             fallback_reason: None,
         };
+        if self.service == Service::Darius {
+            let model = format!("magenta-realtime-3-base-{}.gguf", self.encoding.to_ascii_uppercase());
+            return NativeLaunch::new(
+                &self.runtime_root,
+                self.service.executable(),
+                &install,
+                Vec::new(),
+                vec![
+                    ("MRT_PORT".into(), native_port.to_string()),
+                    ("MRT_BACKEND".into(), self.device.clone()),
+                    ("MRT_MODELS_DIR".into(), self.models_dir.to_string_lossy().into()),
+                    ("MRT_MODEL".into(), self.models_dir.join(model).to_string_lossy().into()),
+                    ("MRT_MUSICCOCA".into(), self.models_dir.join("resources/musiccoca").to_string_lossy().into()),
+                ],
+                &[],
+            );
+        }
         if self.service != Service::Sa3 {
             let mut args = vec![
                 "--host".into(),
@@ -447,7 +486,7 @@ impl Config {
                         .to_string_lossy()
                         .into_owned(),
                 ]),
-                Service::Sa3 => unreachable!(),
+                Service::Sa3 | Service::Darius => unreachable!(),
             }
             let mut env = vec![
                 (
@@ -581,6 +620,30 @@ mod tests {
             expected_version: None,
         }
     }
+    #[cfg(windows)]
+    #[test]
+    fn headless_runtime_compacts_long_windows_paths_without_aliasing_packages() {
+        use std::os::windows::ffi::OsStrExt;
+
+        let root = PathBuf::from(r"C:\gary4local");
+        let mut config = config(root.clone());
+        config.service = Service::Darius;
+        let legacy = format!("darius-{}-{}", "a".repeat(64), "b".repeat(64));
+        assert_eq!(config.installed_dir(), root.join("runtimes").join(&legacy));
+
+        config.runtime_root = root.join("x".repeat(88));
+        let runtimes = config.runtime_root.join("runtimes");
+        let old_executable = runtimes.join(&legacy).join(config.service.executable());
+        assert!(old_executable.as_os_str().encode_wide().count() >= 260);
+        let compact = config.installed_dir();
+        assert_eq!(compact.parent(), Some(runtimes.as_path()));
+        assert!(compact.join(config.service.executable()).as_os_str().encode_wide().count() < 260);
+        config.core.sha256 = "A".repeat(64);
+        assert_eq!(config.installed_dir(), compact);
+        config.backend.sha256 = "c".repeat(64);
+        assert_ne!(config.installed_dir(), compact);
+    }
+
     #[test]
     fn yuey_launches_with_desktops_natural_length_ceiling() {
         let root = std::env::temp_dir().join(format!("gary-headless-{}", serial()));
@@ -1429,6 +1492,7 @@ pub(crate) fn clean_command_env(command: &mut std::process::Command, launch: &Na
             .any(|prefix| name.starts_with(prefix))
             || name.starts_with("SA3_")
             || name.starts_with("SAT_")
+            || name.starts_with("MRT_")
             || name.starts_with("GGML_")
             || name == "LD_LIBRARY_PATH"
         {

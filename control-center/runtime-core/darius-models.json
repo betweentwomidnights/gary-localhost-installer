@@ -1,0 +1,72 @@
+[
+  {
+    "id": "darius-native::shared",
+    "label": "SpectroStream and MusicCoCa",
+    "description": "Required codec and text style resources shared by both MRT3 tiers",
+    "files": [
+      {
+        "repo": "thepatch/Magenta-RealTime-3-GGUF",
+        "revision": "c9924b9df4d30ead750c178499b590736fa69891",
+        "filename": "spectrostream-mrt3-F32.gguf",
+        "sha256": "0b50429710294f3340f9e97c4322e1a750d3dc779fc15ecf0154227fe85aa088",
+        "bytes": 246862816
+      },
+      {
+        "repo": "google/magenta-realtime-3",
+        "revision": "d432ee581d834114ee99e1b11cca1b1d91f5b61b",
+        "filename": "resources/musiccoca/spm.model",
+        "sha256": "ff325a99b61ba5726cf6437cde6eefbb633dbaa363a684f7a97ed99b55202cca",
+        "bytes": 517448
+      },
+      {
+        "repo": "google/magenta-realtime-3",
+        "revision": "d432ee581d834114ee99e1b11cca1b1d91f5b61b",
+        "filename": "resources/musiccoca/text_encoder.tflite",
+        "sha256": "e1222e3418cbe8cc2623939571bae8e9ab6f0d511404b0d83da69f4e6e11b272",
+        "bytes": 418674324
+      },
+      {
+        "repo": "google/magenta-realtime-3",
+        "revision": "d432ee581d834114ee99e1b11cca1b1d91f5b61b",
+        "filename": "resources/musiccoca/mapper.tflite",
+        "sha256": "2f9743cc8f121a588b69c7f4d79a2a4111ce81864cbde8830054cd5e97f3d717",
+        "bytes": 86166664
+      },
+      {
+        "repo": "google/magenta-realtime-3",
+        "revision": "d432ee581d834114ee99e1b11cca1b1d91f5b61b",
+        "filename": "resources/musiccoca/pretrained_vector_quantizer.tflite",
+        "sha256": "7a8a19e2119ad405818eae84a331a970f1a582b3389d4bfd27814f75b455a444",
+        "bytes": 72422108
+      }
+    ]
+  },
+  {
+    "id": "darius-native::base::Q4_K_M",
+    "label": "MRT3 Q4_K_M",
+    "description": "Default accompaniment transformer",
+    "files": [
+      {
+        "repo": "thepatch/Magenta-RealTime-3-GGUF",
+        "revision": "c9924b9df4d30ead750c178499b590736fa69891",
+        "filename": "magenta-realtime-3-base-Q4_K_M.gguf",
+        "sha256": "9763ff83cb0dc56fe204fa95ffa0cc9207cb6edff71490ac45d664abb52a32c0",
+        "bytes": 1769569984
+      }
+    ]
+  },
+  {
+    "id": "darius-native::base::Q8_0",
+    "label": "MRT3 Q8_0",
+    "description": "Optional higher-precision accompaniment transformer",
+    "files": [
+      {
+        "repo": "thepatch/Magenta-RealTime-3-GGUF",
+        "revision": "c9924b9df4d30ead750c178499b590736fa69891",
+        "filename": "magenta-realtime-3-base-Q8_0.gguf",
+        "sha256": "b55b57cba8b8302d884b2038a3badef439814e2689782977eb274ba08d9c7c2b",
+        "bytes": 2667577024
+      }
+    ]
+  }
+]

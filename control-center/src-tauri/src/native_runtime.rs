@@ -847,9 +847,7 @@ fn package_source(package: &NativePackage, runtime: Option<&str>) -> Result<Pack
         .to_string();
 
     if let Some(dir) = std::env::var_os("GARY4LOCAL_NATIVE_PACKAGE_DIR").map(PathBuf::from) {
-        let sums = std::fs::read_to_string(dir.join("SHA256SUMS"))
-            .map(|raw| parse_sha256sums(&raw))
-            .map_err(|error| format!("cannot read {}\\SHA256SUMS: {error}", dir.display()))?;
+        let sums = read_local_package_sums(&dir, current_platform())?;
         let (name, sha256) = local_entry(&sums, &file_name, runtime)
             .ok_or_else(|| format!("{} has no entry for {file_name}", dir.display()))?;
         return Ok(PackageSource {
@@ -871,6 +869,42 @@ fn package_source(package: &NativePackage, runtime: Option<&str>) -> Result<Pack
         file_name,
         local: None,
     })
+}
+
+fn read_local_package_sums(dir: &Path, platform: &str) -> Result<HashMap<String, String>, String> {
+    let specific = dir.join(format!("SHA256SUMS-{platform}"));
+    let path = if specific.is_file() { specific } else { dir.join("SHA256SUMS") };
+    std::fs::read_to_string(&path)
+        .map(|raw| parse_sha256sums(&raw))
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))
+}
+
+/// Make the darius card available for a developer's verified local runtime pair,
+/// using the same override as the other desktop runtime installers.
+pub(crate) fn local_darius_preview(dir: &Path, platform: &str) -> Option<crate::manifest::ServiceDef> {
+    if !matches!(platform, "windows-x64" | "linux-x64" | "linux-arm64") {
+        return None;
+    }
+    let mut service = gary4local_core::service::Service::Darius.definition().clone();
+    let native = service.native.as_mut()?;
+    let sums = read_local_package_sums(dir, platform).ok()?;
+    let file = |suffix| {
+        let name = format!("darius-{}-{platform}-{suffix}.zip", native.version);
+        let sha256 = sums.get(&name)?.clone();
+        (is_sha256(&sha256) && dir.join(&name).is_file()).then_some(NativePackage {
+            url: name,
+            sha256,
+            requires: Vec::new(),
+        })
+    };
+    let core = file("core")?;
+    let vulkan = file("vulkan")?;
+    native.platforms.insert(platform.to_string(), crate::manifest::NativePlatform {
+        core,
+        backends: HashMap::from([("vulkan".into(), vulkan)]),
+        prefer: vec!["vulkan".into()],
+    });
+    Some(service)
 }
 
 async fn fetch(
@@ -1139,11 +1173,12 @@ async fn install_inner(
         // resolve_backends only returns published backends.
         let package = &packages.backends[&choice.backend];
         // The macOS universal archive already contains the Metal plugin.
-        let backend_archive = if package.url == packages.core.url && package.sha256 == packages.core.sha256 {
-            None
+        let (backend_archive, backend_sha256) = if package.url == packages.core.url && package.sha256 == packages.core.sha256 {
+            (None, core_source.sha256.clone())
         } else {
             let source = package_source(package, None)?;
-            Some(fetch(
+            let sha256 = source.sha256.clone();
+            (Some(fetch(
                 reporter,
                 &client,
                 &source,
@@ -1151,7 +1186,7 @@ async fn install_inner(
                 2,
                 &format!("Downloading {}'s {} backend (engine-specific plugin)", info.service_id, choice.backend),
                 fetched,
-            ).await?)
+            ).await?), sha256)
         };
         for name in &package.requires {
             let runtime = info.native_runtimes.get(name).ok_or_else(|| {
@@ -1175,9 +1210,11 @@ async fn install_inner(
         let runtimes = package.requires.clone();
 
         reporter.step(3, "Unpacking...").await;
+        // The hashes the archives were checked against: the manifest's, or a
+        // local package folder's SHA256SUMS under GARY4LOCAL_NATIVE_PACKAGE_DIR.
         let stamp = NativeStamp {
-            core_sha256: Some(packages.core.sha256.clone()),
-            backend_sha256: Some(package.sha256.clone()),
+            core_sha256: Some(core_source.sha256.clone()),
+            backend_sha256: Some(backend_sha256),
             version: def.version.clone(),
             platform: platform.to_string(),
             backend: choice.backend.clone(),
@@ -1682,6 +1719,27 @@ mod tests {
     }
 
     #[test]
+    fn darius_preview_requires_a_matching_core_and_vulkan_pair() {
+        let dir = temp_dir("darius-preview");
+        let version = &gary4local_core::service::Service::Darius.definition().native.as_ref().unwrap().version;
+        let core = &format!("darius-{version}-linux-arm64-core.zip");
+        let vulkan = &format!("darius-{version}-linux-arm64-vulkan.zip");
+        let digest = "a".repeat(64);
+        std::fs::write(dir.join("SHA256SUMS-linux-arm64"), format!("{digest}  {core}\n{digest}  {vulkan}\n")).unwrap();
+        std::fs::write(dir.join(core), b"test archive name").unwrap();
+        assert!(local_darius_preview(&dir, "linux-arm64").is_none());
+        std::fs::write(dir.join(vulkan), b"test archive name").unwrap();
+        let service = local_darius_preview(&dir, "linux-arm64").unwrap();
+        assert_eq!(service.id, "darius");
+        assert_eq!(service.env["MRT_MUSICCOCA"], "${MODELS_DIR}/darius/resources/musiccoca");
+        let package = &service.native.unwrap().platforms["linux-arm64"];
+        assert_eq!(&package.core.url, core);
+        assert_eq!(&package.backends["vulkan"].url, vulkan);
+        assert!(local_darius_preview(&dir, "windows-x64").is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn staging_a_broken_candidate_preserves_the_installed_runtime() {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -1784,6 +1842,45 @@ mod tests {
                 assert!(props_has_backend(&props, &install.backend));
                 assert!(!root.join("services/sa3/env").exists());
                 println!("Validated {} at {}", install.backend, native.display());
+            });
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires local darius and shared CUDA archives plus an NVIDIA GPU"]
+    fn installs_darius_cuda_with_the_shared_runtime() {
+        let root = crate::storage::active_runtime_root();
+        assert!(std::env::var_os("GARY4LOCAL_ACTIVE_RUNTIME_ROOT").is_some(), "set an isolated runtime root");
+        assert!(std::env::var_os("GARY4LOCAL_NATIVE_PACKAGE_DIR").is_some(), "set the local package directory");
+        assert_eq!(crate::native_backend_preference("darius"), "cuda");
+
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let manifest = crate::manifest::load_manifest(&root.join("services/manifests/services.json")).unwrap();
+                let mut manager = ServiceManager::new(manifest.services, root.clone());
+                manager.set_native_runtimes(manifest.native_runtimes);
+                let info = manager.get_native_build_info("darius").unwrap();
+                let native = info.env_dir.clone();
+                manager.set_build_started("darius", info.total_steps());
+                let manager = Arc::new(Mutex::new(manager));
+                let result = install_reported(info, manager.clone(), None).await;
+                let services = manager.lock().await.get_service_info();
+                let service = services.iter().find(|service| service.id == "darius").unwrap();
+                println!("{}", service.build_status.as_ref().unwrap().log);
+                result.unwrap();
+
+                let install = installed("darius", &native, "darius-server.exe").unwrap();
+                assert_eq!(install.backend, "cuda");
+                assert_eq!(install.runtimes, ["cudart-12.8"]);
+                assert!(native.join("ggml-cuda.dll").is_file());
+                let shared = runtime_dir(&root, "cudart-12.8");
+                for dll in ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"] {
+                    assert!(shared.join(dll).is_file(), "missing shared {dll}");
+                    assert!(!native.join(dll).exists(), "duplicated {dll} in the service directory");
+                }
             });
     }
 

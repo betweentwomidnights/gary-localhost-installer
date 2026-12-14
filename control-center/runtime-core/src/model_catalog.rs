@@ -29,7 +29,7 @@ impl PinnedHfFile {
             || self.revision.len() != 40
             || !self.revision.bytes().all(|b| b.is_ascii_hexdigit())
             || !self.filename.split('/').all(safe_part)
-            || ![".gguf", ".safetensors", ".json", ".tiktoken"]
+            || ![".gguf", ".safetensors", ".json", ".tiktoken", ".tflite", ".model"]
                 .iter()
                 .any(|ext| self.filename.ends_with(ext))
             || !is_sha256(&self.sha256)
@@ -45,6 +45,31 @@ impl PinnedHfFile {
             "https://huggingface.co/{}/resolve/{}/{}",
             self.repo, self.revision, self.filename
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PinnedHfFile;
+
+    #[test]
+    fn musiccoca_assets_use_the_same_revision_and_path_checks_as_other_models() {
+        let mut asset = PinnedHfFile {
+            repo: "example/mrt3-gguf".into(),
+            revision: "a".repeat(40),
+            filename: "musiccoca/text_encoder.tflite".into(),
+            sha256: "b".repeat(64),
+            bytes: 1,
+        };
+        for file in ["musiccoca/text_encoder.tflite", "musiccoca/spm.model"] {
+            asset.filename = file.into();
+            assert!(asset.validate().is_ok());
+            assert!(asset.url().ends_with(file));
+        }
+        for file in ["../spm.model", "/spm.model", "musiccoca/spm.exe"] {
+            asset.filename = file.into();
+            assert!(asset.validate().is_err(), "{file}");
+        }
     }
 }
 
@@ -108,6 +133,7 @@ pub fn removable_variant_files(
         Service::Sa3 => format!("sa3-native::medium-{tier}"),
         Service::Gary | Service::Carey => format!("{}-native::{model}::{tier}", service.id()),
         Service::Yuey => tier,
+        Service::Darius => format!("darius-native::{model}::{tier}"),
         Service::StableAudio if model != "saos" && model != "arc" => {
             format!("stable-audio-native::{model}::{tier}")
         }
@@ -183,6 +209,7 @@ pub fn service_files(
             format!("carey-native::{model}::{tier}"),
         ],
         Yuey => vec!["shared".into(), tier],
+        Darius => vec!["darius-native::shared".into(), format!("darius-native::{model}::{tier}")],
         Sa3 => return Err("Use the SA3 component encodings".into()),
     };
     let mut files = Vec::new();
@@ -220,6 +247,7 @@ fn catalog(service: Service) -> &'static [CatalogComponent] {
         Service::Foundation => catalog!("../../src-tauri/foundation-models.json"),
         Service::Carey => catalog!("../../src-tauri/carey-models.json"),
         Service::Yuey => catalog!("../yuey-models.json"),
+        Service::Darius => catalog!("../darius-models.json"),
     }
 }
 

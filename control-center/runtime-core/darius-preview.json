@@ -1,0 +1,27 @@
+{
+  "id": "darius",
+  "displayName": "darius (magenta realtime 3)",
+  "description": "Offline and live accompaniment with MRT3",
+  "port": 8008,
+  "runtime": "native",
+  "workingDir": "services/darius",
+  "native": {
+    "executable": "darius-server.exe",
+    "modelsDir": "darius",
+    "version": "v0.3.0"
+  },
+  "healthCheck": {
+    "endpoint": "/health",
+    "intervalSeconds": 15,
+    "timeoutSeconds": 5,
+    "startupGraceSeconds": 15
+  },
+  "env": {
+    "MRT_PORT": "8008",
+    "MRT_BACKEND": "${NATIVE_BACKEND}",
+    "MRT_MODELS_DIR": "${MODELS_DIR}/darius",
+    "MRT_CODEC": "${MODELS_DIR}/darius/spectrostream-mrt3-F32.gguf",
+    "MRT_MUSICCOCA": "${MODELS_DIR}/darius/resources/musiccoca"
+  },
+  "dependsOn": []
+}

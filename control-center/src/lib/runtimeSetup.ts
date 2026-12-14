@@ -144,6 +144,12 @@ export async function useNativeModel(serviceId: string, encoding: string) {
 
 /** Generation essentials only; optional variants and training bases stay in Models. */
 export async function recommendedModelIds(serviceId: string): Promise<string[]> {
+  if (serviceId === "darius") {
+    const models = await invoke<{ id: string; status: string }[]>("get_models");
+    const tiers = ["darius-native::base::Q4_K_M", "darius-native::base::Q8_0"];
+    const installed = tiers.find((id) => models.some((model) => model.id === id && model.status === "downloaded"));
+    return ["darius-native::shared", installed ?? tiers[0]];
+  }
   if (serviceId === "yuey") {
     const [tiers, info] = await Promise.all([
       invoke<{ installed: string[] }>("get_yuey_tiers"),

@@ -18,6 +18,7 @@
   import RecommendedModelDownload from "./lib/RecommendedModelDownload.svelte";
   import { downloadRecommendedModels } from "./lib/runtimeSetup";
   import YueyGenerationPanel, { type YueyGenerationSettings } from "./lib/YueyGenerationPanel.svelte";
+  import DariusGenerationPanel, { type DariusGenerationSettings } from "./lib/DariusGenerationPanel.svelte";
   import CareyLoraModal from "./lib/CareyLoraModal.svelte";
   import CareyAceTrainingModal from "./lib/CareyAceTrainingModal.svelte";
   import Sa3LoraModal from "./lib/Sa3LoraModal.svelte";
@@ -87,6 +88,7 @@
     nativeBackends: Record<string, string>;
     yueyEncoding: string;
     yueyGeneration: YueyGenerationSettings;
+    dariusGeneration: DariusGenerationSettings;
     closeActionOnX: "ask" | "tray" | "quit";
     autoCheckUpdates: boolean;
     skippedUpdateVersion: string | null;
@@ -219,6 +221,7 @@
     nativeBackends: {},
     yueyEncoding: "",
     yueyGeneration: { instrumentalMethod: "transfer", instrumentalAdapter: true, naturalMaxSeconds: 180 },
+    dariusGeneration: { maxSeconds: 600 },
     closeActionOnX: "ask",
     autoCheckUpdates: true,
     skippedUpdateVersion: null,
@@ -825,6 +828,10 @@
     appSettings = { ...appSettings, yueyGeneration: settings };
   }
 
+  function onDariusGenerationSettingUpdated(settings: DariusGenerationSettings) {
+    appSettings = { ...appSettings, dariusGeneration: settings };
+  }
+
   function onCloseRequestEvent() {
     closeRequestModalOpen = true;
     rememberCloseChoice = false;
@@ -1013,7 +1020,7 @@
             <!-- ace-server picks XL or 2B per request; the XL and scrag VAE switches are Python Carey's. -->
             <NativeRuntimeBanner
               serviceId="carey"
-              label="Carey"
+              label="carey"
               serviceStatus={selectedService.status}
               nativeBackend={selectedService.native_backend}
               building={selectedService.build_status?.building ?? false}
@@ -1037,6 +1044,19 @@
             enabled={appSettings.garyUseFp16}
             serviceStatus={selectedService?.status ?? "stopped"}
             onUpdated={onGaryFp16SettingUpdated}
+          />
+        {:else if selectedServiceId === "darius" && selectedService}
+          <NativeRuntimeBanner
+            serviceId="darius"
+            label="darius"
+            serviceStatus={selectedService.status}
+            nativeBackend={selectedService.native_backend}
+            building={selectedService.build_status?.building ?? false}
+          />
+          <DariusGenerationPanel
+            settings={appSettings.dariusGeneration}
+            serviceStatus={selectedService.status}
+            onUpdated={onDariusGenerationSettingUpdated}
           />
         {:else if selectedServiceId === "yuey"}
           <YueyRuntimeBanner
