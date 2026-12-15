@@ -8,7 +8,7 @@
   "native": {
     "executable": "darius-server.exe",
     "modelsDir": "darius",
-    "version": "v0.3.0"
+    "version": "v0.4.0"
   },
   "healthCheck": {
     "endpoint": "/health",
