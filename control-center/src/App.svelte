@@ -19,6 +19,7 @@
   import { downloadRecommendedModels } from "./lib/runtimeSetup";
   import YueyGenerationPanel, { type YueyGenerationSettings } from "./lib/YueyGenerationPanel.svelte";
   import DariusGenerationPanel, { type DariusGenerationSettings } from "./lib/DariusGenerationPanel.svelte";
+  import DariusJamBanner from "./lib/DariusJamBanner.svelte";
   import CareyLoraModal from "./lib/CareyLoraModal.svelte";
   import CareyAceTrainingModal from "./lib/CareyAceTrainingModal.svelte";
   import Sa3LoraModal from "./lib/Sa3LoraModal.svelte";
@@ -1053,6 +1054,7 @@
             nativeBackend={selectedService.native_backend}
             building={selectedService.build_status?.building ?? false}
           />
+          <DariusJamBanner />
           <DariusGenerationPanel
             settings={appSettings.dariusGeneration}
             serviceStatus={selectedService.status}
