@@ -1,6 +1,6 @@
 # gary4local
 
-this is a control center for running 7 music models directly on your
+this is a control center for running 8 music models directly on your
 computer, on Windows, macOS (Apple Silicon) and Linux.
 
 use it with [gary4juce](https://github.com/betweentwomidnights/gary4juce)
@@ -9,22 +9,36 @@ to run the models inside your DAW, or from the standalone app.
 gary4local is built with Tauri, Rust, and Svelte. the old
 PyInstaller/Inno Setup flow remains available in the older branch history.
 
-## update 12/03 - v0.7.10
+## update 12/15 - v0.8.0
 
-[download gary4local v0.7.10](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.7.10).
+[download gary4local v0.8.0](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.8.0).
 
-share your own SA3 LoRAs with the registry. **share** in the SA3 LoRA manager
-sends one, with its dice prompts, a description and credit links, to be
-listened to before it's listed. the manager shows whether each upload is still
-waiting, listed or declined (with the reason), and you can withdraw one until
-it's reviewed. leave **credited as** blank to share anonymously. LoRAs up to
-512 MB.
+darius is back, and this time it runs on your own computer. it's
+[magenta realtime 3](https://github.com/magenta/magenta-realtime), google's
+audio-to-audio model, through [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp),
+our GGML port of it. open **models** in the darius row to download the shared
+components and a Q4_K_M or Q8_0 transformer, then press **start**.
 
-v0.7.9 brought the registry itself: **browse the registry** installs and
-updates LoRAs with their prompts, each checked against a signed index.
+there are two ways to use it:
 
-pair it with [gary4juce v5.0.9](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.0.9).
-headless gary stays at v0.4.1. older release notes live in [CHANGELOG.md](CHANGELOG.md).
+- **renders from gary4juce.** the darius tab hands MRT3 your recording or
+  gary's output and gets back an accompaniment for the parts you pick: bass,
+  drums, other, or any mix of them, steered by up to four weighted style
+  prompts. **longest render** in the darius panel caps how many seconds of a
+  long source it accompanies.
+- **live, with [MRTIPlug2](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.6.0).**
+  a VST3 and standalone app that jams along with your guitar, or any other
+  input, in real time through this darius. it finds gary4local on its own. the
+  darius panel links to it too.
+
+on my RTX 5070 laptop, live jamming keeps up comfortably on CUDA, and on Vulkan
+too. the only mac we have to test on is a fanless M4 MacBook Air: renders work
+there, but live jamming can't keep up yet, same as upstream MRT3, whose
+[hardware table](https://github.com/magenta/magenta-realtime#hardware-requirements)
+wants a Pro or Max chip for real time.
+
+pair it with [gary4juce v5.1.0](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.1.0).
+older release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 ## roadmap
 
@@ -35,6 +49,7 @@ headless gary stays at v0.4.1. older release notes live in [CHANGELOG.md](CHANGE
 - [x] produce a macOS build of this project and retire [gary4local-mac](https://github.com/betweentwomidnights/gary-localhost-installer-mac)
 - [x] produce a Linux build (Vulkan, amd64 and arm64)
 - [ ] launch the web UIs for sa3.cpp, acestep.cpp and yuey.cpp directly from gary4local
+- [x] bring darius back as a native service: magenta realtime 3 through [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp), for renders from gary4juce and live jamming with MRTIPlug2 (v0.8.0)
 - [x] an opt-in network listener with a pairing token, so gary4juce on another computer can reach headless Gary without Tailscale or SSH ([LAN listener](control-center/runtime-core/README.md#the-lan-listener))
 
 how every native service is packaged and installed is in
@@ -83,6 +98,7 @@ runtime differs from the project it's based on.
 - `sa3` / Stable Audio 3: `http://localhost:8006` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [stable-audio-3](https://github.com/stability-ai/stable-audio-3)
 - `foundation-1`: `http://localhost:8015` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [Foundation-1](https://huggingface.co/RoyalCities/Foundation-1)
 - `yuey` / YuE2: `http://localhost:8007` via [yuey.cpp](https://github.com/betweentwomidnights/yuey.cpp), a native GGML build of [YuE2](https://github.com/multimodal-art-projection/YuE)
+- `darius` / magenta realtime 3: `http://localhost:8008` via [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp), a GGML port of [magenta realtime 3](https://github.com/magenta/magenta-realtime)
 
 ## LoRA training
 
@@ -199,3 +215,4 @@ certutil -hashfile .\control-center\src-tauri\target\release\bundle\nsis\gary4lo
 
 - plugin frontend: <https://github.com/betweentwomidnights/gary4juce>
 - lora examples: <https://github.com/betweentwomidnights/gary-lora-examples>
+- darius and the MRTIPlug2 jam apps: <https://github.com/betweentwomidnights/mrt.cpp>
