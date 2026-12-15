@@ -348,7 +348,7 @@ the script rewrites its Windows, Linux and macOS archives from the release's
 the Windows standalone archive is a separate download and isn't pinned.
 
 ```sh
-node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.3.0
+node control-center/src-tauri/scripts/pin_native_release.mjs --service darius --repo betweentwomidnights/mrt.cpp --tag v0.4.0
 ```
 
 ## bringing another service over
