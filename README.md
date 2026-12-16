@@ -38,6 +38,7 @@ there, but live jamming can't keep up yet, same as upstream MRT3, whose
 wants a Pro or Max chip for real time.
 
 pair it with [gary4juce v5.1.0](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.1.0).
+headless gary moves to v0.5.0 and runs darius too. `gary update` installs it.
 older release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 ## roadmap
