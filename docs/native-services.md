@@ -278,7 +278,7 @@ runtime too, but gary4juce runs it directly. gary4local doesn't install it.
 
 ## Carey family · ACE Music
 
-ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.1 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and Linux x64 Vulkan packages.
+ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.2 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and Linux x64 Vulkan packages.
 
 For a Windows headless setup:
 
@@ -289,4 +289,4 @@ gary4local-server download-models --config acemusic.json
 gary4local-server serve --config acemusic.json
 ```
 
-Use `POST /generate` with a prompt, duration, and optional lyrics. Send `instrumental: true` to suppress the lyrics; poll `/poll_status/{session_id}` for the WAV. The v0.1.1 package can report HTTP capabilities but has no command-line device probe. Installation checks the launcher, and generation initializes the selected GPU. Some Windows CUDA lyric inputs fail in v0.1.1 with non-finite text conditioning. Raw WAV continuation and transcription need companion encoders that this setup does not provision.
+Use `POST /generate` with a prompt, duration, and optional lyrics. Send `instrumental: true` to suppress the lyrics. Poll `/poll_status/{session_id}` for the WAV. Installation checks the GPU through the server's `--props` probe. For model planning, send `generate_score: true` with the requested `bpm` and `key`, or supply an ABC score in `abc`. Raw WAV continuation and transcription need companion encoders that this setup does not provision.
