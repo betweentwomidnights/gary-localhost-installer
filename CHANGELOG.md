@@ -4,6 +4,63 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.8.0 - 2026-12-15
+
+darius is back, as a native service this time. it runs
+[magenta realtime 3](https://github.com/magenta/magenta-realtime) through
+`darius-server` from [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp),
+our GGML port of MRT3, pinned to
+[v0.4.0](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/v0.4.0). it
+listens on port 8008 beside the other services, on Windows (CUDA or Vulkan),
+Linux x64 and arm64 (Vulkan) and Apple Silicon (Metal). the CUDA backend uses
+the same shared CUDA runtime as everything else, so an NVIDIA machine that
+already has it downloads only darius's own backend.
+
+**models** in the darius row installs SpectroStream (the codec), MusicCoCa (the
+style encoder, which comes as TFLite files and a tokenizer) and the Q4_K_M or
+Q8_0 transformer, each checked against its pinned hash like any other model.
+
+**longest render, seconds** in the darius panel caps how much of a long source
+a render accompanies, from 10 to 600 seconds. it defaults to 600, darius's own
+ceiling, so nothing is cut short unless you ask. it's read when darius starts,
+so saving it restarts darius if it's running. gary4juce says so when a render
+was capped.
+
+mrt.cpp v0.4.0 makes the live tick about a third faster on CUDA and about 9%
+faster on Vulkan than the v0.3.0 we tested darius with: the frame and codec graphs are built once instead of every tick, and
+the codec's upsampling layers no longer multiply zeros. the details and numbers
+are in mrt.cpp's
+[benchmarks](https://github.com/betweentwomidnights/mrt.cpp/blob/main/docs/BENCHMARKS.md).
+
+the darius panel also links the
+[MRTIPlug2 0.6.0](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.6.0)
+release. MRTIPlug2Demo is a VST3 and standalone app that jams along with your
+input in real time through this darius, on port 8008, with no setup.
+
+the only mac we've tested on is a fanless M4 MacBook Air. renders work there,
+at about 1.3 times the length of the audio, but live jamming can't keep up yet:
+a 40 ms block takes about 85 ms. that matches upstream MRT3, whose
+[hardware table](https://github.com/magenta/magenta-realtime#hardware-requirements)
+wants a Pro or Max chip for real time. we haven't been able to try a Pro or Max.
+
+native runtime folders are named by hashing their package checksums when the
+full name would push an executable past Windows' 260-character path limit, so a
+deep install folder no longer breaks a runtime. it applies to every native
+service.
+
+three smaller fixes, all found while testing darius on the M4:
+
+- a developer build pointed to by `GARY4LOCAL_NATIVE_DIR_<ID>` no longer shows
+  "runtime package pending" on its card.
+- the install stamp records the hashes the archives were actually checked
+  against, which matters when a test install uses `GARY4LOCAL_NATIVE_PACKAGE_DIR`.
+- a model download refused because another one was running stops saying so once
+  nothing is downloading.
+
+headless gary is v0.5.0 and runs darius too. `gary update` installs it.
+
+compatible with gary4juce v5.1.0.
+
 ## v0.7.10 - 2026-12-03
 
 you can share your own SA3 LoRAs with the registry now. every LoRA you trained
