@@ -1,11 +1,11 @@
 {
-    "version":  "0.7.10",
-    "notes":  "Share your own SA3 LoRAs with the registry from the SA3 LoRA manager; each is reviewed before it\u0027s listed.\nThe manager shows whether each upload is waiting, listed or declined, and you can withdraw one until it\u0027s reviewed.\nLeave \"credited as\" blank to share anonymously. LoRAs up to 512 MB. Compatible with gary4juce v5.0.9.",
-    "pub_date":  "2026-12-04T01:24:25.0000000+00:00",
-    "platforms":  {
-                      "darwin-aarch64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDME4zYXpzdkRMejFzakwvSHc3QU1lUGw5eFowMW01Umg5SVFuWGhWVWVMejJRU1BpMi8zQ0xLRGpiOXQ3b3B3SkNHSzdYempFWjcyZDFPTjFjVGwrVEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzQ4MDc1CWZpbGU6Z2FyeTRsb2NhbF8wLjcuMTBfYWFyY2g2NC5hcHAudGFyLmd6CklXMjR0T0U4ZVlCd2NRYW5OS09vTnI1T0NHMVg0dHN6VXJuZnBjelN3VnVqRTRLaVpRa3FiQzM3ZTdkaTVvNUFHWVl5a1gxazlvcVYvMjM2Tkt0REJBPT0K",
-                                             "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.10/gary4local_0.7.10_aarch64.app.tar.gz"
-                                         }
-                  }
+  "version": "0.8.0",
+  "notes": "New: darius, magenta realtime 3 running locally through mrt.cpp. Open models in the darius row.\nRender accompaniment from gary4juce's darius tab, or jam live with the MRTIPlug2 VST3 linked in the darius panel.\nLongest render in the darius panel caps how much of a long source it accompanies.\nCompatible with gary4juce v5.1.0.",
+  "pub_date": "2026-12-16T02:44:39.0000000+00:00",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMElRZjF1MG1nWE9MTkZRODM4ejhXd1g1eWhSQ1BSZGhkLzMxaFRpdXlmWnZVelRiWURFN3ZZSWoycURBNkYyRGkxdWM0dFhwcnl4Q3cwOEJRQS8xOVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg5OTMyCWZpbGU6Z2FyeTRsb2NhbF8wLjguMF9hYXJjaDY0LmFwcC50YXIuZ3oKMmtFUko5QzFUZThYTVhwbHZ2SFc2dnlyd0RUOWpTcVZvUDc1N0szSEZFV0ZFNDMvcURpN293MjRwdG5oNVRxLzlkOTRLS085aC9SbDh2NkxOSmw3QlE9PQo=",
+      "url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local_0.8.0_aarch64.app.tar.gz"
+    }
+  }
 }

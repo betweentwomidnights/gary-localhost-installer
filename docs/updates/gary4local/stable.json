@@ -1,12 +1,13 @@
 {
-    "channel":  "stable",
-    "latest_version":  "0.7.10",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.10/gary4local_0.7.10_x64-setup.exe",
-    "sha256":  "fb22c0cacaa666eb3850b25e192b966387cc710d4eeaf98ec9de4962c05be407",
-    "published_at":  "2026-12-04T01:24:25.0000000+00:00",
-    "notes":  [
-                  "Share your own SA3 LoRAs with the registry from the SA3 LoRA manager; each is reviewed before it\u0027s listed.",
-                  "The manager shows whether each upload is waiting, listed or declined, and you can withdraw one until it\u0027s reviewed.",
-                  "Leave \"credited as\" blank to share anonymously. LoRAs up to 512 MB. Compatible with gary4juce v5.0.9."
-              ]
+  "channel": "stable",
+  "latest_version": "0.8.0",
+  "download_url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local_0.8.0_x64-setup.exe",
+  "sha256": "09b5c76e15676c89107a674d1c8ea19422cb7e3d1ee2e29f7ef23cc30a06250b",
+  "published_at": "2026-12-16T02:44:39.0000000+00:00",
+  "notes": [
+    "New: darius, magenta realtime 3 running locally through mrt.cpp. Open models in the darius row.",
+    "Render accompaniment from gary4juce's darius tab, or jam live with the MRTIPlug2 VST3 linked in the darius panel.",
+    "Longest render in the darius panel caps how much of a long source it accompanies.",
+    "Compatible with gary4juce v5.1.0."
+  ]
 }

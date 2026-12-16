@@ -1,11 +1,11 @@
 {
-    "version":  "0.4.1",
-    "notes":  "New yuey, sa3, gary and carey runtimes, including the SA3 fix for durations that aren\u0027t whole seconds.\nThe LAN listener refuses Yuey\u0027s training endpoints; train from Control Center on the machine itself.\nCompatible with gary4juce v5.0.9.",
-    "pub_date":  "2026-12-01T23:24:42.0000000+00:00",
-    "platforms":  {
-                      "linux-aarch64-headless":  {
-                                                     "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDME9sN0MyZFZ3NUV0djZ1V0hKenlGNWxnaTlhTG1JUjNBTU5neFAvMEZwQUwvUXpsM1hteDRIdHNLUXRzU3ZTMmxHbDRYVEFFazl2dklIQzhFOXNIeHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY3Mjk5CWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgtYXJtNjQtZXhwZXJpbWVudGFsLnRhci5negpyTUJZbzZLTnkzMkZ0WCt5Y0o3WFluY1pVSE9ac09RSFE3Y3NuRFVUSjJFeElqUk53ejJEVUJEVGFqbTQ2aDJjd2JZY05DNCt5cmxtaS9vam5peTBCUT09Cg==",
-                                                     "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local-server-linux-arm64-experimental.tar.gz"
-                                                 }
-                  }
+  "version": "0.5.0",
+  "notes": "Headless gary runs darius (magenta realtime 3 through mrt.cpp) on port 8008.\nCompatible with gary4juce v5.1.0.",
+  "pub_date": "2026-12-16T02:44:39.0000000+00:00",
+  "platforms": {
+    "linux-aarch64-headless": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEp1aDE4TVB4cHRQeVh4ZDRmTmROYzhlVDZvb0RaVTJwRDdLU3k2LytLVnZjRTNTQVRZNEFxQnR5c0YvV3NIc0xHVkJMSVo1b0tmcWs5MlFVSnhTRUFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg4OTQzCWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgtYXJtNjQtZXhwZXJpbWVudGFsLnRhci5negpxWmRHZ2xHdXR4Q3lVUEFDTnUxSS9iMUxWdDJKSUhXYkJIWWFEOUFYNzZlemhpenpFY0RWQUNWYlkxbFIyZkthUzQrbmVjaS95ZjErazhqOE9xeC9Ddz09Cg==",
+      "url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local-server-linux-arm64-experimental.tar.gz"
+    }
+  }
 }

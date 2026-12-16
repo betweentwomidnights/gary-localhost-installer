@@ -1,12 +1,11 @@
 {
-    "channel":  "preview",
-    "latest_version":  "0.4.1",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local-server-linux-arm64-experimental.tar.gz",
-    "sha256":  "2803e248b03efd43ff94394d0864093ed782003a80c1b50eef2b5b99b519fd6e",
-    "published_at":  "2026-12-01T23:24:42.0000000+00:00",
-    "notes":  [
-                  "New yuey, sa3, gary and carey runtimes, including the SA3 fix for durations that aren\u0027t whole seconds.",
-                  "The LAN listener refuses Yuey\u0027s training endpoints; train from Control Center on the machine itself.",
-                  "Compatible with gary4juce v5.0.9."
-              ]
+  "channel": "preview",
+  "latest_version": "0.5.0",
+  "download_url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local-server-linux-arm64-experimental.tar.gz",
+  "sha256": "5ebbb4ac17dcf9ee298e93d9101a8fa0bd3e0eef01f9902027fe6f4cb8c5dfd1",
+  "published_at": "2026-12-16T02:44:39.0000000+00:00",
+  "notes": [
+    "Headless gary runs darius (magenta realtime 3 through mrt.cpp) on port 8008.",
+    "Compatible with gary4juce v5.1.0."
+  ]
 }

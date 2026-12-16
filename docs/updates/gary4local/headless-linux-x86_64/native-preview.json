@@ -1,11 +1,11 @@
 {
-    "version":  "0.4.1",
-    "notes":  "New yuey, sa3, gary and carey runtimes, including the SA3 fix for durations that aren\u0027t whole seconds.\nThe LAN listener refuses Yuey\u0027s training endpoints; train from Control Center on the machine itself.\nCompatible with gary4juce v5.0.9.",
-    "pub_date":  "2026-12-01T23:24:42.0000000+00:00",
-    "platforms":  {
-                      "linux-x86_64-headless":  {
-                                                    "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEh6S2xjZnYwNWgrU0tQNWZKazVMSGV0TFRtZ0kxZHVtdWUxaFBBclZGa3p6b1h2eEFCWHAxNGRheUlZUUxvTEdhVENxWW9vcTVwaFlFNFVZMDR1dGc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY3Mjk4CWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgteDY0LWV4cGVyaW1lbnRhbC50YXIuZ3oKOGhYNVZWUjU0MU8wSWNkTnY2T2ZIWVErUTM2R3YrSUUwZHRUTnc0SWZPa0NEc1RGTmVhcmZ0bitqL2U0L1l3YjNjL3Zuc1pvWklGd04wek8wK2RFQ1E9PQo=",
-                                                    "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.7.8/gary4local-server-linux-x64-experimental.tar.gz"
-                                                }
-                  }
+  "version": "0.5.0",
+  "notes": "Headless gary runs darius (magenta realtime 3 through mrt.cpp) on port 8008.\nCompatible with gary4juce v5.1.0.",
+  "pub_date": "2026-12-16T02:44:39.0000000+00:00",
+  "platforms": {
+    "linux-x86_64-headless": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEhXOEMwS21KaFNWMit5Vk5hbEVEbEZoVnVaWE5HZFdMSDNyZHhQeEpPZGgza2RyWVIrWjFoUXcyL1NQM3hYODZIUUFRNmVCUmUxUUl0aDY0aklsUWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg4OTQyCWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgteDY0LWV4cGVyaW1lbnRhbC50YXIuZ3oKbzJVYXJEdEQzZjBtS1dNVFNVbGxBUzlYd1VEckY2blpwN2cyQmNWYWNUNE1NUWZIejlHTHpGSTh3bitmQXJrN0xZYVRMMFpZdVplY3NNTW1FZnI2QlE9PQo=",
+      "url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local-server-linux-x64-experimental.tar.gz"
+    }
+  }
 }
