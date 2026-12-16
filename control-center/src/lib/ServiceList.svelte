@@ -156,15 +156,21 @@
     ["stable-audio", "sa3"].includes(service.id) && service.runtime === "python" && !service.python_retired;
 
   // Services that have downloadable models
-  const servicesWithModels = new Set(["gary", "melodyflow", "stable-audio", "sa3", "carey", "foundation", "yuey", "darius"]);
+  const servicesWithModels = new Set(["gary", "melodyflow", "stable-audio", "sa3", "carey", "foundation", "yuey", "darius", "acemusic"]);
 
   // Services sharing a native runtime are listed together under it, where
   // the first of them would have been.
-  type Entry = { service: ServiceInfo } | { group: string; members: ServiceInfo[] };
+  type Entry = { service: ServiceInfo } | { group: string; members: ServiceInfo[] } | { family: "carey"; members: ServiceInfo[] };
+  const isCareyFamily = (service: ServiceInfo) => ["carey", "acemusic"].includes(service.id);
   const entries = $derived.by(() => {
     const out: Entry[] = [];
     const seen = new Set<string>();
+    const carey = services.filter(isCareyFamily);
     for (const service of services) {
+      if (carey.length > 1 && isCareyFamily(service)) {
+        if (service === carey[0]) out.push({ family: "carey", members: carey });
+        continue;
+      }
       const group = service.runtime_group;
       if (!group) { out.push({ service }); continue; }
       if (seen.has(group)) continue;
@@ -231,8 +237,15 @@
   {/if}
   {#if allProgress}<div class="all-status" role="status">{#if runningAll}<span class="spinner" aria-hidden="true"></span>{/if}{runningAll && activeBuild ? `${activeBuild.display_name}: ${activeBuild.build_status?.step_label}` : allProgress}</div>{/if}
   {#each allErrors as message}<div class="all-error" role="alert">{message}</div>{/each}
-  {#each entries as entry ("group" in entry ? `group:${entry.group}` : entry.service.id)}
-    {#if "group" in entry}
+  {#each entries as entry ("family" in entry ? `family:${entry.family}` : "group" in entry ? `group:${entry.group}` : entry.service.id)}
+    {#if "family" in entry}
+      <section class="runtime-group" aria-label="Carey model family">
+        <div class="group-header"><span class="group-name">Carey</span></div>
+        <div class="group-members">
+          {#each entry.members as service (service.id)}{@render row(service, true)}{/each}
+        </div>
+      </section>
+    {:else if "group" in entry}
       <div class="runtime-group">
         <button class="group-header" class:selected={selectedRuntimeGroup === entry.group} onclick={() => onSelectGroup(entry.group)}>
           <span class="group-name">{runtimeGroupLabel(entry.group)}</span>

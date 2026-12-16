@@ -160,6 +160,7 @@
     foundation: "Foundation-1",
     yuey: "yuey",
     darius: "darius",
+    acemusic: "acemusic",
   };
 
   function canRemoveModel(model: ModelEntry): boolean {

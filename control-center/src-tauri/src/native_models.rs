@@ -18,6 +18,11 @@ pub fn darius_catalog() -> &'static Catalog {
     CATALOG.get_or_init(|| Catalog::bundled("darius", include_str!("../../runtime-core/darius-models.json")))
 }
 
+pub fn acemusic_catalog() -> &'static Catalog {
+    static CATALOG: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| Catalog::bundled("acemusic", include_str!("../../runtime-core/acemusic-models.json")))
+}
+
 pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
     let catalog = darius_catalog();
     let dir = catalog.models_dir(runtime_root);
@@ -29,6 +34,9 @@ pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
 }
 
 pub fn service_catalog(service_id: &str) -> Option<(&'static str, &'static Catalog)> {
+    if service_id == "acemusic" {
+        return Some(("acemusic", acemusic_catalog()));
+    }
     if service_id == "darius" {
         return Some(("darius", darius_catalog()));
     }

@@ -237,7 +237,7 @@ pub fn config_schema() -> Value {
             "library_root":{"type":["string","null"],"description":"Absolute desktop-compatible LoRA library, or desktop to follow desktop's selected storage."},
             "core":{"$ref":"#/$defs/package"},"backend":{"$ref":"#/$defs/package"},
             "manifest":{"type":["string","null"],"description":"Optional absolute path to a local package manifest; otherwise use bundled pins."},
-            "device":{"type":"string","pattern":"^(CUDA|Vulkan)","description":"Exact GPU name returned by engine properties, such as Vulkan0 or CUDA0."},
+            "device":{"type":"string","pattern":"^(CUDA|Vulkan|Metal$|MTL0$)","description":"GPU device name such as Vulkan0 or CUDA0. ACE Music on Apple silicon also accepts Metal."},
             "public_port":{"type":"integer","minimum":1,"maximum":65535},
             "model":{"type":"string","description":"Selected native model. See capabilities for per-service defaults."},
             "selected_models":{"type":"object","additionalProperties":{"type":"string"},"description":"Selected encoding per Gary or Carey checkpoint in managed storage."},
@@ -442,7 +442,12 @@ fn init(request: &Request) -> Result<Value, Error> {
         .unwrap_or(&default_port)
         .parse::<u16>()
         .map_err(|_| Error::usage("--port must be an integer from 1 to 65535"))?;
-    let mut body = json!({"runtime_root":root,"device":request.text("device")?.unwrap_or("Vulkan0"),
+    let default_device = match (service, crate::runtime::current_platform()) {
+        (crate::service::Service::Acemusic, "windows-x64") => "CUDA0",
+        (crate::service::Service::Acemusic, "macos-arm64") => "Metal",
+        _ => "Vulkan0",
+    };
+    let mut body = json!({"runtime_root":root,"device":request.text("device")?.unwrap_or(default_device),
         "public_port":port,"model":request.text("model")?.unwrap_or(model),"encoding":request.text("encoding")?.unwrap_or(encoding).to_ascii_lowercase(),
         "t5_encoding":"f16","ae_encoding":"f32","threads":4,"defaults":{}});
     if service != crate::service::Service::Sa3 {

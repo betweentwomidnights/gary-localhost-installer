@@ -671,6 +671,7 @@ impl ModelManager {
         models.extend(self.get_carey_models());
         models.extend(self.get_foundation_models());
         models.extend(self.get_yuey_models());
+        models.extend(self.get_native_models("acemusic"));
         if self.darius_available {
             models.extend(self.get_native_models("darius"));
         }

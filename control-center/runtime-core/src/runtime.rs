@@ -137,6 +137,70 @@ pub fn path_with_runtimes(runtime_root: &Path, runtimes: &[String]) -> Option<Os
     std::env::join_paths(dirs).ok()
 }
 
+/// ACE Music takes its model path as an argument and selects the device via the environment.
+pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
+    let path = models.to_string_lossy();
+    #[cfg(windows)]
+    let path = if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
+        std::borrow::Cow::Owned(format!(r"\\{unc}"))
+    } else if let Some(disk) = path.strip_prefix(r"\\?\")
+        .filter(|rest| rest.as_bytes().get(1..3) == Some(b":\\"))
+    {
+        // v0.1.1 joins tokenizer paths containing slashes, which Win32
+        // does not normalize inside a verbatim path.
+        std::borrow::Cow::Owned(disk.to_owned())
+    } else {
+        path
+    };
+    vec!["--port".into(), port.to_string(), "--models".into(), path.into_owned()]
+}
+
+pub const ACEMUSIC_LEGACY_PROBE_VERSION: &str = "v0.1.1";
+
+pub fn acemusic_legacy_probe(output: &std::process::Output) -> Result<serde_json::Value, String> {
+    let help = String::from_utf8_lossy(&output.stdout);
+    if output.status.success() && help.starts_with("usage: acemusic-server ") {
+        Ok(serde_json::json!({"service":"acemusic", "probe":"launcher-only", "devices":[]}))
+    } else {
+        Err(format!("ACE Music launcher check failed ({}): {}", output.status,
+                    String::from_utf8_lossy(&output.stderr)))
+    }
+}
+
+/// Native releases can be ZIPs or gzip tarballs. The download cache names files
+/// by digest, so detect the archive format from its header.
+pub fn extract_native_archive(archive: &Path, into: &Path) -> Result<(), String> {
+    use std::io::{Read, Seek};
+    let error = |error: std::io::Error| format!("{}: {error}", archive.display());
+    let mut file = std::fs::File::open(archive).map_err(error)?;
+    let mut header = [0; 2];
+    file.read_exact(&mut header).map_err(error)?;
+    if header != [0x1f, 0x8b] {
+        return extract_zip(archive, into);
+    }
+    file.rewind().map_err(error)?;
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    for entry in tar.entries().map_err(error)? {
+        let mut entry = entry.map_err(error)?;
+        let ty = entry.header().entry_type();
+        if ty.is_symlink() {
+            let link = entry.link_name().map_err(error)?
+                .ok_or_else(|| "tar symlink missing its target".to_string())?;
+            let mut components = link.components();
+            if !matches!(components.next(), Some(std::path::Component::Normal(_)))
+                || components.next().is_some() {
+                return Err(format!("unsafe tar symlink: {}", link.display()));
+            }
+        } else if !(ty.is_file() || ty.is_dir()) {
+            return Err(format!("unsupported native tar entry: {ty:?}"));
+        }
+        if !entry.unpack_in(into).map_err(error)? {
+            return Err("native tar entry escapes the installation directory".into());
+        }
+    }
+    Ok(())
+}
+
 pub fn extract_zip(archive: &Path, into: &Path) -> Result<(), String> {
     let file = std::fs::File::open(archive)
         .map_err(|error| format!("cannot open {}: {error}", archive.display()))?;

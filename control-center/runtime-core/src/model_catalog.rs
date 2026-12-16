@@ -134,6 +134,7 @@ pub fn removable_variant_files(
         Service::Gary | Service::Carey => format!("{}-native::{model}::{tier}", service.id()),
         Service::Yuey => tier,
         Service::Darius => format!("darius-native::{model}::{tier}"),
+        Service::Acemusic => format!("acemusic-native::{model}::{tier}"),
         Service::StableAudio if model != "saos" && model != "arc" => {
             format!("stable-audio-native::{model}::{tier}")
         }
@@ -210,6 +211,7 @@ pub fn service_files(
         ],
         Yuey => vec!["shared".into(), tier],
         Darius => vec!["darius-native::shared".into(), format!("darius-native::{model}::{tier}")],
+        Acemusic => vec![format!("acemusic-native::{model}::{tier}")],
         Sa3 => return Err("Use the SA3 component encodings".into()),
     };
     let mut files = Vec::new();
@@ -248,6 +250,7 @@ fn catalog(service: Service) -> &'static [CatalogComponent] {
         Service::Carey => catalog!("../../src-tauri/carey-models.json"),
         Service::Yuey => catalog!("../yuey-models.json"),
         Service::Darius => catalog!("../darius-models.json"),
+        Service::Acemusic => catalog!("../acemusic-models.json"),
     }
 }
 
@@ -272,7 +275,7 @@ pub fn variants(service: Service) -> Vec<(&'static str, &'static str)> {
                 .split_once("::")
                 .map(|(_, id)| id.split_once("::").unwrap_or((service.defaults().0, id))),
         };
-        if let Some((model, tier)) = pair.filter(|(_, tier)| PRECISIONS.contains(tier)) {
+        if let Some((model, tier)) = pair.filter(|(_, tier)| PRECISIONS.contains(tier) || service == Service::Acemusic && *tier == "MIXED") {
             variants.push((model, tier));
         }
     }

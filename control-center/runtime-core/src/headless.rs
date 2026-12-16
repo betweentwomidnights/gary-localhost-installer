@@ -238,11 +238,12 @@ impl Config {
             .filter(|device| {
                 device["backend"]
                     .as_str()
-                    .is_some_and(|backend| backend.eq_ignore_ascii_case(self.backend_name()))
+                    .is_some_and(|backend| runtime::backend_matches(backend, self.backend_name()))
             })
             .enumerate()
             .find_map(|(index, device)| {
-                let matches = device["name"] == self.device
+                let matches = self.service == Service::Acemusic && self.device == "Metal"
+                    || device["name"] == self.device
                     || (device["name"].is_null()
                         && format!("{}{}", device["backend"].as_str().unwrap_or(""), index)
                             == self.device);
@@ -378,10 +379,11 @@ impl Config {
         if self.public_port == 0 {
             return Err("Use a nonzero public loopback port".into());
         }
-        if self.service == Service::Darius {
+        if matches!(self.service, Service::Darius | Service::Acemusic) {
             self.model_files()?;
         }
-        if !(self.device.starts_with("CUDA") || self.device.starts_with("Vulkan"))
+        if !(self.device.starts_with("CUDA") || self.device.starts_with("Vulkan")
+            || self.service == Service::Acemusic && matches!(self.device.as_str(), "Metal" | "MTL0"))
             || self.threads == 0
             || self.threads > 256
         {
@@ -396,7 +398,9 @@ impl Config {
         Ok(())
     }
     fn backend_name(&self) -> &str {
-        if self.device.starts_with("CUDA") {
+        if matches!(self.device.as_str(), "Metal" | "MTL0") {
+            "metal"
+        } else if self.device.starts_with("CUDA") {
             "cuda"
         } else {
             "vulkan"
@@ -433,6 +437,17 @@ impl Config {
             version: None,
             fallback_reason: None,
         };
+        if self.service == Service::Acemusic {
+            return NativeLaunch::new(
+                &self.runtime_root, self.service.executable(), &install,
+                runtime::acemusic_launch_args(&self.models_dir, native_port),
+                vec![
+                    ("ACEMUSIC_DEVICE".into(), self.device.clone()),
+                    ("ACEMUSIC_THREADS".into(), self.threads.to_string()),
+                ],
+                &[],
+            );
+        }
         if self.service == Service::Darius {
             let model = format!("magenta-realtime-3-base-{}.gguf", self.encoding.to_ascii_uppercase());
             return NativeLaunch::new(
@@ -486,7 +501,7 @@ impl Config {
                         .to_string_lossy()
                         .into_owned(),
                 ]),
-                Service::Sa3 | Service::Darius => unreachable!(),
+                Service::Sa3 | Service::Darius | Service::Acemusic => unreachable!(),
             }
             let mut env = vec![
                 (
@@ -642,6 +657,22 @@ mod tests {
         assert_eq!(config.installed_dir(), compact);
         config.backend.sha256 = "c".repeat(64);
         assert_ne!(config.installed_dir(), compact);
+    }
+
+    #[test]
+    fn acemusic_uses_a_dedicated_port_and_packaged_bin_layout() {
+        let root = std::env::temp_dir().join(format!("gary-ace-music-{}", serial()));
+        let mut config = config(root.clone());
+        config.service = Service::Acemusic;
+        config.device = "CUDA0".into();
+        #[cfg(windows)]
+        { config.models_dir = PathBuf::from(r"\\?\C:\ACE Music models"); }
+        let launch = config.launch(root.join("runtime"), 28103);
+        assert_eq!(launch.program, root.join("runtime").join(runtime::executable_name("bin/acemusic-server.exe")));
+        assert_eq!(&launch.args[..3], ["--port", "28103", "--models"]);
+        #[cfg(windows)]
+        assert_eq!(launch.args[3], r"C:\ACE Music models");
+        assert!(launch.env.iter().any(|(key, value)| key == "ACEMUSIC_DEVICE" && value == "CUDA0"));
     }
 
     #[test]
@@ -1493,6 +1524,7 @@ pub(crate) fn clean_command_env(command: &mut std::process::Command, launch: &Na
             || name.starts_with("SA3_")
             || name.starts_with("SAT_")
             || name.starts_with("MRT_")
+            || name.starts_with("ACEMUSIC_")
             || name.starts_with("GGML_")
             || name == "LD_LIBRARY_PATH"
         {
@@ -1506,7 +1538,8 @@ async fn probe(config: &Config, dir: &Path) -> Result<Value, String> {
     let launch = config.launch(dir.to_path_buf(), 0);
     // The installation probe never starts a listener or loads weights.
     let mut command = std::process::Command::new(&launch.program);
-    command.arg("--props").current_dir(dir);
+    let ace_legacy = pinned_acemusic_version(config) == Some(runtime::ACEMUSIC_LEGACY_PROBE_VERSION);
+    command.arg(if ace_legacy { "--help" } else { "--props" }).current_dir(dir);
     if config.service == Service::Carey {
         command.args(["--device", &config.device]);
     }
@@ -1563,6 +1596,7 @@ async fn probe(config: &Config, dir: &Path) -> Result<Value, String> {
             ),
         });
     }
+    if ace_legacy { return runtime::acemusic_legacy_probe(&output); }
     let props: Value = serde_json::from_slice(&output.stdout).map_err(err)?;
     if props["service"] != config.service.probe_id() || config.selected_gpu(&props).is_none() {
         return Err(format!(
@@ -1572,7 +1606,25 @@ async fn probe(config: &Config, dir: &Path) -> Result<Value, String> {
     }
     Ok(props)
 }
+// ACE Music archives identify their release through the manifest's digest.
+fn pinned_acemusic_version(config: &Config) -> Option<&'static str> {
+    if config.service != Service::Acemusic { return None; }
+    let native = config.service.definition().native.as_ref()?;
+    let platform = native.platforms.get(runtime::current_platform())?;
+    let backend = platform.backends.get(config.backend_name())?;
+    (platform.core.sha256.eq_ignore_ascii_case(&config.core.sha256)
+        && backend.sha256.eq_ignore_ascii_case(&config.backend.sha256))
+        .then_some(native.version.as_str())
+}
+
 fn metadata(config: &Config, dir: &Path) -> Result<Value, String> {
+    if let Some(version) = pinned_acemusic_version(config) {
+        if !dir.join(runtime::executable_name(config.service.executable())).is_file() {
+            return Err("Installed runtime is missing its ACE Music server".into());
+        }
+        return Ok(json!({"service":"acemusic", "version":version,
+                         "platform":runtime::current_platform(), "core_sha256":config.core.sha256}));
+    }
     let info: Value =
         serde_json::from_slice(&std::fs::read(dir.join("BUILD-INFO.json")).map_err(err)?)
             .map_err(err)?;
@@ -1624,7 +1676,9 @@ pub async fn install(config: &Config) -> Result<Value, String> {
     owned_root(config)?;
     let _lock = lock(config)?;
     acquire(&config.core).await?;
-    acquire(&config.backend).await?;
+    if config.core.path != config.backend.path || !config.core.sha256.eq_ignore_ascii_case(&config.backend.sha256) {
+        acquire(&config.backend).await?;
+    }
     let target = config.installed_dir();
     if target.exists() {
         let stamp: Value = serde_json::from_slice(
@@ -1646,8 +1700,10 @@ pub async fn install(config: &Config) -> Result<Value, String> {
             .join(format!(".install-{}", serial()));
         std::fs::create_dir(&staging).map_err(err)?;
         let result=async {
-            runtime::extract_zip(&config.core.path,&staging)?;
-            runtime::extract_zip(&config.backend.path,&staging)?;
+            runtime::extract_native_archive(&config.core.path,&staging)?;
+            if !config.core.sha256.eq_ignore_ascii_case(&config.backend.sha256) {
+                runtime::extract_native_archive(&config.backend.path,&staging)?;
+            }
             let info=metadata(config,&staging)?;
             let props=probe(config,&staging).await?;
             write_json(&staging.join("props.json"),&props)?;
@@ -1793,6 +1849,14 @@ pub async fn serve(
     );
     metadata(config, &dir)?;
     probe(config, &dir).await?;
+    if config.service == Service::Acemusic {
+        for file in config.model_files()? {
+            let path = config.models_dir.join(&file.filename);
+            if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() == file.bytes) {
+                return Err(format!("Missing or incomplete ACE Music model: {}. Run download-models.", path.display()));
+            }
+        }
+    }
     let public = runtime::bind_loopback(config.public_port).map_err(|e| {
         format!(
             "Cannot bind {} on port {}: {e}",

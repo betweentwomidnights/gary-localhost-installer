@@ -522,6 +522,10 @@ impl ServiceManager {
                 let selected = self.selection(&svc.id).map(|selection| selection.encoding.as_str());
                 service.launch_args(&native.args, encoding.or(selected))?
             }
+            None if svc.id == "acemusic" => {
+                let models = crate::native_models::acemusic_catalog().models_dir(&self.repo_root);
+                gary4local_core::runtime::acemusic_launch_args(&models, svc.port)
+            }
             None => native.args.clone(),
         };
         let mut launch = NativeLaunch::new(
@@ -532,6 +536,9 @@ impl ServiceManager {
             crate::storage::runtime_env_vars(&self.repo_root),
             &self.native_env_template(svc),
         );
+        if svc.id == "acemusic" {
+            launch.env.push(("ACEMUSIC_DEVICE".into(), install.backend.clone().into()));
+        }
         if svc.id == "yuey" {
             if let Some(encoding) = crate::yuey_launch_encoding(&self.models_dir(), &install.dir) {
                 launch.env.push(("YUE2_ENCODING".into(), encoding.into()));
@@ -1232,6 +1239,14 @@ impl ServiceManager {
                 None => service.native_start_blocker(&self.repo_root, self.selection(&svc.id)),
             }) {
                 return Some(blocker);
+            }
+        }
+        if svc.id == "acemusic" {
+            let catalog = crate::native_models::acemusic_catalog();
+            let dir = catalog.models_dir(&self.repo_root);
+            if !catalog.component("acemusic-native::flash::MIXED")
+                .is_some_and(|component| crate::native_models::Catalog::present(component, &dir)) {
+                return Some("download ACE Music V1 Flash in Models".into());
             }
         }
         if svc.id == "yuey" {

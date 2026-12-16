@@ -1,0 +1,44 @@
+[
+  {
+    "id": "acemusic-native::flash::MIXED",
+    "label": "ACE Music V1 Flash",
+    "description": "Fixed Flash GGUF bundle with an INT8 language model",
+    "files": [
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "65bc2dedd29d98cb30d7158778360ad40d2d3f55",
+        "filename": "lm-int8.gguf",
+        "sha256": "16df04fe04ea86298e647b1d1a074e55903bf7c9fbdb6311c0d3279457c95d61",
+        "bytes": 2618595776
+      },
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "65bc2dedd29d98cb30d7158778360ad40d2d3f55",
+        "filename": "lm-int8/tokenizer.json",
+        "sha256": "180dc437638af067d84fa6fc44cc14a0073785b6451684dd2a0c25115b4814e9",
+        "bytes": 26084173
+      },
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "65bc2dedd29d98cb30d7158778360ad40d2d3f55",
+        "filename": "dit.gguf",
+        "sha256": "b6fd2281107a7f0c6907a32472fd6581abd1825c246b4201decb20e6c4afb4f0",
+        "bytes": 5877177056
+      },
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "65bc2dedd29d98cb30d7158778360ad40d2d3f55",
+        "filename": "dit/tokenizer/tokenizer.json",
+        "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+        "bytes": 12807982
+      },
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "65bc2dedd29d98cb30d7158778360ad40d2d3f55",
+        "filename": "decoder.gguf",
+        "sha256": "16c37d7cedfc720b2c1c05ce0d678619024ee999a94da08be2cc2cadf3e93c5e",
+        "bytes": 362293952
+      }
+    ]
+  }
+]

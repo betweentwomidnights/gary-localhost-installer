@@ -149,6 +149,19 @@ async fn requests_without_the_right_token_never_reach_a_service() {
 }
 
 #[tokio::test]
+async fn acemusic_and_ace_step_keep_distinct_carey_family_routes() {
+    let step = spawn_echo().await;
+    let music = spawn_echo().await;
+    let h = harness(HashMap::from([(Service::Carey, step), (Service::Acemusic, music)])).await;
+    for (route, upstream) in [("carey", step), ("acemusic", music)] {
+        let (status, body) = h.get(&format!("/{route}/props"), Some(&h.token)).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["path"], "/props");
+        assert_eq!(body["host"], format!("127.0.0.1:{upstream}"));
+    }
+}
+
+#[tokio::test]
 async fn forwards_to_the_prefixed_service_without_the_token() {
     let sa3 = spawn_echo().await;
     let carey = spawn_echo().await;

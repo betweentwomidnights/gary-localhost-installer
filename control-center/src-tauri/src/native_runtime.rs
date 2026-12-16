@@ -474,9 +474,10 @@ async fn probe(
     exe: &Path,
     env: &[(String, String)],
     path: Option<OsString>,
+    ace_legacy: bool,
 ) -> Result<serde_json::Value, String> {
     let mut cmd = tokio::process::Command::new(exe);
-    cmd.arg("--props")
+    cmd.arg(if ace_legacy { "--help" } else { "--props" })
         .envs(
             env.iter()
                 .map(|(key, value)| (key.as_str(), value.as_str())),
@@ -504,6 +505,7 @@ async fn probe(
             tail(&stderr, 1500)
         ));
     }
+    if ace_legacy { return gary4local_core::runtime::acemusic_legacy_probe(&output); }
     serde_json::from_slice(&output.stdout).map_err(|error| {
         format!(
             "the runtime check printed something other than JSON ({error}): {}",
@@ -1046,9 +1048,9 @@ async fn stage(
         }
         std::fs::create_dir_all(&staging)
             .map_err(|error| format!("cannot create {}: {error}", staging.display()))?;
-        extract_zip(&core, &staging)?;
+        gary4local_core::runtime::extract_native_archive(&core, &staging)?;
         if let Some(backend) = backend {
-            extract_zip(&backend, &staging)?;
+            gary4local_core::runtime::extract_native_archive(&backend, &staging)?;
         }
         std::fs::write(staging.join(STAMP_FILE), stamp)
             .map_err(|error| format!("cannot write the runtime stamp: {error}"))?;
@@ -1279,11 +1281,16 @@ async fn check(
 ) -> Result<serde_json::Value, String> {
     let env = launch_env(&info.service_env, &stamp.backend);
     let path = path_with_runtimes(&info.runtime_root, &stamp.runtimes);
-    let props = probe(exe, &env, path).await?;
+    let ace_legacy = info.service_id == "acemusic"
+        && stamp.version == gary4local_core::runtime::ACEMUSIC_LEGACY_PROBE_VERSION;
+    let props = probe(exe, &env, path, ace_legacy).await?;
+    if ace_legacy {
+        reporter.log("ACE Music v0.1.1 launcher passed. The first generation checks the selected backend.").await;
+    }
     for line in describe_devices(&props) {
         reporter.log(&line).await;
     }
-    if !props_has_backend(&props, &stamp.backend) {
+    if !ace_legacy && !props_has_backend(&props, &stamp.backend) {
         return Err(format!(
             "the {} backend did not initialise; the runtime saw only: {}",
             stamp.backend,
@@ -1292,7 +1299,8 @@ async fn check(
     }
     let serialized = serde_json::to_string_pretty(&props)
         .map_err(|error| format!("cannot keep the runtime check: {error}"))?;
-    if let Some(dir) = exe.parent() {
+    let props_dir = if info.service_id == "acemusic" { exe.parent().and_then(Path::parent) } else { exe.parent() };
+    if let Some(dir) = props_dir {
         std::fs::write(dir.join(PROPS_FILE), serialized)
             .map_err(|error| format!("cannot keep the runtime check: {error}"))?;
     }
@@ -1773,7 +1781,7 @@ mod tests {
                 };
                 let staging = stage(&core, Some(&backend), &stamp, &target).await.unwrap();
                 assert_ne!(staging, target);
-                assert!(probe(&staging.join("broken.exe"), &[], None).await.is_err());
+                assert!(probe(&staging.join("broken.exe"), &[], None, false).await.is_err());
                 assert_eq!(
                     std::fs::read(target.join("last-good.exe")).unwrap(),
                     b"last good"

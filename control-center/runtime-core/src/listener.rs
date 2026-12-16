@@ -27,7 +27,7 @@ pub const SETTINGS_FILE: &str = "listener.json";
 
 /// Path prefixes clients may use. gary4juce's tab names come first; the
 /// gary4local service ids are accepted too.
-pub const ROUTES: [(&str, Service); 11] = [
+pub const ROUTES: [(&str, Service); 12] = [
     ("gary", Service::Gary),
     ("terry", Service::Melodyflow),
     ("melodyflow", Service::Melodyflow),
@@ -39,6 +39,7 @@ pub const ROUTES: [(&str, Service); 11] = [
     ("sa3", Service::Sa3),
     ("yuey", Service::Yuey),
     ("darius", Service::Darius),
+    ("acemusic", Service::Acemusic),
 ];
 
 fn default_port() -> u16 {

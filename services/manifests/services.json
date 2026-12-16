@@ -897,6 +897,74 @@
         "MRT_MUSICCOCA": "${MODELS_DIR}/darius/resources/musiccoca"
       },
       "dependsOn": []
+    },
+    {
+      "id": "acemusic",
+      "displayName": "Carey · ACE Music",
+      "description": "ACE Music V1 Flash song generation with optional lyrics",
+      "port": 8009,
+      "runtime": "native",
+      "workingDir": "services/acemusic",
+      "native": {
+        "executable": "bin/acemusic-server.exe",
+        "modelsDir": "acemusic",
+        "version": "v0.1.1",
+        "platforms": {
+          "windows-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.1/acemusic-windows-x64.zip",
+              "sha256": "416b4fa88ae58f0e435e9be6b74d8d7d8ddf6de1f9e5da6a14aef577c635601d"
+            },
+            "backends": {
+              "cuda": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.1/acemusic-windows-x64.zip",
+                "sha256": "416b4fa88ae58f0e435e9be6b74d8d7d8ddf6de1f9e5da6a14aef577c635601d"
+              }
+            },
+            "prefer": [
+              "cuda"
+            ]
+          },
+          "macos-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.1/acemusic-macos-arm64.tar.gz",
+              "sha256": "057f5005667c13adaad9992faf2b4e8f45138c7c4be5a6b0843d900d86edfc42"
+            },
+            "backends": {
+              "metal": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.1/acemusic-macos-arm64.tar.gz",
+                "sha256": "057f5005667c13adaad9992faf2b4e8f45138c7c4be5a6b0843d900d86edfc42"
+              }
+            },
+            "prefer": [
+              "metal"
+            ]
+          },
+          "linux-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.1/acemusic-linux-x64-vulkan.tar.gz",
+              "sha256": "790ebd103b60200fc18da8558de8ab9da0e2b00fa5c225f5b4962b971ad41d85"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.1/acemusic-linux-x64-vulkan.tar.gz",
+                "sha256": "790ebd103b60200fc18da8558de8ab9da0e2b00fa5c225f5b4962b971ad41d85"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          }
+        }
+      },
+      "healthCheck": {
+        "endpoint": "/health",
+        "intervalSeconds": 15,
+        "timeoutSeconds": 5,
+        "startupGraceSeconds": 15
+      },
+      "env": {},
+      "dependsOn": []
     }
   ],
   "nativeRuntimes": {
