@@ -26,10 +26,10 @@ there are two ways to use it:
   drums, other, or any mix of them, steered by up to four weighted style
   prompts. **longest render** in the darius panel caps how many seconds of a
   long source it accompanies.
-- **live, with [MRTIPlug2](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.6.0).**
-  a VST3 and standalone app that jams along with your guitar, or any other
-  input, in real time through this darius. it finds gary4local on its own. the
-  darius panel links to it too.
+- **live, with [MRTIPlug2](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.7.0).**
+  the VST3 and standalone app jam along with your guitar or other input in
+  real time. the Demo finds gary4local on its own and uses this darius. the
+  Embedded build runs without gary4local.
 
 on my RTX 5070 laptop, live jamming keeps up comfortably on CUDA, and on Vulkan
 too. the only mac we have to test on is a fanless M4 MacBook Air: renders work
