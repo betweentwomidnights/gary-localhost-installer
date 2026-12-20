@@ -55,3 +55,17 @@ test('an existing Python environment keeps its usual Start action', async ({ pag
   await page.getByRole('button', { name: 'start', exact: true }).click();
   expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'activate_native_runtime'))).toBe(false);
 });
+
+test('ACE Music installs and starts its own runtime inside the Carey family', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&carey-family');
+  const family = page.getByRole('region', { name: 'Carey model family' });
+  const aceMusic = family.locator('.service-row').filter({ hasText: 'Carey · ACE Music' });
+  await expect(aceMusic.getByRole('button', { name: 'start', exact: true })).toBeDisabled();
+  await aceMusic.getByRole('button', { name: 'install runtime', exact: true }).click();
+  await expect(aceMusic.getByRole('button', { name: 'reinstall runtime', exact: true })).toBeVisible();
+  await expect(aceMusic.getByRole('button', { name: 'start', exact: true })).toBeEnabled();
+  await aceMusic.getByRole('button', { name: 'start', exact: true }).click();
+  await expect(aceMusic.getByRole('button', { name: 'stop', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.testCalls.filter(({ command }) => ['rebuild_env', 'start_service'].includes(command))))
+    .toEqual([{ command: 'rebuild_env', args: { serviceId: 'acemusic' } }, { command: 'start_service', args: { serviceId: 'acemusic' } }]);
+});

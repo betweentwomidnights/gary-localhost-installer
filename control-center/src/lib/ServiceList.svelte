@@ -242,7 +242,7 @@
       <section class="runtime-group" aria-label="Carey model family">
         <div class="group-header"><span class="group-name">Carey</span></div>
         <div class="group-members">
-          {#each entry.members as service (service.id)}{@render row(service, true)}{/each}
+          {#each entry.members as service (service.id)}{@render row(service, false)}{/each}
         </div>
       </section>
     {:else if "group" in entry}

@@ -33,7 +33,16 @@ const fresh = query.has('fresh');
 const legacy = query.has('legacy');
 let selected = fresh || legacy ? null : reference;
 let running = false;
+let aceMusicInstalled = false;
 function serviceInfo() {
+  if (query.has('carey-family')) return {
+    id: 'acemusic', display_name: 'Carey · ACE Music', port: 8009, status: running ? 'running' : 'stopped',
+    pid: null, error: null, runtime: 'native', env_exists: aceMusicInstalled,
+    native_backend: aceMusicInstalled ? 'cuda' : null, native_runtime_installed: aceMusicInstalled,
+    native_update_available: false, native_fallback_reason: null, build_status: null,
+    python_retired: true, migration_complete: false, has_migration: false, runtime_group: null,
+    start_blocker: aceMusicInstalled ? null : 'install runtime first',
+  };
   const ready = tiers.filter((tier) => models.find((entry) => entry.id === (serviceId === 'yuey' ? `yuey::${tier}` : primaryId(tier)))?.status === 'downloaded');
   const sharedMissing = query.has('missing-shared');
   return { id: serviceId, display_name: serviceId, port: 8006, status: running ? 'running' : 'stopped', pid: null, error: null,
@@ -291,6 +300,11 @@ mockIPC(async (command, args) => {
       return { encoding: selected };
     case 'get_migration_preview': return { legacyRuntimePresent: false, warnings: [], pythonStillNeeded: null, cleanupCandidates: [], cleanupToken: 'fixture' };
     case 'cleanup_legacy_installation': return { selection: { encoding: selected }, errors: [] };
+    case 'rebuild_env':
+      if (!query.has('carey-family') || args.serviceId !== 'acemusic') throw new Error('Unexpected runtime install');
+      aceMusicInstalled = true;
+      await emit('services-updated', [serviceInfo()]);
+      return;
     case 'start_service':
       if (query.has('slow-metal-start')) {
         await emit('services-updated', [{
@@ -324,4 +338,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
