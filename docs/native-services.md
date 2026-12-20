@@ -280,6 +280,11 @@ runtime too, but gary4juce runs it directly. gary4local doesn't install it.
 
 ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.2 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and Linux x64 Vulkan packages.
 
+For score remix, install the YuE runtime and download its shared models. ACE Music uses YuE's installed SheetSage2 transcriber and weights to build an ABC score, then renders a new performance of that score. In gary4juce choose the recording or output audio and use **score remix**.
+
+For raw continuation, also place the converted `flash-tokenizer.gguf` and `flash-translator.gguf` in `models/acemusic` under the selected gary4local storage root. The Flash download in Models contains the generation weights. The [ACE Music conversion instructions](https://github.com/betweentwomidnights/acemusic.cpp#continue-from-source-audio) cover the two additional encoder files. The v0.1.2 runtime needs FFmpeg on PATH for raw encoding. Restart the ACE Music service after adding assets so it picks up both modes. **Continue** in gary4juce keeps up to 40 seconds of source audio and appends the selected bars as measured at the host tempo.
+
+
 For a Windows headless setup:
 
 ```powershell

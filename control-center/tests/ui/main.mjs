@@ -36,7 +36,7 @@ let running = false;
 let aceMusicInstalled = false;
 function serviceInfo() {
   if (query.has('carey-family')) return {
-    id: 'acemusic', display_name: 'Carey · ACE Music', port: 8009, status: running ? 'running' : 'stopped',
+    id: 'acemusic', display_name: 'ace music', port: 8009, status: running ? 'running' : 'stopped',
     pid: null, error: null, runtime: 'native', env_exists: aceMusicInstalled,
     native_backend: aceMusicInstalled ? 'cuda' : null, native_runtime_installed: aceMusicInstalled,
     native_update_available: false, native_fallback_reason: null, build_status: null,

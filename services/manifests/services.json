@@ -488,7 +488,7 @@
     },
     {
       "id": "carey",
-      "displayName": "carey (ace-step 1.5)",
+      "displayName": "ace step",
       "description": "Stem generation (lego), continuation (complete), and remix (cover) with ACE-Step",
       "port": 8003,
       "entryPoint": "carey_wrapper.py",
@@ -900,8 +900,8 @@
     },
     {
       "id": "acemusic",
-      "displayName": "Carey · ACE Music",
-      "description": "ACE Music V1 Flash song generation with optional lyrics",
+      "displayName": "ace music",
+      "description": "ACE Music V1 Flash generation, continuation, and score remix",
       "port": 8009,
       "runtime": "native",
       "workingDir": "services/acemusic",

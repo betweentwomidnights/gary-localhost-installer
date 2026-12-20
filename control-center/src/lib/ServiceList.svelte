@@ -239,8 +239,8 @@
   {#each allErrors as message}<div class="all-error" role="alert">{message}</div>{/each}
   {#each entries as entry ("family" in entry ? `family:${entry.family}` : "group" in entry ? `group:${entry.group}` : entry.service.id)}
     {#if "family" in entry}
-      <section class="runtime-group" aria-label="Carey model family">
-        <div class="group-header"><span class="group-name">Carey</span></div>
+      <section class="runtime-group" aria-label="carey model family">
+        <div class="group-header"><span class="group-name">carey</span></div>
         <div class="group-members">
           {#each entry.members as service (service.id)}{@render row(service, false)}{/each}
         </div>

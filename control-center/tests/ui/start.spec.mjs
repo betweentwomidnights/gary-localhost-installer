@@ -58,8 +58,8 @@ test('an existing Python environment keeps its usual Start action', async ({ pag
 
 test('ACE Music installs and starts its own runtime inside the Carey family', async ({ page }) => {
   await page.goto('/tests/ui/?service=acemusic&carey-family');
-  const family = page.getByRole('region', { name: 'Carey model family' });
-  const aceMusic = family.locator('.service-row').filter({ hasText: 'Carey · ACE Music' });
+  const family = page.getByRole('region', { name: 'carey model family' });
+  const aceMusic = family.locator('.service-row').filter({ hasText: 'ace music' });
   await expect(aceMusic.getByRole('button', { name: 'start', exact: true })).toBeDisabled();
   await aceMusic.getByRole('button', { name: 'install runtime', exact: true }).click();
   await expect(aceMusic.getByRole('button', { name: 'reinstall runtime', exact: true })).toBeVisible();

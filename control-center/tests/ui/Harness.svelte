@@ -33,7 +33,7 @@
 {:else if captioning}
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
 {:else if showCareyFamily}
-  <ServiceList services={[{ ...service, id: 'carey', display_name: 'Carey · ACE-Step', port: 8003,
+  <ServiceList services={[{ ...service, id: 'carey', display_name: 'ace step', port: 8003,
       status: 'stopped', env_exists: true, native_runtime_installed: true, start_blocker: null }, service]}
     selectedServiceId={null} selectedRuntimeGroup={null} hfTokenConfigured={false} onSelect={noop} onSelectGroup={noop}
     onShowModels={noop} onManageCareyLoras={noop} onTrainCareyAce={noop} onManageSa3Loras={noop}

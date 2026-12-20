@@ -2,7 +2,7 @@ use crate::manifest::{HealthCheck, MigrationDef, NativeDef, NativePackage, Servi
 use crate::native_runtime::{self, NativeInstall, NativeLaunch};
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
@@ -504,6 +504,42 @@ impl ServiceManager {
         Ok((native, installed, launch))
     }
 
+    fn acemusic_audio_args(&self, models: &Path, yuey: &NativeInstall) -> Vec<String> {
+        let yuey_models = crate::model_manager::yuey_models_dir_in(&self.models_dir());
+        let raw = [
+            ("--semantic-model", models.join("flash-tokenizer.gguf")),
+            ("--translator", models.join("flash-translator.gguf")),
+            ("--vae-encoder", yuey.executable("yue2-vae-encode.exe")),
+            ("--vae", yuey_models.join("yue2-vae-v1.0-F16.gguf")),
+        ];
+        let score = [
+            ("--transcriber", yuey.executable("yue2-transcribe.exe")),
+            ("--transcription-model", yuey_models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf")),
+        ];
+        let present = |files: &[(&str, PathBuf)]| {
+            files.iter().all(|(_, path)| {
+                std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
+            })
+        };
+        let mut args = Vec::new();
+        if present(&raw) {
+            for (flag, path) in &raw {
+                args.extend([(*flag).to_owned(), path.to_string_lossy().into_owned()]);
+            }
+            let device = match yuey.backend.as_str() {
+                "cuda" | "vulkan" | "metal" => yuey.backend.as_str(),
+                _ => "cpu",
+            };
+            args.extend(["--vae-device".into(), device.into()]);
+        }
+        if present(&score) {
+            for (flag, path) in &score {
+                args.extend([(*flag).to_owned(), path.to_string_lossy().into_owned()]);
+            }
+        }
+        args
+    }
+
     /// The one place a native service's process is described. `encoding`
     /// overrides a migrated service's selected tier, for verifying a tier
     /// before selecting it.
@@ -517,6 +553,7 @@ impl ServiceManager {
             .native
             .as_ref()
             .ok_or_else(|| format!("{} has no native definition", svc.id))?;
+        let mut yuey_runtimes = Vec::new();
         let args = match crate::migration::service(&svc.id) {
             Some(service) => {
                 let selected = self.selection(&svc.id).map(|selection| selection.encoding.as_str());
@@ -524,7 +561,15 @@ impl ServiceManager {
             }
             None if svc.id == "acemusic" => {
                 let models = crate::native_models::acemusic_catalog().models_dir(&self.repo_root);
-                gary4local_core::runtime::acemusic_launch_args(&models, svc.port)
+                let mut args = gary4local_core::runtime::acemusic_launch_args(&models, svc.port);
+                if let Some(yuey) = self.find_service("yuey").and_then(|service| self.native_install(service)) {
+                    let audio_args = self.acemusic_audio_args(&models, &yuey);
+                    if !audio_args.is_empty() {
+                        yuey_runtimes = yuey.runtimes;
+                        args.extend(audio_args);
+                    }
+                }
+                args
             }
             None => native.args.clone(),
         };
@@ -538,6 +583,17 @@ impl ServiceManager {
         );
         if svc.id == "acemusic" {
             launch.env.push(("ACEMUSIC_DEVICE".into(), install.backend.clone().into()));
+            if !yuey_runtimes.is_empty() {
+                let mut runtimes = install.runtimes.clone();
+                for runtime in yuey_runtimes {
+                    if !runtimes.contains(&runtime) {
+                        runtimes.push(runtime);
+                    }
+                }
+                if let Some(path) = gary4local_core::runtime::path_with_runtimes(&self.repo_root, &runtimes) {
+                    launch.env.push(("PATH".into(), path));
+                }
+            }
         }
         if svc.id == "yuey" {
             if let Some(encoding) = crate::yuey_launch_encoding(&self.models_dir(), &install.dir) {
@@ -2460,6 +2516,74 @@ mod tests {
     }
 
     #[test]
+    fn acemusic_launch_adds_audio_features_when_their_assets_are_installed() {
+        let root = std::env::temp_dir().join(format!(
+            "gary-acemusic-audio-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut manifest: crate::manifest::Manifest =
+            serde_json::from_str(include_str!("../../../services/manifests/services.json")).unwrap();
+        manifest.resolve_native_bundles().unwrap();
+        let manager = ServiceManager::new(manifest.services, root.clone());
+        let svc = manager.find_service("acemusic").unwrap();
+        let ace = NativeInstall {
+            dir: manager.native_dir(svc),
+            backend: "cuda".into(),
+            runtimes: vec![],
+            version: Some("v0.1.2".into()),
+            fallback_reason: None,
+        };
+        let models = crate::native_models::acemusic_catalog().models_dir(&root);
+        let yuey_models = crate::model_manager::yuey_models_dir_in(&manager.models_dir());
+        let yuey_dir = manager.native_dir_for("yuey").unwrap();
+        for dir in [&models, &yuey_models, &yuey_dir] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let fixture = |path| std::fs::write(path, b"fixture").unwrap();
+        let base_args = gary4local_core::runtime::acemusic_launch_args(&models, 8009);
+        assert_eq!(manager.native_launch(svc, &ace, None).unwrap().args, base_args);
+
+        let tool = |name| yuey_dir.join(gary4local_core::runtime::executable_name(name));
+        fixture(tool("yue2-server.exe"));
+        fixture(tool("yue2-transcribe.exe"));
+        let stamp = native_runtime::NativeStamp {
+            core_sha256: None,
+            backend_sha256: None,
+            version: "fixture".into(),
+            platform: native_runtime::current_platform().into(),
+            backend: "cuda".into(),
+            requested_backend: "cuda".into(),
+            fallback_reason: None,
+            runtimes: vec!["cudart-12.8".into()],
+        };
+        std::fs::write(yuey_dir.join("gary-native.json"), serde_json::to_vec(&stamp).unwrap()).unwrap();
+        fixture(yuey_models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf"));
+        let score = manager.native_launch(svc, &ace, None).unwrap();
+        assert_eq!(score.args.len(), base_args.len() + 4);
+        assert!(score.args.windows(2).any(|args| args[0] == "--transcriber"
+            && Path::new(&args[1]) == tool("yue2-transcribe.exe")));
+        assert!(!score.args.iter().any(|arg| arg == "--semantic-model"));
+
+        fixture(tool("yue2-vae-encode.exe"));
+        fixture(yuey_models.join("yue2-vae-v1.0-F16.gguf"));
+        fixture(models.join("flash-tokenizer.gguf"));
+        assert_eq!(manager.native_launch(svc, &ace, None).unwrap().args, score.args);
+        fixture(models.join("flash-translator.gguf"));
+        let both = manager.native_launch(svc, &ace, None).unwrap();
+        assert!(both.args.windows(2).any(|args| args[0] == "--semantic-model"
+            && Path::new(&args[1]) == models.join("flash-tokenizer.gguf")));
+        assert!(both.args.windows(2).any(|args| args == ["--vae-device", "cuda"]));
+        assert!(both.args.iter().any(|arg| arg == "--transcription-model"));
+        let path = both.env.iter().rev().find(|(key, _)| key == "PATH").unwrap();
+        assert_eq!(std::env::split_paths(&path.1).next().unwrap(), root.join("native-runtimes/cudart-12.8"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn each_missing_or_outdated_runtime_is_updated_once() {
         let root = std::env::temp_dir().join(format!(
             "gary-outdated-runtimes-{}-{}",
@@ -2473,12 +2597,19 @@ mod tests {
             serde_json::from_str(include_str!("../../../services/manifests/services.json")).unwrap();
         manifest.resolve_native_bundles().unwrap();
         let mut manager = ServiceManager::new(manifest.services, root.clone());
+        let has_acemusic = manager.find_service("acemusic").and_then(|svc| svc.native.as_ref())
+            .is_some_and(|native| native.platforms.contains_key(native_runtime::current_platform()));
+        let expected = |ids: &[&str]| {
+            let mut ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
+            if has_acemusic { ids.push("acemusic".into()); }
+            ids
+        };
         // gary and terry share one runtime; fresh, unselected services also
         // install their candidate, without downloading models or activating.
         for service in manager.services.iter_mut().filter(|service| ["gary", "melodyflow"].contains(&service.id.as_str())) {
             service.runtime = ServiceRuntime::Native;
         }
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "stable-audio", "carey", "yuey", "darius"]);
+        assert_eq!(manager.outdated_native_runtimes(), expected(&["gary", "stable-audio", "carey", "yuey", "darius"]));
 
         let svc = manager.find_service("gary").unwrap();
         let native = svc.native.clone().unwrap();
@@ -2496,9 +2627,9 @@ mod tests {
             runtimes: vec![],
         };
         std::fs::write(native_dir.join("gary-native.json"), serde_json::to_vec(&stamp(&native.version)).unwrap()).unwrap();
-        assert_eq!(manager.outdated_native_runtimes(), ["stable-audio", "carey", "yuey", "darius"]);
+        assert_eq!(manager.outdated_native_runtimes(), expected(&["stable-audio", "carey", "yuey", "darius"]));
         std::fs::write(native_dir.join("gary-native.json"), serde_json::to_vec(&stamp("v0.0.1")).unwrap()).unwrap();
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "stable-audio", "carey", "yuey", "darius"]);
+        assert_eq!(manager.outdated_native_runtimes(), expected(&["gary", "stable-audio", "carey", "yuey", "darius"]));
         let svc = manager.find_service("stable-audio").unwrap();
         let native = svc.native.as_ref().unwrap();
         let dir = manager.native_dir(svc);
@@ -2513,10 +2644,10 @@ mod tests {
             assert!(!info.migration_complete && manager.selection(id).is_none());
             assert!(!manager.is_native(id), "model activation is still a separate choice");
         }
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "carey", "yuey", "darius"]);
+        assert_eq!(manager.outdated_native_runtimes(), expected(&["gary", "carey", "yuey", "darius"]));
         let carey = manager.services.iter_mut().find(|service| service.id == "carey").unwrap();
         carey.native.as_mut().unwrap().platforms.remove(native_runtime::current_platform());
-        assert_eq!(manager.outdated_native_runtimes(), ["gary", "yuey", "darius"]);
+        assert_eq!(manager.outdated_native_runtimes(), expected(&["gary", "yuey", "darius"]));
         let carey = manager.get_service_info().into_iter().find(|info| info.id == "carey").unwrap();
         assert!(carey.native_runtime_unavailable.is_some());
         let _ = std::fs::remove_dir_all(&root);
