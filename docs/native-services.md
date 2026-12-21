@@ -278,9 +278,9 @@ runtime too, but gary4juce runs it directly. gary4local doesn't install it.
 
 ## Carey family · ACE Music
 
-ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.5 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and split core and Vulkan packages for Linux x64 and ARM64. Generate and Continue require `target_duration` and `max_duration` in seconds. The runtime reports overall progress while the job runs and the actual length and finish reason when the WAV is ready.
+ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.6 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and split core and Vulkan packages for Linux x64 and ARM64. Generate and Continue require `target_duration` and `max_duration` in seconds. The runtime reports overall progress while the job runs and the actual length and finish reason when the WAV is ready.
 
-The ACE Music generation panel saves a natural length of 120 to 600 seconds. A runtime that advertises `natural_max_seconds` applies the setting after restarting the service. In gary4juce it applies to **let ACE Music choose** in Generate and Continue. ACE Music v0.1.5 uses the 120-second default.
+The ACE Music generation panel saves a natural length of 120 to 600 seconds, with 120 as the default. The runtime advertises `natural_max_seconds` after restarting the service. In gary4juce the setting applies to **let ACE Music choose** in Generate and Continue.
 
 For score remix, install the YuE runtime and download its shared models. ACE Music uses YuE's installed SheetSage2 transcriber and weights to build an ABC score, then renders a new performance of that score. In gary4juce choose the recording or output audio and use **score remix**.
 
