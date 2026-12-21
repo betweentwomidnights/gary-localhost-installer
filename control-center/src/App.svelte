@@ -19,6 +19,7 @@
   import { downloadRecommendedModels } from "./lib/runtimeSetup";
   import YueyGenerationPanel, { type YueyGenerationSettings } from "./lib/YueyGenerationPanel.svelte";
   import DariusGenerationPanel, { type DariusGenerationSettings } from "./lib/DariusGenerationPanel.svelte";
+  import AceMusicGenerationPanel, { type AceMusicGenerationSettings } from "./lib/AceMusicGenerationPanel.svelte";
   import DariusJamBanner from "./lib/DariusJamBanner.svelte";
   import CareyLoraModal from "./lib/CareyLoraModal.svelte";
   import CareyAceTrainingModal from "./lib/CareyAceTrainingModal.svelte";
@@ -90,6 +91,7 @@
     yueyEncoding: string;
     yueyGeneration: YueyGenerationSettings;
     dariusGeneration: DariusGenerationSettings;
+    acemusicGeneration: AceMusicGenerationSettings;
     closeActionOnX: "ask" | "tray" | "quit";
     autoCheckUpdates: boolean;
     skippedUpdateVersion: string | null;
@@ -223,6 +225,7 @@
     yueyEncoding: "",
     yueyGeneration: { instrumentalMethod: "transfer", instrumentalAdapter: true, naturalMaxSeconds: 180 },
     dariusGeneration: { maxSeconds: 600 },
+    acemusicGeneration: { naturalMaxSeconds: 120 },
     closeActionOnX: "ask",
     autoCheckUpdates: true,
     skippedUpdateVersion: null,
@@ -833,6 +836,10 @@
     appSettings = { ...appSettings, dariusGeneration: settings };
   }
 
+  function onAceMusicGenerationSettingUpdated(settings: AceMusicGenerationSettings) {
+    appSettings = { ...appSettings, acemusicGeneration: settings };
+  }
+
   function onCloseRequestEvent() {
     closeRequestModalOpen = true;
     rememberCloseChoice = false;
@@ -1059,6 +1066,12 @@
             settings={appSettings.dariusGeneration}
             serviceStatus={selectedService.status}
             onUpdated={onDariusGenerationSettingUpdated}
+          />
+        {:else if selectedServiceId === "acemusic" && selectedService}
+          <AceMusicGenerationPanel
+            settings={appSettings.acemusicGeneration}
+            serviceStatus={selectedService.status}
+            onUpdated={onAceMusicGenerationSettingUpdated}
           />
         {:else if selectedServiceId === "yuey"}
           <YueyRuntimeBanner

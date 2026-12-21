@@ -206,6 +206,31 @@ struct DariusGenerationSettingsPatch {
     max_seconds: Option<u32>,
 }
 
+const ACEMUSIC_NATURAL_MAX_SECONDS: std::ops::RangeInclusive<u32> = 120..=600;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct AceMusicGenerationSettings {
+    natural_max_seconds: u32,
+}
+
+impl Default for AceMusicGenerationSettings {
+    fn default() -> Self {
+        Self { natural_max_seconds: *ACEMUSIC_NATURAL_MAX_SECONDS.start() }
+    }
+}
+
+impl AceMusicGenerationSettings {
+    fn new(natural_max_seconds: u32) -> Self {
+        Self {
+            natural_max_seconds: natural_max_seconds.clamp(
+                *ACEMUSIC_NATURAL_MAX_SECONDS.start(),
+                *ACEMUSIC_NATURAL_MAX_SECONDS.end(),
+            ),
+        }
+    }
+}
+
 /// What yuey does with instrumental requests that leave these out, and how long
 /// a song it may plan on its own. Passed to the server as YUE2_* env at launch,
 /// so they apply to every client, gary4juce included; a request that sets a
@@ -315,6 +340,8 @@ struct AppSettings {
     #[serde(default)]
     darius_generation: DariusGenerationSettings,
     #[serde(default)]
+    acemusic_generation: AceMusicGenerationSettings,
+    #[serde(default)]
     close_action_on_x: CloseActionOnX,
     #[serde(default = "default_auto_check_updates")]
     auto_check_updates: bool,
@@ -337,6 +364,7 @@ impl Default for AppSettings {
             yuey_encoding: String::new(),
             yuey_generation: YueyGenerationSettings::default(),
             darius_generation: DariusGenerationSettings::default(),
+            acemusic_generation: AceMusicGenerationSettings::default(),
             close_action_on_x: CloseActionOnX::Ask,
             auto_check_updates: default_auto_check_updates(),
             skipped_update_version: None,
@@ -387,6 +415,8 @@ struct AppSettingsPatch {
     yuey_generation: Option<YueyGenerationSettingsPatch>,
     #[serde(default)]
     darius_generation: Option<DariusGenerationSettingsPatch>,
+    #[serde(default)]
+    acemusic_generation: Option<AceMusicGenerationSettings>,
     #[serde(default)]
     close_action_on_x: Option<CloseActionOnX>,
     #[serde(default)]
@@ -1775,6 +1805,9 @@ fn merge_app_settings(patch: AppSettingsPatch) -> AppSettings {
 
     if let Some(darius_generation) = patch.darius_generation {
         merge_darius_generation_settings(&mut current.darius_generation, darius_generation);
+    }
+    if let Some(settings) = patch.acemusic_generation {
+        current.acemusic_generation = AceMusicGenerationSettings::new(settings.natural_max_seconds);
     }
 
     if let Some(close_action_on_x) = patch.close_action_on_x {
@@ -5352,6 +5385,24 @@ pub(crate) fn darius_generation_env() -> Vec<(&'static str, String)> {
 
 fn darius_generation_env_for(settings: &DariusGenerationSettings) -> Vec<(&'static str, String)> {
     vec![("MRT_MAX_SECONDS", settings.max_seconds.to_string())]
+}
+
+fn acemusic_natural_max_seconds() -> String {
+    AceMusicGenerationSettings::new(read_app_settings().acemusic_generation.natural_max_seconds)
+        .natural_max_seconds.to_string()
+}
+
+#[cfg(test)]
+#[test]
+fn acemusic_natural_length_defaults_and_saved_overrides() {
+    let settings: AppSettings = serde_json::from_str("{}").unwrap();
+    assert_eq!(settings.acemusic_generation.natural_max_seconds, 120);
+    let settings: AppSettings = serde_json::from_value(serde_json::json!({
+        "acemusicGeneration": { "naturalMaxSeconds": 180 },
+    })).unwrap();
+    assert_eq!(settings.acemusic_generation.natural_max_seconds, 180);
+    assert_eq!(AceMusicGenerationSettings::new(90).natural_max_seconds, 120);
+    assert_eq!(AceMusicGenerationSettings::new(900).natural_max_seconds, 600);
 }
 
 #[cfg(test)]

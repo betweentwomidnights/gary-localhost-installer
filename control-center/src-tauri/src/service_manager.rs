@@ -583,6 +583,7 @@ impl ServiceManager {
         );
         if svc.id == "acemusic" {
             launch.env.push(("ACEMUSIC_DEVICE".into(), install.backend.clone().into()));
+            launch.env.push(("ACEMUSIC_NATURAL_MAX_SECONDS".into(), crate::acemusic_natural_max_seconds().into()));
             if !yuey_runtimes.is_empty() {
                 let mut runtimes = install.runtimes.clone();
                 for runtime in yuey_runtimes {
