@@ -1257,11 +1257,33 @@ mod bundle_root_tests {
         let shared_runtime = runtime.join("services/audiocraft/native");
         std::fs::create_dir_all(&shared_runtime).unwrap();
         std::fs::write(shared_runtime.join("musicgen-server.exe"), b"shared exe").unwrap();
+        let manifest = crate::manifest::bundled();
+        for id in ["darius", "acemusic"] {
+            let service = manifest.services.iter().find(|service| service.id == id).unwrap();
+            let native = service.native.as_ref().unwrap();
+            let dir = runtime.join(&service.working_dir).join(crate::native_runtime::NATIVE_DIR);
+            let exe = dir.join(gary4local_core::runtime::executable_name(&native.executable));
+            std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            std::fs::write(exe, b"downloaded exe").unwrap();
+            std::fs::write(dir.join("gary-native.json"), serde_json::to_vec(&serde_json::json!({
+                "version": native.version,
+                "platform": crate::native_runtime::current_platform(),
+                "backend": "cuda",
+                "requestedBackend": "cuda",
+            })).unwrap()).unwrap();
+        }
+        let obsolete = runtime.join("services/old-bundled-service");
+        std::fs::create_dir_all(&obsolete).unwrap();
 
         super::sync_bundled_services_to_runtime(&bundle, &runtime).unwrap();
 
         assert!(installed.join("native").join("yue2-server.exe").is_file());
         assert!(shared_runtime.join("musicgen-server.exe").is_file());
+        let manager = crate::ServiceManager::new(manifest.services.clone(), runtime.clone());
+        for id in ["darius", "acemusic"] {
+            assert!(manager.native_runtime_current(id), "{id} runtime must survive a bundle refresh");
+        }
+        assert!(!obsolete.exists());
         assert!(installed.join("README.md").is_file());
         assert_eq!(std::fs::read(installed.join(".venv/Scripts/python.exe")).unwrap(), b"alternate Python environment");
         assert!(!installed.join("stale.txt").exists());
@@ -1489,8 +1511,12 @@ fn sync_bundled_services_to_runtime(bundle_root: &Path, runtime_root: &Path) -> 
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        // A shared install can have a runtime directory with no bundled source.
-        if !bundle_names.contains(&name) && !retired.contains(&name) && !native_bundles.contains_key(&name) {
+        // Downloaded standalone and shared runtimes can have no bundled source.
+        if !bundle_names.contains(&name)
+            && !retired.contains(&name)
+            && !native_bundles.contains_key(&name)
+            && !existing.join(native_runtime::NATIVE_DIR).is_dir()
+        {
             remove_path(&existing)?;
         }
     }
