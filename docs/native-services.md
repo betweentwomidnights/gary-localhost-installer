@@ -278,11 +278,11 @@ runtime too, but gary4juce runs it directly. gary4local doesn't install it.
 
 ## Carey family · ACE Music
 
-ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.4 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and split core and Vulkan packages for Linux x64 and ARM64. The runtime reports overall generation progress and stage counters to gary4juce.
+ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.5 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and split core and Vulkan packages for Linux x64 and ARM64. Generate and Continue require `target_duration` and `max_duration` in seconds. The runtime reports overall progress while the job runs and the actual length and finish reason when the WAV is ready.
 
 For score remix, install the YuE runtime and download its shared models. ACE Music uses YuE's installed SheetSage2 transcriber and weights to build an ABC score, then renders a new performance of that score. In gary4juce choose the recording or output audio and use **score remix**.
 
-For raw continuation, also place the converted `flash-tokenizer.gguf` and `flash-translator.gguf` in `models/acemusic` under the selected gary4local storage root. The Flash download in Models contains the generation weights. The [ACE Music conversion instructions](https://github.com/betweentwomidnights/acemusic.cpp#continue-from-source-audio) cover the two additional encoder files. The runtime needs FFmpeg on PATH for raw encoding. Restart the ACE Music service after adding assets so it picks up both modes. **Continue** in gary4juce keeps up to 40 seconds of source audio and appends the selected bars as measured at the host tempo.
+For raw continuation, also place the converted `flash-tokenizer.gguf` and `flash-translator.gguf` in `models/acemusic` under the selected gary4local storage root. The Flash download in Models contains the generation weights. The [ACE Music conversion instructions](https://github.com/betweentwomidnights/acemusic.cpp#continue-from-source-audio) cover the two additional encoder files. The runtime needs FFmpeg on PATH for raw encoding. Restart the ACE Music service after adding assets so it picks up both modes. **From audio** keeps up to 40 seconds of source audio. **From score** extends the transcribed score and renders a fresh performance. On Continue, the target and ceiling include the source.
 
 
 For a Windows headless setup:
