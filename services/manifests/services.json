@@ -908,17 +908,17 @@
       "native": {
         "executable": "bin/acemusic-server.exe",
         "modelsDir": "acemusic",
-        "version": "v0.1.3",
+        "version": "v0.1.4",
         "platforms": {
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.3/acemusic-windows-x64.zip",
-              "sha256": "8d133fa9de72e12e416b35de36ff278cae78fbf2efb0e1eea09e8ff10ccc4bdc"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-windows-x64.zip",
+              "sha256": "96176b527203652ca3be20f629d234b735d6c54d543314d0552d98f794f53690"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.3/acemusic-windows-x64.zip",
-                "sha256": "8d133fa9de72e12e416b35de36ff278cae78fbf2efb0e1eea09e8ff10ccc4bdc"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-windows-x64.zip",
+                "sha256": "96176b527203652ca3be20f629d234b735d6c54d543314d0552d98f794f53690"
               }
             },
             "prefer": [
@@ -927,13 +927,13 @@
           },
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.3/acemusic-macos-arm64.tar.gz",
-              "sha256": "c0a96daf4dc24ddb27880c48790f5448b2cc3a91a4bb487a25290a73fcc82213"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-macos-arm64.tar.gz",
+              "sha256": "4b1d04beff173132852c20cef5c484e9d98fcbfedb34f471721566d4fdd125e5"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.3/acemusic-macos-arm64.tar.gz",
-                "sha256": "c0a96daf4dc24ddb27880c48790f5448b2cc3a91a4bb487a25290a73fcc82213"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-macos-arm64.tar.gz",
+                "sha256": "4b1d04beff173132852c20cef5c484e9d98fcbfedb34f471721566d4fdd125e5"
               }
             },
             "prefer": [
@@ -942,13 +942,28 @@
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.3/acemusic-linux-x64-vulkan.tar.gz",
-              "sha256": "af9aede70d6bdeb0f09a91bc899c8ecaa255a8f635ea0c9709fee8367a72cbf1"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-v0.1.4-linux-x64-core.zip",
+              "sha256": "ab9871c09310666073fb33ce9f030615aac28692eb57375accc6008b52508d3d"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.3/acemusic-linux-x64-vulkan.tar.gz",
-                "sha256": "af9aede70d6bdeb0f09a91bc899c8ecaa255a8f635ea0c9709fee8367a72cbf1"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-v0.1.4-linux-x64-vulkan.zip",
+                "sha256": "5c946e32b90c44b81702ca85cdb19bf972f38f68f745988c86670bfaf510b7b9"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          },
+          "linux-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-v0.1.4-linux-arm64-core.zip",
+              "sha256": "4b4bb626ba6471610217a5b343dea32ba64473a6bcbe00104cdda885ac5cbfae"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.4/acemusic-v0.1.4-linux-arm64-vulkan.zip",
+                "sha256": "fd8703aab65d338802c4a2c31ceaf51cb734b5992ff8459503fc3a25f03f58f6"
               }
             },
             "prefer": [

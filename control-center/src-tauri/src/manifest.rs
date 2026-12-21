@@ -6,12 +6,7 @@ mod tests {
     #[test]
     fn split_linux_packages_are_pinned_for_both_architectures() {
         let manifest = bundled();
-        // ACE Music's combined archives have their own contract below.
-        for service in manifest
-            .services
-            .iter()
-            .filter(|service| service.id != "acemusic")
-        {
+        for service in &manifest.services {
             let Some(native) = service.native.as_ref() else { continue; };
             for platform in ["linux-x64", "linux-arm64"] {
                 let packages = &native.platforms[platform];
@@ -49,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn acemusic_pins_combined_native_archives() {
+    fn acemusic_pins_combined_windows_and_macos_archives() {
         let manifest = bundled();
         let service = manifest
             .services
@@ -61,9 +56,7 @@ mod tests {
         let platforms = [
             ("windows-x64", "cuda", "acemusic-windows-x64.zip"),
             ("macos-arm64", "metal", "acemusic-macos-arm64.tar.gz"),
-            ("linux-x64", "vulkan", "acemusic-linux-x64-vulkan.tar.gz"),
         ];
-        assert_eq!(native.platforms.len(), platforms.len());
         for (platform, backend, archive) in platforms {
             let packages = &native.platforms[platform];
             assert_eq!(packages.prefer, [backend], "{platform}");

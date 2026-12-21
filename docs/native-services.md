@@ -278,7 +278,7 @@ runtime too, but gary4juce runs it directly. gary4local doesn't install it.
 
 ## Carey family · ACE Music
 
-ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.3 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and Linux x64 Vulkan packages. The runtime reports overall generation progress and stage counters to gary4juce.
+ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.4 runtime and the Flash model bundle. It offers Windows x64 CUDA, Apple silicon Metal, and split core and Vulkan packages for Linux x64 and ARM64. The runtime reports overall generation progress and stage counters to gary4juce.
 
 For score remix, install the YuE runtime and download its shared models. ACE Music uses YuE's installed SheetSage2 transcriber and weights to build an ABC score, then renders a new performance of that score. In gary4juce choose the recording or output audio and use **score remix**.
 
