@@ -9,12 +9,13 @@ import gary from '../../src-tauri/gary-models.json';
 import jerry from '../../src-tauri/stable-audio-models.json';
 import terry from '../../src-tauri/melodyflow-models.json';
 import foundation from '../../src-tauri/foundation-models.json';
+import aceMusic from '../../runtime-core/acemusic-models.json';
 
 const query = new URLSearchParams(location.search);
 const serviceId = query.get('service') ?? 'sa3';
 const reference = serviceId === 'carey' ? 'BF16' : 'F16';
 const tiers = serviceId === 'melodyflow' ? ['F16'] : [reference, 'Q8_0', 'Q4_K_M'];
-const catalogs = { sa3, carey, gary, 'stable-audio': jerry, melodyflow: terry, foundation };
+const catalogs = { sa3, carey, gary, 'stable-audio': jerry, melodyflow: terry, foundation, acemusic: aceMusic };
 const catalog = catalogs[serviceId] ?? [];
 const primaryId = (tier) => serviceId === 'sa3' ? `sa3-native::medium-${tier}`
   : serviceId === 'carey' ? `carey-native::base::${tier}`
@@ -29,6 +30,7 @@ let models = serviceId === 'yuey'
   : catalog.map((entry) => model(entry.id, entry.label));
 if (query.has('missing-shared')) models.filter((entry) => entry.id.endsWith('::text') || entry.id.endsWith('::shared') || entry.id.endsWith('::encoder')).forEach((entry) => entry.status = 'available');
 if (query.has('failed')) models.find((entry) => entry.id === primaryId('Q4_K_M')).status = 'failed';
+if (serviceId === 'acemusic' && query.has('missing-model')) models.forEach((entry) => entry.status = 'available');
 const fresh = query.has('fresh');
 const legacy = query.has('legacy');
 let selected = fresh || legacy ? null : reference;
@@ -288,10 +290,13 @@ mockIPC(async (command, args) => {
     case 'get_native_model_recommendations': return { tier: reference, components: [primaryId(reference)] };
     case 'get_native_runtime_info': return { installed: true, devOverride: false, backend: 'vulkan', preference: 'auto', offeredBackends: ['vulkan'], version: 'test', manifestVersion: 'test', devices: [], recommendedEncoding: reference };
     case 'get_sa3_native_decoder_state': return { enabled: false, prepared: false, sourcePresent: false, error: null };
-    case 'get_migration_profile': return { label: serviceId, tiers,
+    case 'get_migration_profile':
+      if (args.serviceId === 'acemusic') throw 'acemusic has no native migration';
+      return { label: serviceId, tiers,
       tierComponents: Object.fromEntries(tiers.map((tier) => [tier, [primaryId(tier), ...(serviceId === 'foundation' ? ['foundation-native::encoder'] : [])]])),
       tierOptions: {}, optionsLabel: null };
     case 'get_yuey_tiers': return { installed: tiers.filter((tier) => models.find((entry) => entry.id === `yuey::${tier}`)?.status === 'downloaded'), chosen: selected, active: selected };
+    case 'prepare_native_models': return args.componentIds;
     case 'get_services': return [{ ...serviceInfo(), status: query.has('running') ? 'running' : serviceInfo().status }];
     case 'activate_native_runtime':
     case 'select_native_model':
@@ -338,4 +343,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRecommendations: query.has('recommendations'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });

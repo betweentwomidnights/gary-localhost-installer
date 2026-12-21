@@ -69,3 +69,23 @@ test('ACE Music installs and starts its own runtime inside the Carey family', as
   expect(await page.evaluate(() => window.testCalls.filter(({ command }) => ['rebuild_env', 'start_service'].includes(command))))
     .toEqual([{ command: 'rebuild_env', args: { serviceId: 'acemusic' } }, { command: 'start_service', args: { serviceId: 'acemusic' } }]);
 });
+
+test('ACE Music queues the Flash model directly from the service panel', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&recommendations&missing-model');
+  const download = page.getByRole('button', { name: 'download recommended models' });
+  await expect(download).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await download.click();
+  await expect.poll(() => page.evaluate(() => window.testCalls.find(({ command }) => command === 'prepare_native_models')?.args)).toEqual({
+    serviceId: 'acemusic', componentIds: ['acemusic-native::flash::MIXED'], waitForCompletion: false,
+  });
+  expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_migration_profile'))).toBe(false);
+});
+
+test('ACE Music hides the recommended download when Flash is installed', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&recommendations');
+  await expect.poll(() => page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_models'))).toBe(true);
+  await expect(page.getByRole('button', { name: 'download recommended models' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_migration_profile'))).toBe(false);
+});

@@ -144,6 +144,7 @@ export async function useNativeModel(serviceId: string, encoding: string) {
 
 /** Generation essentials only; optional variants and training bases stay in Models. */
 export async function recommendedModelIds(serviceId: string): Promise<string[]> {
+  if (serviceId === "acemusic") return ["acemusic-native::flash::MIXED"];
   if (serviceId === "darius") {
     const models = await invoke<{ id: string; status: string }[]>("get_models");
     const tiers = ["darius-native::base::Q4_K_M", "darius-native::base::Q8_0"];

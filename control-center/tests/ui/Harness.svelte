@@ -9,9 +9,11 @@
   import YueyLoraTrainingModal from '../../src/lib/YueyLoraTrainingModal.svelte';
   import YueyLoraModal from '../../src/lib/YueyLoraModal.svelte';
   import Sa3LoraModal from '../../src/lib/Sa3LoraModal.svelte';
+  import RecommendedModelDownload from '../../src/lib/RecommendedModelDownload.svelte';
+  import { downloadRecommendedModels } from '../../src/lib/runtimeSetup';
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras, sa3Loras, showCareyFamily } = $props();
+  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras, sa3Loras, showCareyFamily, showRecommendations } = $props();
   let service = $state(initialService);
   onMount(() => {
     const listener = listen('services-updated', (event) => service = event.payload[0]);
@@ -32,6 +34,8 @@
   <YueyLoraTrainingModal open={true} onClose={noop} onShowModels={noop} />
 {:else if captioning}
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
+{:else if showRecommendations}
+  <RecommendedModelDownload {serviceId} ready={true} busy={false} onDownload={() => downloadRecommendedModels(serviceId)} />
 {:else if showCareyFamily}
   <ServiceList services={[{ ...service, id: 'carey', display_name: 'ace step', port: 8003,
       status: 'stopped', env_exists: true, native_runtime_installed: true, start_blocker: null }, service]}
