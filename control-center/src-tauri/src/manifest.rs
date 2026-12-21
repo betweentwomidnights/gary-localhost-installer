@@ -4,10 +4,14 @@ pub use gary4local_core::manifest::*;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn linux_previews_pin_gpu_packages_for_both_architectures() {
-        let mut manifest: super::Manifest = serde_json::from_str(super::BUNDLED_JSON).unwrap();
-        manifest.resolve_native_bundles().unwrap();
-        for service in &manifest.services {
+    fn split_linux_packages_are_pinned_for_both_architectures() {
+        let manifest = bundled();
+        // ACE Music's combined archives have their own contract below.
+        for service in manifest
+            .services
+            .iter()
+            .filter(|service| service.id != "acemusic")
+        {
             let Some(native) = service.native.as_ref() else { continue; };
             for platform in ["linux-x64", "linux-arm64"] {
                 let packages = &native.platforms[platform];
@@ -42,6 +46,45 @@ mod tests {
             .resolve_native_bundles()
             .expect("bundle references should resolve");
         manifest
+    }
+
+    #[test]
+    fn acemusic_pins_combined_native_archives() {
+        let manifest = bundled();
+        let service = manifest
+            .services
+            .iter()
+            .find(|service| service.id == "acemusic")
+            .unwrap();
+        assert_eq!(service.runtime, ServiceRuntime::Native);
+        let native = service.native.as_ref().unwrap();
+        let platforms = [
+            ("windows-x64", "cuda", "acemusic-windows-x64.zip"),
+            ("macos-arm64", "metal", "acemusic-macos-arm64.tar.gz"),
+            ("linux-x64", "vulkan", "acemusic-linux-x64-vulkan.tar.gz"),
+        ];
+        assert_eq!(native.platforms.len(), platforms.len());
+        for (platform, backend, archive) in platforms {
+            let packages = &native.platforms[platform];
+            assert_eq!(packages.prefer, [backend], "{platform}");
+            assert_eq!(packages.backends.len(), 1, "{platform}");
+            let url = format!(
+                "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/{}/{archive}",
+                native.version
+            );
+            let backend_package = &packages.backends[backend];
+            assert_eq!(packages.core.url, url, "{platform}");
+            assert_eq!(backend_package.url, url, "{platform}");
+            assert_eq!(packages.core.sha256, backend_package.sha256, "{platform}");
+            assert!(
+                crate::native_runtime::is_sha256(&packages.core.sha256),
+                "{platform}"
+            );
+            assert!(
+                packages.core.requires.is_empty() && backend_package.requires.is_empty(),
+                "{platform}"
+            );
+        }
     }
 
     #[test]
