@@ -70,6 +70,19 @@ test('ACE Music installs and starts its own runtime inside the Carey family', as
     .toEqual([{ command: 'rebuild_env', args: { serviceId: 'acemusic' } }, { command: 'start_service', args: { serviceId: 'acemusic' } }]);
 });
 
+test('ACE Music switches its runtime from CUDA to Vulkan', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&runtime');
+  const backend = page.getByLabel('backend');
+  await expect(backend.locator('option')).toHaveText(['auto', 'cuda', 'vulkan']);
+  await backend.selectOption('vulkan');
+  await expect(page.getByText('Installed on cuda, set to vulkan: reinstall to switch.')).toBeVisible();
+  await page.getByRole('button', { name: 'reinstall runtime' }).click();
+  await expect(page.getByText('test · vulkan')).toBeVisible();
+  expect(await page.evaluate(() => window.testCalls.filter(({ command }) => ['save_app_settings', 'install_shared_runtime'].includes(command))))
+    .toEqual([{ command: 'save_app_settings', args: { settings: { nativeBackends: { acemusic: 'vulkan' } } } },
+      { command: 'install_shared_runtime', args: { serviceId: 'acemusic' } }]);
+});
+
 test('ACE Music queues the Flash model directly from the service panel', async ({ page }) => {
   await page.goto('/tests/ui/?service=acemusic&recommendations&missing-model');
   const download = page.getByRole('button', { name: 'download recommended models' });

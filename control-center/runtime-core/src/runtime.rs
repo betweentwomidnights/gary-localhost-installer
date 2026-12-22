@@ -155,6 +155,14 @@ pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
     vec!["--port".into(), port.to_string(), "--models".into(), path.into_owned()]
 }
 
+pub const ACEMUSIC_REPLAY_ENV: &str = "ACEMUSIC_LM_CUDA_REPLAY";
+
+/// Replay nearly doubles the language model's speed on CUDA, with the same
+/// output. A value already in gary4local's environment wins, so `0` turns it off.
+pub fn acemusic_uses_replay(backend: &str, inherited: Option<&std::ffi::OsStr>) -> bool {
+    inherited.is_none() && backend.to_ascii_lowercase().starts_with("cuda")
+}
+
 pub const ACEMUSIC_LEGACY_PROBE_VERSION: &str = "v0.1.1";
 
 pub fn acemusic_legacy_probe(output: &std::process::Output) -> Result<serde_json::Value, String> {

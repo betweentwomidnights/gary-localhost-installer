@@ -908,32 +908,40 @@
       "native": {
         "executable": "bin/acemusic-server.exe",
         "modelsDir": "acemusic",
-        "version": "v0.1.7",
+        "version": "v0.1.8",
         "platforms": {
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-windows-x64.zip",
-              "sha256": "2f1146cb614d51faa489190a2d4cf657281708c7ff6187025ef0992966a5d192"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-windows-x64-core.zip",
+              "sha256": "a3f7f9ce7220310b24e6d1829fd81d3500b1d4da6c6d42d84e0198f543190bf9"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-windows-x64.zip",
-                "sha256": "2f1146cb614d51faa489190a2d4cf657281708c7ff6187025ef0992966a5d192"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-windows-x64-cuda.zip",
+                "sha256": "f13eca3509bc404249dc7f424ed4f041fd3b471aab30149b83c56e19db961bfc",
+                "requires": [
+                  "cudart-12.8"
+                ]
+              },
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-windows-x64-vulkan.zip",
+                "sha256": "677bffc3c1483b753ff883b183bd03a7632f9cadf2f1b5468da47b1649ba71ca"
               }
             },
             "prefer": [
-              "cuda"
+              "cuda",
+              "vulkan"
             ]
           },
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-macos-arm64.tar.gz",
-              "sha256": "a8c82aa70e713bc1f6dbe7fe895295f5df1f61619382e59c15e41ba046a8ce3b"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-macos-arm64.tar.gz",
+              "sha256": "2cb94d7ad2f30d4f9f2c85542c90a9016b8671b4deda0388c3c1dcd48725c7e8"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-macos-arm64.tar.gz",
-                "sha256": "a8c82aa70e713bc1f6dbe7fe895295f5df1f61619382e59c15e41ba046a8ce3b"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-macos-arm64.tar.gz",
+                "sha256": "2cb94d7ad2f30d4f9f2c85542c90a9016b8671b4deda0388c3c1dcd48725c7e8"
               }
             },
             "prefer": [
@@ -942,13 +950,13 @@
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-v0.1.7-linux-x64-core.zip",
-              "sha256": "e09401a272ae8fe188a5ecca559280f8402e320ceef52f344512f24df75b13b3"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-linux-x64-core.zip",
+              "sha256": "08da1adcac8f7bef57daa867a56492dc3277440fb4fa7522ac398c6d95dca986"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-v0.1.7-linux-x64-vulkan.zip",
-                "sha256": "4450f8367be77d23cc3aa0e423a0f238fbc8568d54e10ae11c14e3d08d6355bb"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-linux-x64-vulkan.zip",
+                "sha256": "e503b4cea86f01be5eebc71d4d13ae7dc8087ba4cf38f5536a075187ab5d2b92"
               }
             },
             "prefer": [
@@ -957,13 +965,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-v0.1.7-linux-arm64-core.zip",
-              "sha256": "31212dd2e43f7e401269104372eb72666e8d2cc6ce45652473dbdb7c7e50078b"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-linux-arm64-core.zip",
+              "sha256": "2e1760e07331ffcd216cf48cc7bb5a4acfc596a18d7c5188cff8a45565de9147"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.7/acemusic-v0.1.7-linux-arm64-vulkan.zip",
-                "sha256": "6dfee1eeb55a0934a9e8f4d38fb3dc0c05a1183622e5873ceda816a8a8fe0c1e"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.8/acemusic-v0.1.8-linux-arm64-vulkan.zip",
+                "sha256": "14647fd231b5b55a84200912c14e2c89e3b1e32d19be092dc2b413cfa0728c0d"
               }
             },
             "prefer": [

@@ -438,13 +438,18 @@ impl Config {
             fallback_reason: None,
         };
         if self.service == Service::Acemusic {
+            let mut env = vec![
+                ("ACEMUSIC_DEVICE".into(), self.device.clone()),
+                ("ACEMUSIC_THREADS".into(), self.threads.to_string()),
+            ];
+            let inherited = std::env::var_os(runtime::ACEMUSIC_REPLAY_ENV);
+            if runtime::acemusic_uses_replay(&self.device, inherited.as_deref()) {
+                env.push((runtime::ACEMUSIC_REPLAY_ENV.into(), "1".into()));
+            }
             return NativeLaunch::new(
                 &self.runtime_root, self.service.executable(), &install,
                 runtime::acemusic_launch_args(&self.models_dir, native_port),
-                vec![
-                    ("ACEMUSIC_DEVICE".into(), self.device.clone()),
-                    ("ACEMUSIC_THREADS".into(), self.threads.to_string()),
-                ],
+                env,
                 &[],
             );
         }
@@ -673,6 +678,18 @@ mod tests {
         #[cfg(windows)]
         assert_eq!(launch.args[3], r"C:\ACE Music models");
         assert!(launch.env.iter().any(|(key, value)| key == "ACEMUSIC_DEVICE" && value == "CUDA0"));
+        assert!(launch.env.iter().any(|(key, value)| key == runtime::ACEMUSIC_REPLAY_ENV && value == "1"));
+        config.device = "Vulkan1".into();
+        let launch = config.launch(root.join("runtime"), 28103);
+        assert!(!launch.env.iter().any(|(key, _)| key == runtime::ACEMUSIC_REPLAY_ENV));
+    }
+
+    #[test]
+    fn acemusic_replay_is_on_for_cuda_unless_the_user_chose() {
+        assert!(runtime::acemusic_uses_replay("cuda", None));
+        assert!(!runtime::acemusic_uses_replay("vulkan", None));
+        assert!(!runtime::acemusic_uses_replay("metal", None));
+        assert!(!runtime::acemusic_uses_replay("cuda", Some("0".as_ref())));
     }
 
     #[test]

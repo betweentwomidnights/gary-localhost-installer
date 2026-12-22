@@ -36,6 +36,8 @@ const legacy = query.has('legacy');
 let selected = fresh || legacy ? null : reference;
 let running = false;
 let aceMusicInstalled = false;
+let runtimeBackend = 'cuda';
+let runtimePreference = 'auto';
 function serviceInfo() {
   if (query.has('carey-family')) return {
     id: 'acemusic', display_name: 'ace music', port: 8009, status: running ? 'running' : 'stopped',
@@ -49,7 +51,7 @@ function serviceInfo() {
   const sharedMissing = query.has('missing-shared');
   return { id: serviceId, display_name: serviceId, port: 8006, status: running ? 'running' : 'stopped', pid: null, error: null,
     runtime: selected || !fresh && !legacy ? 'native' : 'python', env_exists: !!selected || legacy,
-    native_backend: 'vulkan', native_runtime_installed: true, native_update_available: false, native_fallback_reason: null,
+    native_backend: query.has('runtime') ? runtimeBackend : 'vulkan', native_runtime_installed: true, native_update_available: false, native_fallback_reason: null,
     build_status: null, python_retired: !legacy, migration_complete: false,
     start_activation_encoding: !legacy && !selected && ready.length === 1 && !sharedMissing ? ready[0] : null,
     start_blocker: sharedMissing ? 'download the required shared components' : !legacy && !selected && ready.length > 1 ? 'choose a precision and click Use in Models: multiple generation precisions are downloaded' : null };
@@ -288,7 +290,10 @@ mockIPC(async (command, args) => {
     case 'get_native_model_catalog': return catalog;
     case 'get_native_runtime_selection': return selected ? { encoding: selected } : null;
     case 'get_native_model_recommendations': return { tier: reference, components: [primaryId(reference)] };
-    case 'get_native_runtime_info': return { installed: true, devOverride: false, backend: 'vulkan', preference: 'auto', offeredBackends: ['vulkan'], version: 'test', manifestVersion: 'test', devices: [], recommendedEncoding: reference };
+    case 'get_native_runtime_info':
+      if (query.has('runtime')) return { installed: true, devOverride: false, backend: runtimeBackend, preference: runtimePreference,
+        offeredBackends: ['cuda', 'vulkan'], version: 'test', manifestVersion: 'test', devices: [], fallbackReason: null };
+      return { installed: true, devOverride: false, backend: 'vulkan', preference: 'auto', offeredBackends: ['vulkan'], version: 'test', manifestVersion: 'test', devices: [], recommendedEncoding: reference };
     case 'get_sa3_native_decoder_state': return { enabled: false, prepared: false, sourcePresent: false, error: null };
     case 'get_migration_profile':
       if (args.serviceId === 'acemusic') throw 'acemusic has no native migration';
@@ -327,7 +332,11 @@ mockIPC(async (command, args) => {
       running = true;
       await emit('services-updated', [serviceInfo()]);
       return;
-    case 'save_app_settings': selected = args.settings.yueyEncoding ?? selected; return {};
+    case 'install_shared_runtime':
+      runtimeBackend = runtimePreference;
+      await emit('services-updated', [{ ...serviceInfo(), native_backend: runtimeBackend }]);
+      return;
+    case 'save_app_settings': runtimePreference = args.settings.nativeBackends?.[serviceId] ?? runtimePreference; selected = args.settings.yueyEncoding ?? selected; return {};
     case 'restart_service': return;
     case 'stop_service':
       if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
@@ -343,4 +352,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRecommendations: query.has('recommendations'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRecommendations: query.has('recommendations'), showRuntime: query.has('runtime'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });

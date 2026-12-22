@@ -13,7 +13,7 @@
   import { downloadRecommendedModels } from '../../src/lib/runtimeSetup';
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras, sa3Loras, showCareyFamily, showRecommendations } = $props();
+  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras, sa3Loras, showCareyFamily, showRecommendations, showRuntime } = $props();
   let service = $state(initialService);
   onMount(() => {
     const listener = listen('services-updated', (event) => service = event.payload[0]);
@@ -36,6 +36,8 @@
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
 {:else if showRecommendations}
   <RecommendedModelDownload {serviceId} ready={true} busy={false} onDownload={() => downloadRecommendedModels(serviceId)} />
+{:else if showRuntime}
+  <NativeRuntimeBanner {serviceId} label={service.display_name} serviceStatus="stopped" nativeBackend={service.native_backend} building={false} />
 {:else if showCareyFamily}
   <ServiceList services={[{ ...service, id: 'carey', display_name: 'ace step', port: 8003,
       status: 'stopped', env_exists: true, native_runtime_installed: true, start_blocker: null }, service]}

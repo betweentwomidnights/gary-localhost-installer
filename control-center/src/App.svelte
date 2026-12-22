@@ -1068,6 +1068,13 @@
             onUpdated={onDariusGenerationSettingUpdated}
           />
         {:else if selectedServiceId === "acemusic" && selectedService}
+          <NativeRuntimeBanner
+            serviceId="acemusic"
+            label="ace music"
+            serviceStatus={selectedService.status}
+            nativeBackend={selectedService.native_backend}
+            building={selectedService.build_status?.building ?? false}
+          />
           <AceMusicGenerationPanel
             settings={appSettings.acemusicGeneration}
             serviceStatus={selectedService.status}

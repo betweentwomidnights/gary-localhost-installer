@@ -44,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn acemusic_pins_combined_windows_and_macos_archives() {
+    fn acemusic_offers_cuda_and_vulkan_on_windows_and_metal_on_macos() {
         let manifest = bundled();
         let service = manifest
             .services
@@ -53,30 +53,34 @@ mod tests {
             .unwrap();
         assert_eq!(service.runtime, ServiceRuntime::Native);
         let native = service.native.as_ref().unwrap();
-        let platforms = [
-            ("windows-x64", "cuda", "acemusic-windows-x64.zip"),
-            ("macos-arm64", "metal", "acemusic-macos-arm64.tar.gz"),
-        ];
-        for (platform, backend, archive) in platforms {
-            let packages = &native.platforms[platform];
-            assert_eq!(packages.prefer, [backend], "{platform}");
-            assert_eq!(packages.backends.len(), 1, "{platform}");
-            let url = format!(
+        let url = |archive: &str| {
+            format!(
                 "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/{}/{archive}",
                 native.version
-            );
-            let backend_package = &packages.backends[backend];
-            assert_eq!(packages.core.url, url, "{platform}");
-            assert_eq!(backend_package.url, url, "{platform}");
-            assert_eq!(packages.core.sha256, backend_package.sha256, "{platform}");
-            assert!(
-                crate::native_runtime::is_sha256(&packages.core.sha256),
-                "{platform}"
-            );
-            assert!(
-                packages.core.requires.is_empty() && backend_package.requires.is_empty(),
-                "{platform}"
-            );
+            )
+        };
+        let split = |part: &str| url(&format!("acemusic-{}-windows-x64-{part}.zip", native.version));
+
+        let windows = &native.platforms["windows-x64"];
+        assert_eq!(windows.prefer, ["cuda", "vulkan"]);
+        assert_eq!(windows.backends.len(), 2);
+        assert_eq!(windows.core.url, split("core"));
+        assert_eq!(windows.backends["cuda"].url, split("cuda"));
+        assert_eq!(windows.backends["vulkan"].url, split("vulkan"));
+        // The CUDA zip leaves out NVIDIA's DLLs, so it needs the shared runtime.
+        assert_eq!(windows.backends["cuda"].requires, ["cudart-12.8"]);
+        assert!(windows.core.requires.is_empty());
+        assert!(windows.backends["vulkan"].requires.is_empty());
+
+        let macos = &native.platforms["macos-arm64"];
+        assert_eq!(macos.prefer, ["metal"]);
+        assert_eq!(macos.backends.len(), 1);
+        assert_eq!(macos.core.url, url("acemusic-macos-arm64.tar.gz"));
+        assert_eq!(macos.backends["metal"].url, macos.core.url);
+        assert_eq!(macos.backends["metal"].sha256, macos.core.sha256);
+
+        for package in [&windows.core, &macos.core].into_iter().chain(windows.backends.values()) {
+            assert!(crate::native_runtime::is_sha256(&package.sha256), "{}", package.url);
         }
     }
 

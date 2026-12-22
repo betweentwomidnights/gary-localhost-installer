@@ -583,6 +583,10 @@ impl ServiceManager {
         );
         if svc.id == "acemusic" {
             launch.env.push(("ACEMUSIC_DEVICE".into(), install.backend.clone().into()));
+            let replay = gary4local_core::runtime::ACEMUSIC_REPLAY_ENV;
+            if gary4local_core::runtime::acemusic_uses_replay(&install.backend, std::env::var_os(replay).as_deref()) {
+                launch.env.push((replay.into(), "1".into()));
+            }
             launch.env.push(("ACEMUSIC_NATURAL_MAX_SECONDS".into(), crate::acemusic_natural_max_seconds().into()));
             if !yuey_runtimes.is_empty() {
                 let mut runtimes = install.runtimes.clone();
@@ -2547,6 +2551,12 @@ mod tests {
         let fixture = |path| std::fs::write(path, b"fixture").unwrap();
         let base_args = gary4local_core::runtime::acemusic_launch_args(&models, 8009);
         assert_eq!(manager.native_launch(svc, &ace, None).unwrap().args, base_args);
+        let replays = |install: &NativeInstall| {
+            let launch = manager.native_launch(svc, install, None).unwrap();
+            launch.env.iter().any(|(key, value)| key == "ACEMUSIC_LM_CUDA_REPLAY" && value == "1")
+        };
+        assert!(replays(&ace));
+        assert!(!replays(&NativeInstall { backend: "vulkan".into(), ..ace.clone() }));
 
         let tool = |name| yuey_dir.join(gary4local_core::runtime::executable_name(name));
         fixture(tool("yue2-server.exe"));
