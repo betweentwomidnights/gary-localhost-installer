@@ -124,22 +124,27 @@ pub fn launch_env(template: &[(String, String)], backend: &str) -> Vec<(String, 
 /// PATH with the named shared runtimes in front, so a backend DLL's imports
 /// (cudart, cuBLAS) resolve from them. None when nothing needs adding.
 pub fn path_with_runtimes(runtime_root: &Path, runtimes: &[String]) -> Option<OsString> {
-    if runtimes.is_empty() {
+    path_with_dirs(runtimes.iter().map(|name| shared_runtime_dir(runtime_root, name)).collect())
+}
+
+pub fn shared_runtime_dir(runtime_root: &Path, name: &str) -> PathBuf {
+    runtime_root.join("native-runtimes").join(name)
+}
+
+/// PATH with these folders in front. None when there are none to add.
+pub fn path_with_dirs(mut dirs: Vec<PathBuf>) -> Option<OsString> {
+    if dirs.is_empty() {
         return None;
     }
-    let mut dirs: Vec<PathBuf> = runtimes
-        .iter()
-        .map(|name| runtime_root.join("native-runtimes").join(name))
-        .collect();
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
     std::env::join_paths(dirs).ok()
 }
 
-/// ACE Music takes its model path as an argument and selects the device via the environment.
-pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
-    let path = models.to_string_lossy();
+/// A path as ACE Music takes it, without Windows' verbatim prefix.
+fn acemusic_path(path: &Path) -> String {
+    let path = path.to_string_lossy();
     #[cfg(windows)]
     let path = if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
         std::borrow::Cow::Owned(format!(r"\\{unc}"))
@@ -152,8 +157,54 @@ pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
     } else {
         path
     };
-    vec!["--port".into(), port.to_string(), "--models".into(), path.into_owned()]
+    path.into_owned()
 }
+
+/// ACE Music takes its model path as an argument and selects the device via the environment.
+pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
+    vec!["--port".into(), port.to_string(), "--models".into(), acemusic_path(models)]
+}
+
+/// The arguments for audio continuation and score transcription, each only when
+/// all its files are there. They use YuE's tools and weights, plus the two
+/// encoders in ACE Music's own models folder.
+pub fn acemusic_audio_args(models: &Path, yuey: &NativeInstall, yuey_models: &Path) -> Vec<String> {
+    let raw = [
+        ("--semantic-model", models.join("flash-tokenizer.gguf")),
+        ("--translator", models.join("flash-translator.gguf")),
+        ("--vae-encoder", yuey.executable("yue2-vae-encode.exe")),
+        ("--vae", yuey_models.join("yue2-vae-v1.0-F16.gguf")),
+    ];
+    let score = [
+        ("--transcriber", yuey.executable("yue2-transcribe.exe")),
+        ("--transcription-model", yuey_models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf")),
+    ];
+    let present = |files: &[(&str, PathBuf)]| {
+        files.iter().all(|(_, path)| {
+            std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
+        })
+    };
+    let mut args = Vec::new();
+    if present(&raw) {
+        for (flag, path) in &raw {
+            args.extend([(*flag).to_owned(), acemusic_path(path)]);
+        }
+        let device = match yuey.backend.as_str() {
+            "cuda" | "vulkan" | "metal" => yuey.backend.as_str(),
+            _ => "cpu",
+        };
+        args.extend(["--vae-device".into(), device.into()]);
+    }
+    if present(&score) {
+        for (flag, path) in &score {
+            args.extend([(*flag).to_owned(), acemusic_path(path)]);
+        }
+    }
+    args
+}
+
+/// The natural lengths, in seconds, that ACE Music's server can be set to offer.
+pub const ACEMUSIC_NATURAL_MAX_SECONDS: std::ops::RangeInclusive<u32> = 120..=600;
 
 pub const ACEMUSIC_REPLAY_ENV: &str = "ACEMUSIC_LM_CUDA_REPLAY";
 

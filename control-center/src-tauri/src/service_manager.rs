@@ -2,7 +2,7 @@ use crate::manifest::{HealthCheck, MigrationDef, NativeDef, NativePackage, Servi
 use crate::native_runtime::{self, NativeInstall, NativeLaunch};
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
@@ -504,42 +504,6 @@ impl ServiceManager {
         Ok((native, installed, launch))
     }
 
-    fn acemusic_audio_args(&self, models: &Path, yuey: &NativeInstall) -> Vec<String> {
-        let yuey_models = crate::model_manager::yuey_models_dir_in(&self.models_dir());
-        let raw = [
-            ("--semantic-model", models.join("flash-tokenizer.gguf")),
-            ("--translator", models.join("flash-translator.gguf")),
-            ("--vae-encoder", yuey.executable("yue2-vae-encode.exe")),
-            ("--vae", yuey_models.join("yue2-vae-v1.0-F16.gguf")),
-        ];
-        let score = [
-            ("--transcriber", yuey.executable("yue2-transcribe.exe")),
-            ("--transcription-model", yuey_models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf")),
-        ];
-        let present = |files: &[(&str, PathBuf)]| {
-            files.iter().all(|(_, path)| {
-                std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
-            })
-        };
-        let mut args = Vec::new();
-        if present(&raw) {
-            for (flag, path) in &raw {
-                args.extend([(*flag).to_owned(), path.to_string_lossy().into_owned()]);
-            }
-            let device = match yuey.backend.as_str() {
-                "cuda" | "vulkan" | "metal" => yuey.backend.as_str(),
-                _ => "cpu",
-            };
-            args.extend(["--vae-device".into(), device.into()]);
-        }
-        if present(&score) {
-            for (flag, path) in &score {
-                args.extend([(*flag).to_owned(), path.to_string_lossy().into_owned()]);
-            }
-        }
-        args
-    }
-
     /// The one place a native service's process is described. `encoding`
     /// overrides a migrated service's selected tier, for verifying a tier
     /// before selecting it.
@@ -563,7 +527,8 @@ impl ServiceManager {
                 let models = crate::native_models::acemusic_catalog().models_dir(&self.repo_root);
                 let mut args = gary4local_core::runtime::acemusic_launch_args(&models, svc.port);
                 if let Some(yuey) = self.find_service("yuey").and_then(|service| self.native_install(service)) {
-                    let audio_args = self.acemusic_audio_args(&models, &yuey);
+                    let yuey_models = crate::model_manager::yuey_models_dir_in(&self.models_dir());
+                    let audio_args = gary4local_core::runtime::acemusic_audio_args(&models, &yuey, &yuey_models);
                     if !audio_args.is_empty() {
                         yuey_runtimes = yuey.runtimes;
                         args.extend(audio_args);
@@ -1934,6 +1899,7 @@ mod native_start_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     #[cfg(windows)]
     use std::os::windows::process::CommandExt;
 

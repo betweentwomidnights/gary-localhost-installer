@@ -1,6 +1,6 @@
 # headless gary4local
 
-run gary4local's seven GPU services from a Linux terminal, with model downloads
+run gary4local's GPU services from a Linux terminal, with model downloads
 and LoRA training built in. use gary4juce or the service APIs for generation.
 you'll need a GPU with a working Vulkan driver.
 
@@ -56,6 +56,7 @@ you can name it or use the arrow-key picker. Enter selects; Esc goes back.
 | `carey` | ACE-Step |
 | `foundation` | Foundation-1 |
 | `yuey` | YuE2 |
+| `acemusic` | ACE Music V1 Flash |
 
 ## everyday commands
 
@@ -168,6 +169,7 @@ curl -H "Authorization: Bearer gary-7k3mq-xe9wd-2hb4r-tn6vz" http://gary-machine
 | `/jerry` or `/stable-audio` | `stable-audio` | 8005 |
 | `/sa3` | `sa3` | 8006 |
 | `/yuey` | `yuey` | 8007 |
+| `/acemusic` | `acemusic` | 8009 |
 | `/foundation` | `foundation` | 8015 |
 
 a stopped service answers `502` with `service_offline`, so gary4juce shows it
@@ -229,6 +231,36 @@ precision. stop the service before changing its selection or removing weights.
 carey keeps a separate selection for each model, so you can use BF16 for 2B and
 Q8_0 for XL, for example. to delete a variant, select it in `models` and choose
 **Remove weights**. Gary asks for confirmation.
+
+## ACE Music
+
+```text
+install acemusic
+models acemusic
+start acemusic
+```
+
+that covers **create**, and anything that starts from a score. two features borrow
+from yuey or need extra files. add what you want, then restart ACE Music:
+
+- **remix and continue from a recording's score:** `install yuey` and
+  `models yuey`. ACE Music uses yuey's transcriber, and yuey doesn't have to be
+  running.
+- **audio continuation:** the yuey setup above, FFmpeg with libsoxr on your
+  PATH, and `flash-tokenizer.gguf` and `flash-translator.gguf` in the
+  `acemusic` models folder. Gary doesn't download those two; the
+  [acemusic.cpp README](https://github.com/betweentwomidnights/acemusic.cpp#continue-from-source-audio)
+  shows how to convert them.
+
+`doctor acemusic` shows whether each one is ready.
+
+when you let ACE Music choose the length, it stops at 120 seconds. to raise
+that, up to 600, stop it and add this line inside the braces of
+`sa3.json.services/acemusic.json` in Gary's configuration folder:
+
+```json
+"natural_max_seconds": 300,
+```
 
 ## LoRAs and training
 

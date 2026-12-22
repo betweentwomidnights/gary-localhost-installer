@@ -79,6 +79,8 @@ const INIT_OPTIONS: &[&str] = &[
     "encoding",
     "service",
     "model",
+    "natural-max-seconds",
+    "yuey-config",
 ];
 fn command_flags(command: &str) -> &'static [&'static str] {
     match command {
@@ -173,6 +175,7 @@ impl Request {
 pub fn help() -> &'static str {
     "gary4local-server COMMAND [OPTIONS]\n\n\
      init --config FILE [--service ID] [--model NAME] [--models-dir DIR | --models-root desktop|DIR] [--runtime-root DIR] [--library-root desktop|DIR] [--device Vulkan0] [--port PORT] [--encoding f16]\n\
+     \x20    ACE Music only: [--natural-max-seconds 120..600] [--yuey-config FILE]\n\
      share-loras --config FILE --library-root DIR  Share existing LoRAs with desktop storage\n\
      validate --config FILE      Check configuration and resolve pinned packages; no downloads\n\
      models --config FILE       List pinned weights for this configuration\n\
@@ -205,7 +208,7 @@ pub fn capabilities() -> Value {
         .and_then(|service| service.native.as_ref())
         .and_then(|native| native.platforms.get(crate::runtime::current_platform()));
     let mut backends = packages.map(|platform| platform.backends.iter().map(|(name, package)| {
-        json!({"name":name,"install_supported":package.requires.is_empty(),"requires":package.requires})
+        json!({"name":name,"install_supported":package.requires.iter().all(|name| manifest.native_runtimes.contains_key(name)),"requires":package.requires})
     }).collect::<Vec<_>>()).unwrap_or_default();
     backends.sort_by_key(|backend| backend["name"].as_str().unwrap_or("").to_string());
     json!({"binary":"gary4local-server","version":env!("CARGO_PKG_VERSION"),"schema_version":SCHEMA_VERSION,
@@ -217,7 +220,7 @@ pub fn capabilities() -> Value {
             "json_stream":*command=="serve","supports_expected_session":*command=="stop",
             "options":command_flags(command).iter().map(|flag| json!({"flag":format!("--{flag}"),
                 "required":*flag=="config" || (*command=="share-loras" && *flag=="library-root"),
-                "value":match *flag {"config"=>"FILE","models-dir"|"runtime-root"=>"DIR","port"=>"PORT","session"=>"SESSION_ID",_=>"TEXT"}})).collect::<Vec<_>>()})).collect::<Vec<_>>(),
+                "value":match *flag {"config"|"yuey-config"=>"FILE","natural-max-seconds"=>"SECONDS","models-dir"|"runtime-root"=>"DIR","port"=>"PORT","session"=>"SESSION_ID",_=>"TEXT"}})).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "features":{"training":false,"interactive_training":["sa3","carey"],"model_downloads":true,"named_lora_registry":true,"desktop_profile_migration":false,"loopback_only":true},
         "published_backends":backends,"local_archive_backends":["cuda","vulkan"],
         "exit_codes":{"0":"success","1":"operation failed","2":"invalid arguments","3":"config or init failed","4":"doctor found blocking issues"},
@@ -243,7 +246,9 @@ pub fn config_schema() -> Value {
             "selected_models":{"type":"object","additionalProperties":{"type":"string"},"description":"Selected encoding per Gary or Carey checkpoint in managed storage."},
             "encoding":{"type":"string","description":"Generation precision, such as f16 or q4_k_m."},
             "t5_encoding":{"type":"string","default":"f16"},"ae_encoding":{"type":"string","default":"f16","description":"Must match existing weights. Current medium preview weights use f32; init sets it explicitly."},
-            "threads":{"type":"integer","minimum":1,"maximum":256,"default":4},"defaults":{"type":"object","default":{}}},
+            "threads":{"type":"integer","minimum":1,"maximum":256,"default":4},"defaults":{"type":"object","default":{}},
+            "natural_max_seconds":{"type":"integer","minimum":120,"maximum":600,"default":120,"description":"ACE Music only. The longest song it may choose for itself."},
+            "yuey_config":{"type":"string","minLength":1,"description":"ACE Music only. Absolute path of the YuE config whose runtime and models transcribe and encode source audio. Defaults to a yuey.json beside this config."}},
         "$defs":{"package":{"type":"object","additionalProperties":false,"required":["path","sha256"],"properties":{
             "path":{"type":"string","minLength":1,"description":"Absolute local ZIP path."},"sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"}}}},
         "dependentRequired":{"core":["backend"],"backend":["core"]},
@@ -452,6 +457,13 @@ fn init(request: &Request) -> Result<Value, Error> {
         "t5_encoding":"f16","ae_encoding":"f32","threads":4,"defaults":{}});
     if service != crate::service::Service::Sa3 {
         body["service"] = json!(service);
+    }
+    if let Some(seconds) = request.text("natural-max-seconds")? {
+        body["natural_max_seconds"] = json!(seconds.parse::<u32>()
+            .map_err(|_| Error::usage("--natural-max-seconds must be a whole number of seconds"))?);
+    }
+    if let Some(path) = request.path("yuey-config") {
+        body["yuey_config"] = json!(absolute(&path)?);
     }
     if let Some(path) = request.path("library-root") {
         body["library_root"] = if path == Path::new("desktop") { json!("desktop") } else { json!(absolute(&path)?) };

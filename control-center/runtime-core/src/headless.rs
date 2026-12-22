@@ -62,6 +62,16 @@ pub struct Config {
     pub threads: usize,
     #[serde(default)]
     pub defaults: Map<String, Value>,
+    /// ACE Music only: the longest song it may choose for itself, in seconds.
+    #[serde(default)]
+    pub natural_max_seconds: Option<u32>,
+    /// ACE Music only: the YuE config whose tools and weights score remix and audio
+    /// continuation use. Defaults to a yuey.json beside this config.
+    #[serde(default)]
+    pub yuey_config: Option<PathBuf>,
+    /// Shared runtimes the backend needs on PATH, by name. Resolved from the manifest.
+    #[serde(skip)]
+    shared_runtimes: Vec<(String, Package)>,
 }
 fn f16() -> String {
     "f16".into()
@@ -106,7 +116,13 @@ impl Config {
             message: format!("Cannot read config {}: {error}", path.display()),
             hint: "Check the config path and permissions, or create a config with init.",
         })?;
-        Self::from_bytes(&raw)
+        let mut config = Self::from_bytes(&raw)?;
+        if config.service == Service::Acemusic && config.yuey_config.is_none() {
+            // The console keeps every service's config in one folder.
+            config.yuey_config = std::path::absolute(path.with_file_name("yuey.json")).ok()
+                .filter(|path| Self::read_checked(path).is_ok_and(|yuey| yuey.service == Service::Yuey));
+        }
+        Ok(config)
     }
     pub fn from_bytes(raw: &[u8]) -> Result<Self, ConfigError> {
         let mut config: Self = serde_json::from_slice(raw).map_err(|error| ConfigError {
@@ -254,6 +270,8 @@ impl Config {
         json!({"service":self.service, "platform":runtime::current_platform(), "runtime_root":self.runtime_root,
             "models_dir":self.models_dir, "models_root":self.models_root, "model":self.model, "encoding":self.encoding, "selected_models":self.selected_models,
             "t5_encoding":self.t5_encoding, "ae_encoding":self.ae_encoding,
+            "natural_max_seconds":self.natural_max_seconds, "yuey_config":self.yuey_config,
+            "shared_runtimes":self.shared_runtimes.iter().map(|(name, package)| json!({"name":name,"sha256":package.sha256,"url":package.url})).collect::<Vec<_>>(),
             "device":self.device, "library_root":self.library_root, "public_port":self.public_port,"expected_version":self.expected_version,
             "public_url":format!("http://127.0.0.1:{}",self.public_port),
             "runtime_directory":self.installed_dir(),
@@ -305,9 +323,6 @@ impl Config {
             if !crate::download::is_sha256(&package.sha256) {
                 return Err("Manifest packages need a full SHA256".into());
             }
-            if !package.requires.is_empty() {
-                return Err("This headless installer requires system GPU libraries; shared runtime packs are not supported yet".into());
-            }
             let url = reqwest::Url::parse(&package.url).map_err(err)?;
             if url.scheme() != "https" {
                 return Err("Manifest runtime downloads require HTTPS".into());
@@ -323,6 +338,19 @@ impl Config {
         };
         self.core = resolve(&packages.core)?;
         self.backend = resolve(backend)?;
+        for name in packages.core.requires.iter().chain(&backend.requires) {
+            if self.shared_runtimes.iter().any(|(known, _)| known == name) {
+                continue;
+            }
+            if !crate::manifest::valid_runtime_name(name) {
+                return Err(format!("Invalid shared runtime name: {name}"));
+            }
+            let package = manifest
+                .native_runtimes
+                .get(name)
+                .ok_or_else(|| format!("The manifest lacks the shared runtime {name}"))?;
+            self.shared_runtimes.push((name.clone(), resolve(package)?));
+        }
         self.expected_version = Some(native.version.clone());
         Ok(())
     }
@@ -389,6 +417,16 @@ impl Config {
         {
             return Err("Select an exact CUDA/Vulkan GPU name and 1..=256 threads".into());
         }
+        if self.service != Service::Acemusic && (self.natural_max_seconds.is_some() || self.yuey_config.is_some()) {
+            return Err("natural_max_seconds and yuey_config are ACE Music settings".into());
+        }
+        let natural = runtime::ACEMUSIC_NATURAL_MAX_SECONDS;
+        if self.natural_max_seconds.is_some_and(|seconds| !natural.contains(&seconds)) {
+            return Err(format!("Use a natural_max_seconds from {} to {}", natural.start(), natural.end()));
+        }
+        if self.yuey_config.as_ref().is_some_and(|path| !path.is_absolute()) {
+            return Err("Use an absolute yuey_config path".into());
+        }
         for package in [&self.core, &self.backend] {
             if package.sha256.len() != 64 || !package.sha256.bytes().all(|c| c.is_ascii_hexdigit())
             {
@@ -416,24 +454,68 @@ impl Config {
         {
             use std::os::windows::ffi::OsStrExt;
             const MAX_PATH: usize = 260;
+            // ggml skips a CPU backend whose path is any longer, falling back to a slower
+            // one or none at all. This is the longest name the packages carry.
+            const MAX_BACKEND_PATH: usize = 250;
+            const LONGEST_BACKEND: &str = "ggml-cpu-sandybridge.dll";
+            let len = |path: PathBuf| path.as_os_str().encode_wide().count();
             // Keep all members of a shared bundle on the same runtime path.
-            let executable_len = Service::ALL.into_iter()
+            let too_long = Service::ALL.into_iter()
                 .filter(|service| service.package() == package)
-                .map(|service| service.executable().encode_utf16().count())
-                .max()
-                .unwrap_or(0);
-            if directory.as_os_str().encode_wide().count() + 1 + executable_len >= MAX_PATH {
+                .any(|service| {
+                    let executable = directory.join(service.executable());
+                    len(executable.with_file_name(LONGEST_BACKEND)) > MAX_BACKEND_PATH || len(executable) >= MAX_PATH
+                });
+            if too_long {
                 let digest = Sha256::digest(format!("{core}:{backend}").as_bytes());
                 return runtimes.join(format!("{package}-{digest:x}"));
             }
         }
         directory
     }
+    fn shared_runtime_dirs(&self) -> Vec<PathBuf> {
+        self.shared_runtimes
+            .iter()
+            .map(|(name, _)| runtime::shared_runtime_dir(&self.runtime_root, name))
+            .collect()
+    }
+    /// The YuE setup ACE Music borrows its transcriber and audio encoder from.
+    fn yuey(&self) -> Result<Option<Self>, String> {
+        let Some(path) = &self.yuey_config else {
+            return Ok(None);
+        };
+        let yuey = Self::read(path)?;
+        if yuey.service != Service::Yuey {
+            return Err(format!("{} is not a YuE config", path.display()));
+        }
+        Ok(Some(yuey))
+    }
+    /// ACE Music's arguments for audio continuation and score transcription, and the
+    /// shared runtimes YuE's tools need. Empty until YuE is installed.
+    fn acemusic_audio(&self) -> (Vec<String>, Vec<PathBuf>) {
+        let Ok(Some(yuey)) = self.yuey() else {
+            return Default::default();
+        };
+        let dir = yuey.installed_dir();
+        if metadata(&yuey, &dir).is_err() || !missing_shared_runtimes(&yuey).is_empty() {
+            return Default::default();
+        }
+        let install = NativeInstall {
+            dir,
+            backend: yuey.backend_name().into(),
+            runtimes: Vec::new(),
+            version: None,
+            fallback_reason: None,
+        };
+        let args = runtime::acemusic_audio_args(&self.models_dir, &install, &yuey.models_dir);
+        let dirs = if args.is_empty() { Vec::new() } else { yuey.shared_runtime_dirs() };
+        (args, dirs)
+    }
     pub(crate) fn launch(&self, directory: PathBuf, native_port: u16) -> NativeLaunch {
         let install = NativeInstall {
             dir: directory,
             backend: self.device.clone(),
-            runtimes: Vec::new(),
+            runtimes: self.shared_runtimes.iter().map(|(name, _)| name.clone()).collect(),
             version: None,
             fallback_reason: None,
         };
@@ -446,12 +528,21 @@ impl Config {
             if runtime::acemusic_uses_replay(&self.device, inherited.as_deref()) {
                 env.push((runtime::ACEMUSIC_REPLAY_ENV.into(), "1".into()));
             }
-            return NativeLaunch::new(
-                &self.runtime_root, self.service.executable(), &install,
-                runtime::acemusic_launch_args(&self.models_dir, native_port),
-                env,
-                &[],
+            let natural = self.natural_max_seconds.unwrap_or(*runtime::ACEMUSIC_NATURAL_MAX_SECONDS.start());
+            env.push(("ACEMUSIC_NATURAL_MAX_SECONDS".into(), natural.to_string()));
+            let (audio_args, yuey_dirs) = self.acemusic_audio();
+            let mut args = runtime::acemusic_launch_args(&self.models_dir, native_port);
+            args.extend(audio_args);
+            let mut launch = NativeLaunch::new(
+                &self.runtime_root, self.service.executable(), &install, args, env, &[],
             );
+            if !yuey_dirs.is_empty() {
+                let dirs = self.shared_runtime_dirs().into_iter().chain(yuey_dirs).collect();
+                if let Some(path) = runtime::path_with_dirs(dirs) {
+                    launch.env.push(("PATH".into(), path));
+                }
+            }
+            return launch;
         }
         if self.service == Service::Darius {
             let model = format!("magenta-realtime-3-base-{}.gguf", self.encoding.to_ascii_uppercase());
@@ -638,6 +729,9 @@ mod tests {
             defaults: Map::new(),
             manifest: None,
             expected_version: None,
+            natural_max_seconds: None,
+            yuey_config: None,
+            shared_runtimes: Vec::new(),
         }
     }
     #[cfg(windows)]
@@ -662,6 +756,21 @@ mod tests {
         assert_eq!(config.installed_dir(), compact);
         config.backend.sha256 = "c".repeat(64);
         assert_ne!(config.installed_dir(), compact);
+
+        // The CPU backends have longer names than the servers, and ggml's limit is lower.
+        for service in [Service::Yuey, Service::Acemusic] {
+            config.service = service;
+            let backend_len = |config: &Config| {
+                config.installed_dir().join(service.executable()).with_file_name("ggml-cpu-sandybridge.dll")
+                    .as_os_str().encode_wide().count()
+            };
+            config.runtime_root = root.clone();
+            let room = 250 - backend_len(&config);
+            config.runtime_root = PathBuf::from(format!("{}{}", root.display(), "x".repeat(room)));
+            assert_eq!(backend_len(&config), 250);
+            config.runtime_root = PathBuf::from(format!("{}{}", root.display(), "x".repeat(room + 1)));
+            assert!(backend_len(&config) < 200);
+        }
     }
 
     #[test]
@@ -690,6 +799,173 @@ mod tests {
         assert!(!runtime::acemusic_uses_replay("vulkan", None));
         assert!(!runtime::acemusic_uses_replay("metal", None));
         assert!(!runtime::acemusic_uses_replay("cuda", Some("0".as_ref())));
+    }
+
+    fn env_value(launch: &NativeLaunch, name: &str) -> Option<std::ffi::OsString> {
+        launch.env.iter().rev().find(|(key, _)| key == name).map(|(_, value)| value.clone())
+    }
+
+    #[test]
+    fn a_pinned_cuda_backend_brings_its_shared_runtime() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-pinned-cuda-{}", serial()));
+        let pinned = json!({"services":[{"id":"yuey","native":{"platforms":{(runtime::current_platform()):{
+            "core":{"url":"https://example.com/core.zip","sha256":"a".repeat(64)},
+            "backends":{"cuda":{"url":"https://example.com/cuda.zip","sha256":"b".repeat(64),"requires":["cudart-12.8"]}}}}}}]});
+        let mut manifest: Value = serde_json::from_str(crate::manifest::BUNDLED_JSON).unwrap();
+        let service = manifest["services"].as_array_mut().unwrap().iter_mut().find(|service| service["id"] == "yuey").unwrap();
+        service["native"]["platforms"] = pinned["services"][0]["native"]["platforms"].clone();
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("manifest.json");
+        let body = json!({"service":"yuey","runtime_root":root.join("runtime"),"models_dir":root.join("models"),
+            "manifest":path,"device":"CUDA0","public_port":28104,"model":"yue2","encoding":"q4_k_m"});
+        let read = |manifest: &Value| {
+            std::fs::write(&path, manifest.to_string()).unwrap();
+            Config::from_bytes(body.to_string().as_bytes()).map_err(|error| error.message)
+        };
+        let config = read(&manifest).unwrap();
+        assert_eq!(config.shared_runtimes[0].0, "cudart-12.8");
+        assert_eq!(config.shared_runtimes[0].1.sha256, manifest["nativeRuntimes"]["cudart-12.8"]["sha256"]);
+        let launch = config.launch(root.join("bin"), 28105);
+        let first = std::env::split_paths(&env_value(&launch, "PATH").unwrap()).next().unwrap();
+        assert_eq!(first, root.join("runtime/native-runtimes/cudart-12.8"));
+
+        manifest["nativeRuntimes"] = json!({});
+        assert!(read(&manifest).err().unwrap().contains("lacks the shared runtime"));
+        let service = manifest["services"].as_array_mut().unwrap().iter_mut().find(|service| service["id"] == "yuey").unwrap();
+        service["native"]["platforms"][runtime::current_platform()]["backends"]["cuda"]["requires"] = json!(["../outside"]);
+        assert!(read(&manifest).err().unwrap().contains("Invalid shared runtime name"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn shared_runtimes_install_once_and_follow_their_pin() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-shared-runtime-{}", serial()));
+        let mut config = config(root.clone());
+        owned_root(&config).unwrap();
+        let archive = |name: &str, dll: &str| {
+            let path = root.join(name);
+            let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+            zip.start_file(dll, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"runtime").unwrap();
+            zip.finish().unwrap();
+            let sha256 = hash_file(&path).unwrap();
+            Package { path, sha256, url: None }
+        };
+        let dir = runtime::shared_runtime_dir(&root, "cudart-12.8");
+        config.shared_runtimes = vec![("cudart-12.8".into(), archive("one.zip", "one.dll"))];
+        assert_eq!(missing_shared_runtimes(&config).len(), 1);
+        install_shared_runtimes(&config).await.unwrap();
+        assert!(dir.join("one.dll").is_file() && missing_shared_runtimes(&config).is_empty());
+        assert!(!root.join("one.zip").exists());
+        // Nothing to fetch the second time: the archive is gone.
+        install_shared_runtimes(&config).await.unwrap();
+
+        // A corrupt candidate leaves the installed copy alone; a new pin replaces it.
+        let mut next = archive("two.zip", "two.dll");
+        let sha256 = std::mem::replace(&mut next.sha256, "c".repeat(64));
+        config.shared_runtimes = vec![("cudart-12.8".into(), next.clone())];
+        assert!(install_shared_runtimes(&config).await.is_err());
+        assert!(dir.join("one.dll").is_file());
+        next.sha256 = sha256;
+        config.shared_runtimes = vec![("cudart-12.8".into(), next)];
+        install_shared_runtimes(&config).await.unwrap();
+        assert!(dir.join("two.dll").is_file() && !dir.join("one.dll").exists());
+        assert_eq!(std::fs::read_dir(dir.parent().unwrap()).unwrap().count(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn acemusic_borrows_yueys_tools_once_they_are_installed() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-ace-yuey-{}", serial()));
+        let package = |name: &str, digit: &str| json!({"path":root.join(name),"sha256":digit.repeat(64)});
+        let body = |service: &str, model: &str, encoding: &str, port: u16| json!({
+            "service":service,"runtime_root":root.join(service),"models_dir":root.join(format!("{service}-models")),
+            "core":package("core.zip", "a"),"backend":package("cuda.zip", "b"),
+            "device":"CUDA0","public_port":port,"model":model,"encoding":encoding});
+        for dir in ["acemusic-models", "yuey-models"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let ace_path = root.join("acemusic.json");
+        write_json(&ace_path, &body("acemusic", "flash", "mixed", 28106)).unwrap();
+        let args = || Config::read(&ace_path).unwrap().launch(root.join("bin"), 28107).args;
+        let base = args();
+        assert_eq!(base.len(), 4);
+        assert_eq!(Config::read(&ace_path).unwrap().yuey_config, None);
+
+        // Found beside ACE Music's config, but unused until YuE is installed.
+        write_json(&root.join("yuey.json"), &body("yuey", "yue2", "q4_k_m", 28108)).unwrap();
+        let ace = Config::read(&ace_path).unwrap();
+        assert_eq!(ace.yuey_config, Some(root.join("yuey.json")));
+        assert_eq!(args(), base);
+        let bin = ace.yuey().unwrap().unwrap().installed_dir();
+        std::fs::create_dir_all(&bin).unwrap();
+        write_json(&bin.join("BUILD-INFO.json"), &json!({"service":"yuey","platform":runtime::current_platform(),
+            "dirty":false,"tests_run":true,"commit":"c","ggml_commit":"g"})).unwrap();
+        let file = |path: PathBuf| std::fs::write(path, b"fixture").unwrap();
+        for tool in ["yue2-transcribe.exe", "yue2-vae-encode.exe"] {
+            file(bin.join(runtime::executable_name(tool)));
+        }
+        file(root.join("yuey-models/sheetsage2-mert2-0.7B-v1.0-F16.gguf"));
+        file(root.join("yuey-models/yue2-vae-v1.0-F16.gguf"));
+        let score = args();
+        assert!(score.iter().any(|arg| arg == "--transcriber") && !score.iter().any(|arg| arg == "--semantic-model"));
+        file(root.join("acemusic-models/flash-tokenizer.gguf"));
+        file(root.join("acemusic-models/flash-translator.gguf"));
+        let both = args();
+        assert!(both.windows(2).any(|pair| pair == ["--vae-device", "cuda"]));
+        assert!(both.iter().any(|arg| arg == "--semantic-model") && both.iter().any(|arg| arg == "--transcription-model"));
+        assert!(!both.iter().any(|arg| arg.starts_with(r"\\?\")));
+
+        let mut named = body("acemusic", "flash", "mixed", 28106);
+        named["yuey_config"] = json!(root.join("missing.json"));
+        write_json(&ace_path, &named).unwrap();
+        assert!(Config::read(&ace_path).unwrap().yuey().is_err());
+        named["yuey_config"] = json!(ace_path);
+        write_json(&ace_path, &named).unwrap();
+        assert!(Config::read(&ace_path).unwrap().yuey().err().unwrap().contains("not a YuE config"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn only_bundled_packages_may_leave_out_their_test_record() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-test-record-{}", serial()));
+        let mut config = config(root.clone());
+        config.service = Service::Yuey;
+        std::fs::create_dir_all(&root).unwrap();
+        let accepts = |config: &Config, tests_run: Value| {
+            let mut info = json!({"service":"yuey","platform":runtime::current_platform(),"dirty":false,"commit":"c","ggml_commit":"g"});
+            if !tests_run.is_null() {
+                info["tests_run"] = tests_run;
+            }
+            write_json(&root.join("BUILD-INFO.json"), &info).unwrap();
+            metadata(config, &root).is_ok()
+        };
+        assert!(accepts(&config, json!(true)));
+        assert!(!accepts(&config, Value::Null) && !accepts(&config, json!(false)));
+        config.core.url = Some("https://example.com/core.zip".into());
+        config.backend.url = Some("https://example.com/backend.zip".into());
+        assert!(accepts(&config, Value::Null) && !accepts(&config, json!(false)));
+        config.manifest = Some(root.join("other.json"));
+        assert!(!accepts(&config, Value::Null));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn acemusic_takes_a_natural_length_within_desktops_range() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-ace-natural-{}", serial()));
+        let mut config = config(root.clone());
+        config.service = Service::Acemusic;
+        (config.model, config.encoding) = ("flash".into(), "mixed".into());
+        let natural = |config: &Config| env_value(&config.launch(root.join("bin"), 28109), "ACEMUSIC_NATURAL_MAX_SECONDS").unwrap();
+        assert_eq!(natural(&config), "120");
+        for (seconds, valid) in [(119, false), (120, true), (600, true), (601, false)] {
+            config.natural_max_seconds = Some(seconds);
+            assert_eq!(config.validate().is_ok(), valid, "{seconds}");
+        }
+        config.natural_max_seconds = Some(300);
+        assert_eq!(natural(&config), "300");
+        config.service = Service::Yuey;
+        assert!(config.validate().unwrap_err().contains("ACE Music settings"));
     }
 
     #[test]
@@ -1326,6 +1602,29 @@ pub async fn doctor(config: &Config) -> Result<Value, String> {
         false
     };
 
+    let missing_runtimes: Vec<_> = missing_shared_runtimes(config).into_iter().map(|(name, _)| name).collect();
+    if root_safe && !config.shared_runtimes.is_empty() {
+        checks.push(if missing_runtimes.is_empty() {
+            json!({"code":"shared_runtimes","status":"ok"})
+        } else {
+            json!({"code":"shared_runtimes","status":"error","missing":missing_runtimes,"message":"A shared GPU runtime this backend needs is missing or out of date.","hint":"Run install --config FILE."})
+        });
+    }
+    if config.service == Service::Acemusic {
+        checks.push(match config.yuey() {
+            Err(message) => json!({"code":"audio_features","status":"error","message":message,"hint":"Correct yuey_config, or remove it to use a yuey.json beside this config."}),
+            Ok(yuey) => {
+                let (args, _) = config.acemusic_audio();
+                let has = |flag: &str| args.iter().any(|arg| arg == flag);
+                let (score, audio) = (has("--transcriber"), has("--semantic-model"));
+                json!({"code":"audio_features","status":if score && audio {"ok"} else {"warning"},"score_from_audio":score,"continue_from_audio":audio,
+                    "yuey_config":yuey.is_some().then_some(&config.yuey_config),
+                    "message":if score && audio {"Audio can be transcribed and continued."} else {"Create works. Some audio features are off."},
+                    "hint":"Transcription needs YuE's runtime and models. Continuing from audio also needs flash-tokenizer.gguf and flash-translator.gguf in the ACE Music models folder."})
+            }
+        });
+    }
+
     if !config.models_dir.is_dir() {
         checks.push(json!({"code":"models_directory","status":"error","path":config.models_dir,"hint":"Check your configured model directory. Managed storage can be populated with download-models."}));
     } else {
@@ -1367,7 +1666,7 @@ pub async fn doctor(config: &Config) -> Result<Value, String> {
         next_actions.push(json!({"action":"edit_config","field":"runtime_root","reason":"ownership boundary must be resolved first"}));
     } else if busy {
         next_actions.push(json!({"action":if running {"status_or_stop"} else {"wait_for_owner"},"automatic":false}));
-    } else if !installed {
+    } else if !installed || !missing_runtimes.is_empty() {
         next_actions.push(json!({"action":"install","requires_explicit_action":true}));
     }
     if checks.iter().any(|check| {
@@ -1645,10 +1944,13 @@ fn metadata(config: &Config, dir: &Path) -> Result<Value, String> {
     let info: Value =
         serde_json::from_slice(&std::fs::read(dir.join("BUILD-INFO.json")).map_err(err)?)
             .map_err(err)?;
+    // Some Windows packages leave tests_run out. The manifest built into this binary
+    // vouches for those by checksum; other archives have to say so themselves.
+    let pinned = config.manifest.is_none() && config.core.url.is_some() && config.backend.url.is_some();
     if info["service"] != config.service.package()
         || info["platform"] != runtime::current_platform()
         || info["dirty"] != false
-        || info["tests_run"] != true
+        || !(info["tests_run"] == true || pinned && info["tests_run"].is_null())
         || info["commit"].as_str().is_none_or(str::is_empty)
         || info["ggml_commit"].as_str().is_none_or(str::is_empty)
         || config
@@ -1688,6 +1990,49 @@ async fn acquire(package: &Package) -> Result<(), String> {
     verify_archive(package)
 }
 
+const SHARED_RUNTIME_STAMP: &str = "runtime-checksum.json";
+/// The configured shared runtimes that aren't installed at their pinned checksum.
+fn missing_shared_runtimes(config: &Config) -> Vec<&(String, Package)> {
+    config
+        .shared_runtimes
+        .iter()
+        .filter(|(name, package)| {
+            let dir = runtime::shared_runtime_dir(&config.runtime_root, name);
+            let stamp: Option<Value> = std::fs::read(dir.join(SHARED_RUNTIME_STAMP))
+                .ok()
+                .and_then(|raw| serde_json::from_slice(&raw).ok());
+            !stamp.is_some_and(|stamp| {
+                stamp["sha256"].as_str().is_some_and(|sha| sha.eq_ignore_ascii_case(&package.sha256))
+            })
+        })
+        .collect()
+}
+/// Needs the profile's lock, so nothing of this profile is running from the old copy.
+async fn install_shared_runtimes(config: &Config) -> Result<(), String> {
+    for (name, package) in missing_shared_runtimes(config) {
+        eprintln!("Installing the shared runtime {name}...");
+        acquire(package).await?;
+        let target = runtime::shared_runtime_dir(&config.runtime_root, name);
+        let staging = target.with_file_name(format!(".install-{}", serial()));
+        std::fs::create_dir_all(&staging).map_err(err)?;
+        let result = (|| {
+            runtime::extract_native_archive(&package.path, &staging)?;
+            write_json(&staging.join(SHARED_RUNTIME_STAMP), &json!({"name":name,"sha256":package.sha256.to_ascii_lowercase()}))?;
+            if target.exists() {
+                std::fs::remove_dir_all(&target).map_err(err)?;
+            }
+            std::fs::rename(&staging, &target).map_err(err)
+        })();
+        if staging.exists() {
+            let _ = std::fs::remove_dir_all(&staging);
+        }
+        result?;
+        // The archive is hundreds of megabytes and the stamp now vouches for its contents.
+        let _ = std::fs::remove_file(&package.path);
+    }
+    Ok(())
+}
+
 pub async fn install(config: &Config) -> Result<Value, String> {
     config.validate()?;
     owned_root(config)?;
@@ -1696,6 +2041,7 @@ pub async fn install(config: &Config) -> Result<Value, String> {
     if config.core.path != config.backend.path || !config.core.sha256.eq_ignore_ascii_case(&config.backend.sha256) {
         acquire(&config.backend).await?;
     }
+    install_shared_runtimes(config).await?;
     let target = config.installed_dir();
     if target.exists() {
         let stamp: Value = serde_json::from_slice(
@@ -1865,8 +2211,12 @@ pub async fn serve(
         config.service.id()
     );
     metadata(config, &dir)?;
+    if let Some((name, _)) = missing_shared_runtimes(config).first() {
+        return Err(format!("The shared runtime {name} is missing or out of date. Run install."));
+    }
     probe(config, &dir).await?;
     if config.service == Service::Acemusic {
+        config.yuey()?;
         for file in config.model_files()? {
             let path = config.models_dir.join(&file.filename);
             if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() == file.bytes) {

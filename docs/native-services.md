@@ -296,4 +296,6 @@ gary4local-server download-models --config acemusic.json
 gary4local-server serve --config acemusic.json
 ```
 
-Use `POST /generate` with a prompt, duration, and optional lyrics. Send `instrumental: true` to suppress the lyrics. Poll `/poll_status/{session_id}` for the WAV. Installation checks the GPU through the server's `--props` probe. For model planning, send `generate_score: true` with the requested `bpm` and `key`, or supply an ABC score in `abc`. Raw WAV continuation and transcription need companion encoders that this setup does not provision.
+Use `POST /generate` with a prompt, duration, and optional lyrics. Send `instrumental: true` to suppress the lyrics. Poll `/poll_status/{session_id}` for the WAV. Installation checks the GPU through the server's `--props` probe. For model planning, send `generate_score: true` with the requested `bpm` and `key`, or supply an ABC score in `abc`.
+
+Transcription and raw WAV continuation use YuE's runtime and models. Set YuE up with `yuey.json` in the same folder and ACE Music finds it, or name another YuE config with `--yuey-config FILE` at `init`. Raw continuation also needs `flash-tokenizer.gguf` and `flash-translator.gguf` in the ACE Music models folder. `doctor` reports both under `audio_features`. `--natural-max-seconds` sets the natural length, from 120 to 600.

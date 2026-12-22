@@ -206,7 +206,7 @@ struct DariusGenerationSettingsPatch {
     max_seconds: Option<u32>,
 }
 
-const ACEMUSIC_NATURAL_MAX_SECONDS: std::ops::RangeInclusive<u32> = 120..=600;
+use gary4local_core::runtime::ACEMUSIC_NATURAL_MAX_SECONDS;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
