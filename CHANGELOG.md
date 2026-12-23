@@ -4,6 +4,63 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.9.0 - 2026-12-22
+
+ACE Music joins the carey family. it runs [ACE Music](https://acemusic.ai) v1
+Flash through `acemusic-server` from
+[acemusic.cpp](https://github.com/betweentwomidnights/acemusic.cpp), our GGML
+port, pinned to
+[v0.1.11](https://github.com/betweentwomidnights/acemusic.cpp/releases/tag/v0.1.11).
+it listens on port 8009 beside ACE-Step, which keeps the `carey` service and
+port 8003, and each has its own runtime, models and start button. Windows gets
+CUDA or Vulkan with the same runtime picker as the other services, Apple Silicon
+gets Metal, and Linux x64 and arm64 get Vulkan.
+
+from gary4juce it creates songs with or without lyrics, remixes a recording or
+your own midi, and continues audio. it can write a score before it renders, or
+follow one you give it, and hands that score back as midi.
+
+**models** in the ACE Music row downloads one 8.9 GB bundle. that's enough for
+create, and for remixing midi. remixing or continuing a recording also needs the
+audio tools: yuey's transcriber and VAE encoder, plus two encoders converted from
+[HoppouAI](https://huggingface.co/HoppouAI)'s. **add audio tools** in the ACE
+Music panel fetches whatever you're missing, up to 3.5 GB plus yuey's runtime,
+and offers to restart ACE Music, since it picks the tools up at launch. you don't
+have to set up yuey or run it. its row says so when only these tools are
+installed, and removing them later leaves yuey alone if you do use it.
+
+continuing from audio keeps up to 240 seconds of the source, and nothing needs
+FFmpeg.
+
+**natural length, seconds** in the ACE Music panel is how long a song can get
+when you **let ACE Music choose**, from 120 to 600 seconds. it defaults to 120,
+it's read when ACE Music starts, and on continue it includes the source.
+
+on CUDA the language model replays recorded CUDA graphs, which is a little
+faster. start gary4local with `ACEMUSIC_LM_CUDA_REPLAY=0` to turn that off.
+the renderer uses mixed precision, and `ACEMUSIC_DIT_PRECISION=f32` puts full
+precision back, a bit slower.
+
+refreshing gary4local's bundled resources no longer drops standalone runtimes
+you already installed, darius's included.
+
+headless gary is v0.6.0 and runs ACE Music too. `gary audio-tools acemusic`
+installs the audio tools, and `gary doctor` says whether transcription and audio
+continuation are ready. three headless installer fixes came out of testing the
+published packages:
+
+- `install` fetches the shared CUDA runtime when a package needs it, so Windows
+  CUDA packages work for every service.
+- yuey's CUDA package was refused because its build info doesn't list the tests
+  it ran. packages pinned in our own manifest may leave that out now.
+- long Windows runtime folders are shortened before their CPU backends pass 250
+  characters. past that, ggml skipped them without saying anything. a profile
+  with a long path might need `install` again.
+
+`gary update` installs it.
+
+compatible with gary4juce v5.2.0.
+
 ## v0.8.0 - 2026-12-15
 
 darius is back, as a native service this time. it runs

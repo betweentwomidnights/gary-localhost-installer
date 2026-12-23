@@ -1,6 +1,6 @@
 # gary4local
 
-this is a control center for running 8 music models directly on your
+this is a control center for running 9 music models directly on your
 computer, on Windows, macOS (Apple Silicon) and Linux.
 
 use it with [gary4juce](https://github.com/betweentwomidnights/gary4juce)
@@ -9,36 +9,32 @@ to run the models inside your DAW, or from the standalone app.
 gary4local is built with Tauri, Rust, and Svelte. the old
 PyInstaller/Inno Setup flow remains available in the older branch history.
 
-## update 12/15 - v0.8.0
+## update 12/22 - v0.9.0
 
-[download gary4local v0.8.0](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.8.0).
+[download gary4local v0.9.0](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.9.0).
 
-darius is back, and this time it runs on your own computer. it's
-[magenta realtime 3](https://github.com/magenta/magenta-realtime), google's
-audio-to-audio model, through [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp),
-our GGML port of it. open **models** in the darius row to download the shared
-components and a Q4_K_M or Q8_0 transformer, then press **start**.
+carey has a sibling. [ACE Music](https://acemusic.ai) v1 Flash runs beside
+ACE-Step as its own service, through
+[acemusic.cpp](https://github.com/betweentwomidnights/acemusic.cpp), our GGML
+port of it. open **models** in the ACE Music row to download it (8.9 GB), then
+press **start**.
 
-there are two ways to use it:
+in gary4juce it's the **ACE Music** sub-tab under carey:
 
-- **renders from gary4juce.** the darius tab hands MRT3 your recording or
-  gary's output and gets back an accompaniment for the parts you pick: bass,
-  drums, other, or any mix of them, steered by up to four weighted style
-  prompts. **longest render** in the darius panel caps how many seconds of a
-  long source it accompanies.
-- **live, with [MRTIPlug2](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.7.0).**
-  the VST3 and standalone app jam along with your guitar or other input in
-  real time. the Demo finds gary4local on its own and uses this darius. the
-  Embedded build runs without gary4local.
+- **create** songs with or without lyrics. it can write a score first, and you
+  get that score back as midi.
+- **remix** a recording, gary's output or your own midi in a new style.
+- **continue** from the score, or from up to 240 seconds of the audio itself.
 
-on my RTX 5070 laptop, live jamming keeps up comfortably on CUDA, and on Vulkan
-too. the only mac we have to test on is a fanless M4 MacBook Air: renders work
-there, but live jamming can't keep up yet, same as upstream MRT3, whose
-[hardware table](https://github.com/magenta/magenta-realtime#hardware-requirements)
-wants a Pro or Max chip for real time.
+remixing or continuing a recording needs a few extra files. **add audio tools**
+in the ACE Music panel downloads whatever you're missing, up to 3.5 GB plus
+yuey's runtime. you don't have to set up yuey.
 
-pair it with [gary4juce v5.1.0](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.1.0).
-headless gary moves to v0.5.0 and runs darius too. `gary update` installs it.
+**natural length, seconds** in the same panel sets how long a song can get when
+you let ACE Music choose: 120 seconds unless you raise it, up to 600.
+
+pair it with [gary4juce v5.2.0](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.2.0).
+headless gary moves to v0.6.0 and runs ACE Music too. `gary update` installs it.
 older release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 ## roadmap
@@ -51,6 +47,7 @@ older release notes live in [CHANGELOG.md](CHANGELOG.md).
 - [x] produce a Linux build (Vulkan, amd64 and arm64)
 - [ ] launch the web UIs for sa3.cpp, acestep.cpp and yuey.cpp directly from gary4local
 - [x] bring darius back as a native service: magenta realtime 3 through [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp), for renders from gary4juce and live jamming with MRTIPlug2 (v0.8.0)
+- [x] add ACE Music beside ACE-Step through [acemusic.cpp](https://github.com/betweentwomidnights/acemusic.cpp) (v0.9.0)
 - [x] an opt-in network listener with a pairing token, so gary4juce on another computer can reach headless Gary without Tailscale or SSH ([LAN listener](control-center/runtime-core/README.md#the-lan-listener))
 
 how every native service is packaged and installed is in
@@ -95,6 +92,7 @@ runtime differs from the project it's based on.
 - `gary` / MusicGen: `http://localhost:8000` via [audiocraft.cpp](https://github.com/betweentwomidnights/audiocraft.cpp), a port of Meta's [audiocraft](https://github.com/facebookresearch/audiocraft)
 - `terry` / MelodyFlow: `http://localhost:8002` via [audiocraft.cpp](https://github.com/betweentwomidnights/audiocraft.cpp), from [MelodyFlow](https://huggingface.co/spaces/facebook/MelodyFlow)
 - `carey` / ACE-Step: `http://localhost:8003` via [acestep.cpp](https://github.com/betweentwomidnights/acestep.cpp), our fork of ServeurpersoCom's port of [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5), with `lego`, `complete`, and `cover` tasks from [ace-lego](https://github.com/betweentwomidnights/ace-lego)
+- `acemusic` / ACE Music: `http://localhost:8009` via [acemusic.cpp](https://github.com/betweentwomidnights/acemusic.cpp), a GGML port of [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash)
 - `jerry` / Stable Audio: `http://localhost:8005` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [stable-audio-open-small](https://huggingface.co/stabilityai/stable-audio-open-small) and its kickbass and jerry grunge finetunes
 - `sa3` / Stable Audio 3: `http://localhost:8006` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [stable-audio-3](https://github.com/stability-ai/stable-audio-3)
 - `foundation-1`: `http://localhost:8015` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [Foundation-1](https://huggingface.co/RoyalCities/Foundation-1)
