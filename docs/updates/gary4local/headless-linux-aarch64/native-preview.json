@@ -1,11 +1,11 @@
 {
-  "version": "0.5.0",
-  "notes": "Headless gary runs darius (magenta realtime 3 through mrt.cpp) on port 8008.\nCompatible with gary4juce v5.1.0.",
-  "pub_date": "2026-12-16T02:44:39.0000000+00:00",
-  "platforms": {
-    "linux-aarch64-headless": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEp1aDE4TVB4cHRQeVh4ZDRmTmROYzhlVDZvb0RaVTJwRDdLU3k2LytLVnZjRTNTQVRZNEFxQnR5c0YvV3NIc0xHVkJMSVo1b0tmcWs5MlFVSnhTRUFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg4OTQzCWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgtYXJtNjQtZXhwZXJpbWVudGFsLnRhci5negpxWmRHZ2xHdXR4Q3lVUEFDTnUxSS9iMUxWdDJKSUhXYkJIWWFEOUFYNzZlemhpenpFY0RWQUNWYlkxbFIyZkthUzQrbmVjaS95ZjErazhqOE9xeC9Ddz09Cg==",
-      "url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local-server-linux-arm64-experimental.tar.gz"
-    }
-  }
+    "version":  "0.6.0",
+    "notes":  "Headless gary runs ACE Music on port 8009. Run gary audio-tools acemusic to remix or continue recordings.\nCompatible with gary4juce v5.2.0.",
+    "pub_date":  "2026-12-23T02:17:07.0000000+00:00",
+    "platforms":  {
+                      "linux-aarch64-headless":  {
+                                                     "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEN1MTZ6VTNYWEpmR1JXOWJSekk3UWJPZ0JzakM3Qy9NdUhZbGxZZGZDbUFrTjk4cmVpTzJnOHFHOEljemdqYjV5dTIrS0ljRGVJR1g4am01TmxCdHdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTkwNTA3CWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgtYXJtNjQtZXhwZXJpbWVudGFsLnRhci5negpFRi9uWE1KVUk3U0pXdUFwOVJzUWJQem1MQXVaM2JyRWlvWTJHZStRVklEM25hY3FuQVlDMWM4R2x0cklJbEN0VmNhM002cG5raXZOWk5iYTNOUzJEQT09Cg==",
+                                                     "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.0/gary4local-server-linux-arm64-experimental.tar.gz"
+                                                 }
+                  }
 }

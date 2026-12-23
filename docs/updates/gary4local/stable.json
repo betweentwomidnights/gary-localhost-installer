@@ -1,13 +1,13 @@
 {
-  "channel": "stable",
-  "latest_version": "0.8.0",
-  "download_url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local_0.8.0_x64-setup.exe",
-  "sha256": "09b5c76e15676c89107a674d1c8ea19422cb7e3d1ee2e29f7ef23cc30a06250b",
-  "published_at": "2026-12-16T02:44:39.0000000+00:00",
-  "notes": [
-    "New: darius, magenta realtime 3 running locally through mrt.cpp. Open models in the darius row.",
-    "Render accompaniment from gary4juce's darius tab, or jam live with the MRTIPlug2 VST3 linked in the darius panel.",
-    "Longest render in the darius panel caps how much of a long source it accompanies.",
-    "Compatible with gary4juce v5.1.0."
-  ]
+    "channel":  "stable",
+    "latest_version":  "0.9.0",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.0/gary4local_0.9.0_x64-setup.exe",
+    "sha256":  "e33152033950ee3fdf4dca6f6c6d2404ad43ee494d7f686a8bae6f3bfe093400",
+    "published_at":  "2026-12-23T02:17:07.0000000+00:00",
+    "notes":  [
+                  "New: ACE Music, a second carey model with its own service. Open models in the ACE Music row to download it.",
+                  "Create songs, remix, and continue from gary4juce\u0027s ACE Music sub-tab.",
+                  "To remix or continue a recording, press add audio tools in the ACE Music panel. You don\u0027t need to set up yuey.",
+                  "Compatible with gary4juce v5.2.0."
+              ]
 }

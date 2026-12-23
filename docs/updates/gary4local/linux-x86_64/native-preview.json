@@ -1,11 +1,11 @@
 {
-  "version": "0.8.0",
-  "notes": "New: darius, magenta realtime 3 running locally through mrt.cpp. Open models in the darius row.\nRender accompaniment from gary4juce's darius tab, or jam live with the MRTIPlug2 VST3 linked in the darius panel.\nLongest render in the darius panel caps how much of a long source it accompanies.\nCompatible with gary4juce v5.1.0.",
-  "pub_date": "2026-12-16T02:44:39.0000000+00:00",
-  "platforms": {
-    "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEpRZHNud3lFQ0p4Z3phWHhUNSsyeno3VWZWMCtMSTA1OWRZZ1FSRmhabzkwTzJwNzVFWVlkeEZ5bkdCSTkzSUpGLzhZdURDYnF6KzZjNXVxS0NlaGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg4OTQwCWZpbGU6Z2FyeTRsb2NhbF8wLjguMF9hbWQ2NC5kZWIKZXJ4VEk3Tmw4cHk4VkVhRVUxK0xKcExEN05MMytGK2ZoNzEydHFhQ00zVGtRanVHMUlkZzVidjRMUWUwNGhQVklkQ2xrZVV3SXpZTWdBU0J3aWRkQUE9PQo=",
-      "url": "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.8.0/gary4local_0.8.0_amd64.deb"
-    }
-  }
+    "version":  "0.9.0",
+    "notes":  "New: ACE Music, a second carey model with its own service. Open models in the ACE Music row to download it.\nCreate songs, remix, and continue from gary4juce\u0027s ACE Music sub-tab.\nTo remix or continue a recording, press add audio tools in the ACE Music panel. You don\u0027t need to set up yuey.\nCompatible with gary4juce v5.2.0.",
+    "pub_date":  "2026-12-23T02:17:07.0000000+00:00",
+    "platforms":  {
+                      "linux-x86_64-deb":  {
+                                               "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMExIWWNPZVFUSTl4VkdwOC9OQVI1dVo3OHZ0YzQyRFpldFhtQjVXSDdoY0h1VU5mSWNhR1IxWVYyZit1QWMzOGlnaEpSTzlPNTRjbU5SdHVBbzVIc3dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTkwNTA0CWZpbGU6Z2FyeTRsb2NhbF8wLjkuMF9hbWQ2NC5kZWIKZjBENEdIMEZ6VzcvQjJQdGtwbjlSazJWVndlc1UyaVIvZW1SUHBBcVVRbXk3aFl2eUp4clVmeFVabVNhNi9ZTjJ5YlhmREwvR0QwR3pZMHBPWERVQ2c9PQo=",
+                                               "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.0/gary4local_0.9.0_amd64.deb"
+                                           }
+                  }
 }
