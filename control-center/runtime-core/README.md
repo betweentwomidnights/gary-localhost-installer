@@ -240,17 +240,17 @@ models acemusic
 start acemusic
 ```
 
-that covers **create**, and anything that starts from a score. two features borrow
-from yuey or need extra files. add what you want, then restart ACE Music:
+that covers **create**, and anything that starts from a score. to **remix** or
+**continue** from a recording, add the audio tools and restart ACE Music:
 
-- **remix and continue from a recording's score:** `install yuey` and
-  `models yuey`. ACE Music uses yuey's transcriber, and yuey doesn't have to be
-  running.
-- **audio continuation:** the yuey setup above, FFmpeg with libsoxr on your
-  PATH, and `flash-tokenizer.gguf` and `flash-translator.gguf` in the
-  `acemusic` models folder. Gary doesn't download those two; the
-  [acemusic.cpp README](https://github.com/betweentwomidnights/acemusic.cpp#continue-from-source-audio)
-  shows how to convert them.
+```text
+audio-tools acemusic
+```
+
+they are yuey's runtime, the two yuey models that transcribe and encode audio,
+and ACE Music's two encoders. that's 3.5 GB plus the runtime, and anything you
+already have is reused. you don't have to set up or run yuey. stop ACE Music and
+yuey first if they're running.
 
 `doctor acemusic` shows whether each one is ready.
 

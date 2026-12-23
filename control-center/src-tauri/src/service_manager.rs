@@ -68,6 +68,8 @@ struct RunningService {
     /// A migrated service's client adapter, stopped when this is dropped.
     _adapter: Option<Box<dyn std::any::Any + Send>>,
     _library: Option<gary4local_core::lora_library::Lease>,
+    /// What a native server was launched with. Empty for Python.
+    launch_args: Vec<String>,
 }
 
 impl Drop for RunningService {
@@ -481,6 +483,33 @@ impl ServiceManager {
     pub fn native_service(&self, service_id: &str) -> Option<(NativeDef, PathBuf)> {
         let svc = self.find_service(service_id)?;
         Some((svc.native.clone()?, self.native_dir(svc)))
+    }
+
+    /// ACE Music's arguments for working from a recording, as it would get them
+    /// if it started now, and whether a running one was started without them.
+    pub fn acemusic_audio(&self) -> (Vec<String>, bool) {
+        let args = self
+            .find_service("yuey")
+            .and_then(|yuey| self.native_install(yuey))
+            .map(|yuey| {
+                gary4local_core::runtime::acemusic_audio_args(
+                    &crate::native_models::acemusic_catalog().models_dir(&self.repo_root),
+                    &yuey,
+                    &crate::model_manager::yuey_models_dir_in(&self.models_dir()),
+                )
+            })
+            .unwrap_or_default();
+        let stale = self.running.get("acemusic").is_some_and(|running| {
+            args.iter().any(|arg| !running.launch_args.contains(arg))
+        });
+        (args, stale)
+    }
+
+    /// yuey's runtime is installed and has the tools ACE Music borrows.
+    pub fn yuey_has_audio_tools(&self) -> bool {
+        self.find_service("yuey").and_then(|yuey| self.native_install(yuey)).is_some_and(|install| {
+            ["yue2-transcribe.exe", "yue2-vae-encode.exe"].iter().all(|tool| install.executable(tool).is_file())
+        })
     }
 
     /// What migration verifies: the installed runtime, launched exactly as the
@@ -1145,6 +1174,7 @@ impl ServiceManager {
                 last_health_check_at: None,
                 _adapter: None,
                 _library: None,
+                launch_args: Vec::new(),
             },
         );
 
@@ -1331,7 +1361,9 @@ impl ServiceManager {
             .try_clone()
             .map_err(|e| format!("Cannot clone log handle: {}", e))?;
 
-        let mut cmd = self.native_launch(svc, &install, None)?.std_command();
+        let launch = self.native_launch(svc, &install, None)?;
+        let launch_args = launch.args.clone();
+        let mut cmd = launch.std_command();
         cmd.stdout(Stdio::from(log_file))
             .stderr(Stdio::from(log_file_err));
         crate::workload_job::configure_std_command(&mut cmd);
@@ -1365,6 +1397,7 @@ impl ServiceManager {
                 last_health_check_at: None,
                 _adapter: adapter.map(|adapter| adapter.start()),
                 _library: library,
+                launch_args,
             },
         );
 
@@ -2351,6 +2384,7 @@ mod tests {
                     last_health_check_at: None,
                     _adapter: None,
                     _library: None,
+                    launch_args: Vec::new(),
                 },
             );
         };
@@ -2377,6 +2411,7 @@ mod tests {
                 last_health_check_at: None,
                 _adapter: None,
                 _library: None,
+                launch_args: Vec::new(),
             },
         );
         let error = manager
@@ -2499,7 +2534,7 @@ mod tests {
         let mut manifest: crate::manifest::Manifest =
             serde_json::from_str(include_str!("../../../services/manifests/services.json")).unwrap();
         manifest.resolve_native_bundles().unwrap();
-        let manager = ServiceManager::new(manifest.services, root.clone());
+        let mut manager = ServiceManager::new(manifest.services, root.clone());
         let svc = manager.find_service("acemusic").unwrap();
         let ace = NativeInstall {
             dir: manager.native_dir(svc),
@@ -2557,6 +2592,23 @@ mod tests {
         assert!(both.args.iter().any(|arg| arg == "--transcription-model"));
         let path = both.env.iter().rev().find(|(key, _)| key == "PATH").unwrap();
         assert_eq!(std::env::split_paths(&path.1).next().unwrap(), root.join("native-runtimes/cudart-12.8"));
+
+        // A server started before the tools arrived needs a restart to use them.
+        assert!(manager.yuey_has_audio_tools());
+        assert!(!manager.acemusic_audio().1, "nothing is running");
+        for (launch_args, stale) in [(score.args.clone(), true), (both.args.clone(), false)] {
+            manager.running.insert("acemusic".into(), RunningService {
+                process: exited_process(),
+                healthy: false,
+                started_at: Instant::now(),
+                last_health_check_at: None,
+                _adapter: None,
+                _library: None,
+                launch_args,
+            });
+            assert_eq!(manager.acemusic_audio().1, stale);
+        }
+        manager.running.clear();
         let _ = std::fs::remove_dir_all(&root);
     }
 

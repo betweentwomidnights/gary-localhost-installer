@@ -95,6 +95,37 @@ test('ACE Music queues the Flash model directly from the service panel', async (
   expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_migration_profile'))).toBe(false);
 });
 
+test('ACE Music adds its audio tools and offers the restart they need', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&audio-tools&running');
+  const panel = page.getByRole('region', { name: 'Remix and continue from audio' });
+  await expect(panel).toContainText("3.5 GB plus yuey's runtime");
+  await panel.getByRole('button', { name: 'add audio tools' }).click();
+  await expect(panel.getByRole('status')).toHaveText("Installing yuey's runtime...");
+  await expect(panel.getByRole('button')).toHaveCount(0);
+
+  await page.evaluate(() => window.finishAudioTools('Download failed: no connection'));
+  await expect(panel.getByRole('alert')).toContainText('no connection');
+  await panel.getByRole('button', { name: 'try again' }).click();
+  await page.evaluate(() => window.finishAudioTools());
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'restart ace music' }).click();
+  await expect(panel).toContainText('ready.');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  expect(await page.evaluate(() => window.testCalls.filter(({ command }) => command === 'restart_service').map(({ args }) => args)))
+    .toEqual([{ serviceId: 'acemusic' }]);
+});
+
+test('ACE Music only offers the audio tools that are missing', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&audio-tools&score-only&fail-install');
+  const panel = page.getByRole('region', { name: 'Remix and continue from audio' });
+  await expect(panel).toContainText('remix and score continuation are ready');
+  await expect(panel).toContainText('1.9 GB');
+  await expect(panel).not.toContainText("plus yuey's runtime");
+  await panel.getByRole('button', { name: 'add audio tools' }).click();
+  await expect(panel.getByRole('alert')).toContainText('chosen storage');
+  await expect(panel.getByRole('button', { name: 'add audio tools' })).toBeEnabled();
+});
+
 test('ACE Music hides the recommended download when Flash is installed', async ({ page }) => {
   await page.goto('/tests/ui/?service=acemusic&recommendations');
   await expect.poll(() => page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_models'))).toBe(true);

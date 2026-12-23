@@ -61,6 +61,7 @@ const COMMANDS: &[&str] = &[
     "schema",
     "models",
     "download-models",
+    "audio-tools",
     "install",
     "serve",
     "status",
@@ -86,7 +87,7 @@ fn command_flags(command: &str) -> &'static [&'static str] {
     match command {
         "init" => INIT_OPTIONS,
         "share-loras" => &["config", "service", "library-root"],
-        "validate" | "doctor" | "models" | "download-models" | "install" | "serve" | "status" => {
+        "validate" | "doctor" | "models" | "download-models" | "audio-tools" | "install" | "serve" | "status" => {
             &["config", "service"]
         }
         "stop" => &["config", "session", "service"],
@@ -180,6 +181,7 @@ pub fn help() -> &'static str {
      validate --config FILE      Check configuration and resolve pinned packages; no downloads\n\
      models --config FILE       List pinned weights for this configuration\n\
      download-models --config FILE  Fetch and verify weights in managed storage\n\
+     audio-tools --config FILE  ACE Music only: add what remixing and continuing a recording need\n\
      doctor --config FILE        Read-only storage/runtime/model/port preflight; no GPU jobs\n\
      install --config FILE       Explicitly install and GPU-probe verified runtime packages\n\
      serve --config FILE         Foreground supervisor; load the model, then report readiness\n\
@@ -215,8 +217,8 @@ pub fn capabilities() -> Value {
         "platform":crate::runtime::current_platform(),"services":crate::service::Service::ALL,
         "service_defaults":crate::service::Service::ALL.map(|s|json!({"service":s,"model":s.defaults().0,"encoding":s.defaults().1,"port":s.default_port(),"readiness":if s==crate::service::Service::Sa3 {"loaded"}else{"healthy_listener"}})),"validated_models":["medium"],
         "commands":COMMANDS.iter().filter(|command| **command != "help").map(|command| json!({
-            "name":command,"requires_config":matches!(*command,"share-loras"|"init"|"validate"|"doctor"|"models"|"download-models"|"install"|"serve"|"status"|"stop"),
-            "effects":match *command {"share-loras"=>"migrates_loras_and_updates_profile","init"=>"writes_config","download-models"=>"downloads_and_verifies_weights","install"=>"installs_runtime_and_probes_gpu","serve"=>"loads_model_and_serves","stop"=>"stops_owned_session",_=>"read_only"},
+            "name":command,"requires_config":matches!(*command,"share-loras"|"init"|"validate"|"doctor"|"models"|"download-models"|"audio-tools"|"install"|"serve"|"status"|"stop"),
+            "effects":match *command {"share-loras"=>"migrates_loras_and_updates_profile","init"=>"writes_config","download-models"=>"downloads_and_verifies_weights","audio-tools"=>"installs_yuey_runtime_and_downloads_weights","install"=>"installs_runtime_and_probes_gpu","serve"=>"loads_model_and_serves","stop"=>"stops_owned_session",_=>"read_only"},
             "json_stream":*command=="serve","supports_expected_session":*command=="stop",
             "options":command_flags(command).iter().map(|flag| json!({"flag":format!("--{flag}"),
                 "required":*flag=="config" || (*command=="share-loras" && *flag=="library-root"),
@@ -557,7 +559,7 @@ pub async fn execute(
     let path = request.path("config").unwrap();
     // Merging can move gigabytes and rewrites the profile, so only commands that already change
     // storage do it; validate, doctor, models, status and stop stay read-only.
-    if matches!(request.command.as_str(), "serve" | "download-models" | "install") && is_standard_profile(&path) {
+    if matches!(request.command.as_str(), "serve" | "download-models" | "audio-tools" | "install") && is_standard_profile(&path) {
         if let Some(summary) = crate::model_store::adopt_desktop_models(&path)
             .await
             .map_err(|message| Error::new("models_merge_failed", message, "Check both model folders, then run the command again.", 1))?
@@ -596,12 +598,13 @@ pub async fn execute(
         "doctor" => headless::doctor(&config).await,
         "models" => headless::model_plan(&config),
         "download-models" => headless::download_models(&config).await,
+        "audio-tools" => headless::install_audio_tools(&config).await,
         "install" => headless::install(&config).await,
         "serve" => headless::serve(&config, headless::Sa3Startup::PrepareModel, emit_event).await,
         "status" => headless::status(&config).await,
         _ => unreachable!("validated command"),
     }.map_err(|message| Error::new(match request.command.as_str() {
-        "models"=>"models_unavailable","download-models"=>"model_download_failed","install"=>"install_failed","serve"=>"serve_failed","status"=>"status_failed","stop"=>"stop_failed",_=>"doctor_failed",
+        "models"=>"models_unavailable","download-models"=>"model_download_failed","audio-tools"=>"audio_tools_failed","install"=>"install_failed","serve"=>"serve_failed","status"=>"status_failed","stop"=>"stop_failed",_=>"doctor_failed",
     }, message, "Run doctor --config FILE --json for preflight details; inspect the reported native log if startup failed. Do not blindly retry a mutation.", 1))?;
     if request.command == "doctor" && result["can_attempt_serve"] == false {
         return Ok(Outcome { data: result, error: Some(Error::new("not_ready", "Preflight found blocking issues", "Follow the checks and next_actions in data; install and serve remain explicit actions.", 4)), exit_code: 4 });

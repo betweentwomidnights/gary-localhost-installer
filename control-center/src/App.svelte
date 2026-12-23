@@ -19,6 +19,7 @@
   import { downloadRecommendedModels } from "./lib/runtimeSetup";
   import YueyGenerationPanel, { type YueyGenerationSettings } from "./lib/YueyGenerationPanel.svelte";
   import DariusGenerationPanel, { type DariusGenerationSettings } from "./lib/DariusGenerationPanel.svelte";
+  import AceMusicAudioPanel from "./lib/AceMusicAudioPanel.svelte";
   import AceMusicGenerationPanel, { type AceMusicGenerationSettings } from "./lib/AceMusicGenerationPanel.svelte";
   import DariusJamBanner from "./lib/DariusJamBanner.svelte";
   import CareyLoraModal from "./lib/CareyLoraModal.svelte";
@@ -319,6 +320,7 @@
     rightPanel = "models";
   }
 
+  const yueyBuild = $derived(services.find((service) => service.id === "yuey")?.build_status);
   let recommendedDownloadService = $state<string | null>(null);
   let recommendedDownloadError = $state<{ serviceId: string; message: string } | null>(null);
   async function downloadRecommended(serviceId: string) {
@@ -1079,6 +1081,10 @@
             settings={appSettings.acemusicGeneration}
             serviceStatus={selectedService.status}
             onUpdated={onAceMusicGenerationSettingUpdated}
+          />
+          <AceMusicAudioPanel
+            serviceStatus={selectedService.status}
+            yueyStep={yueyBuild?.building ? yueyBuild.step_label : null}
           />
         {:else if selectedServiceId === "yuey"}
           <YueyRuntimeBanner

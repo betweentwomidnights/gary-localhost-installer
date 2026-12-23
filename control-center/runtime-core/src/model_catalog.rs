@@ -228,6 +228,29 @@ pub fn service_files(
     Ok(files)
 }
 
+/// ACE Music's encoders for continuing a recording. It starts without them.
+pub const ACEMUSIC_AUDIO_COMPONENT: &str = "acemusic-native::audio::F32";
+
+/// The files a service keeps beside its models and also starts without.
+pub fn companion_files(service: Service) -> &'static [PinnedHfFile] {
+    match service {
+        Service::Acemusic => component(service, ACEMUSIC_AUDIO_COMPONENT)
+            .map_or(&[], |component| &component.files),
+        _ => &[],
+    }
+}
+
+/// The YuE weights ACE Music's audio tools load: the transcriber and the VAE.
+/// The rest of YuE's shared component is only for YuE itself.
+pub fn acemusic_yuey_files() -> Vec<&'static PinnedHfFile> {
+    ["sheetsage2-mert2-0.7B-v1.0-F16.gguf", "yue2-vae-v1.0-F16.gguf"]
+        .iter()
+        .filter_map(|name| {
+            component(Service::Yuey, "shared")?.files.iter().find(|file| file.filename == *name)
+        })
+        .collect()
+}
+
 pub fn component(service: Service, id: &str) -> Option<&'static CatalogComponent> {
     catalog(service).iter().find(|item| item.id == id)
 }

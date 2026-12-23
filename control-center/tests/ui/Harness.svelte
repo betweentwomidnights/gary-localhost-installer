@@ -9,11 +9,12 @@
   import YueyLoraTrainingModal from '../../src/lib/YueyLoraTrainingModal.svelte';
   import YueyLoraModal from '../../src/lib/YueyLoraModal.svelte';
   import Sa3LoraModal from '../../src/lib/Sa3LoraModal.svelte';
+  import AceMusicAudioPanel from '../../src/lib/AceMusicAudioPanel.svelte';
   import RecommendedModelDownload from '../../src/lib/RecommendedModelDownload.svelte';
   import { downloadRecommendedModels } from '../../src/lib/runtimeSetup';
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras, sa3Loras, showCareyFamily, showRecommendations, showRuntime } = $props();
+  let { serviceId, controls, showRow, initialService, captioning, yueyTraining, yueyLoras, sa3Loras, showCareyFamily, showRecommendations, showRuntime, showAudio } = $props();
   let service = $state(initialService);
   onMount(() => {
     const listener = listen('services-updated', (event) => service = event.payload[0]);
@@ -36,6 +37,8 @@
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
 {:else if showRecommendations}
   <RecommendedModelDownload {serviceId} ready={true} busy={false} onDownload={() => downloadRecommendedModels(serviceId)} />
+{:else if showAudio}
+  <AceMusicAudioPanel serviceStatus={service.status} />
 {:else if showRuntime}
   <NativeRuntimeBanner {serviceId} label={service.display_name} serviceStatus="stopped" nativeBackend={service.native_backend} building={false} />
 {:else if showCareyFamily}

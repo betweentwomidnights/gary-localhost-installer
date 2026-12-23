@@ -926,6 +926,32 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    #[tokio::test]
+    async fn acemusic_keeps_its_audio_tools_out_of_its_own_model_download() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-ace-encoders-{}", serial()));
+        let mut config = config(root.clone());
+        config.service = Service::Acemusic;
+        config.model = "flash".into();
+        config.encoding = "mixed".into();
+        let names = |files: Vec<&crate::model_catalog::PinnedHfFile>| files.iter().map(|file| file.filename.clone()).collect::<Vec<_>>();
+        let required = names(config.model_files().unwrap());
+        let encoders = ["flash-tokenizer.gguf", "flash-translator.gguf"];
+        assert!(!required.iter().any(|name| encoders.contains(&name.as_str())));
+        assert_eq!(model_plan(&config).unwrap()["missing"].as_array().unwrap().len(), required.len());
+        let missing = install_audio_tools(&config).await.unwrap_err();
+        assert!(missing.contains("init yuey"), "{missing}");
+        // Removing the model takes the encoders with it.
+        config.models_dir = config.managed_models_dir();
+        owned_root(&config).unwrap();
+        std::fs::create_dir_all(&config.models_dir).unwrap();
+        std::fs::write(config.models_dir.join(encoders[0]), b"weights").unwrap();
+        assert_eq!(model_removal(&config, "flash", "mixed").unwrap().bytes(), 7);
+        config.service = Service::Carey;
+        assert!(install_audio_tools(&config).await.unwrap_err().contains("ACE Music"));
+        assert!(crate::model_catalog::companion_files(config.service).is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn only_bundled_packages_may_leave_out_their_test_record() {
         let root = std::env::temp_dir().canonicalize().unwrap().join(format!("gary-test-record-{}", serial()));
@@ -1287,16 +1313,15 @@ fn inspect_root(config: &Config) -> Result<&'static str, String> {
     ))
 }
 
+fn model_file_present(config: &Config, file: &crate::model_catalog::PinnedHfFile) -> bool {
+    std::fs::metadata(config.models_dir.join(&file.filename))
+        .is_ok_and(|m| m.is_file() && m.len() == file.bytes)
+}
+
 pub fn model_plan(config: &Config) -> Result<Value, String> {
     let files = config.model_files()?;
     let total: u64 = files.iter().map(|file| file.bytes).sum();
-    let missing: Vec<_> = files
-        .iter()
-        .filter(|file| {
-            !std::fs::metadata(config.models_dir.join(&file.filename))
-                .is_ok_and(|m| m.is_file() && m.len() == file.bytes)
-        })
-        .collect();
+    let missing: Vec<_> = files.iter().filter(|file| !model_file_present(config, file)).collect();
     let missing_bytes: u64 = missing.iter().map(|file| file.bytes).sum();
     let missing_names: Vec<_> = missing.iter().map(|file| &file.filename).collect();
     Ok(
@@ -1315,6 +1340,41 @@ pub async fn download_models(config: &Config) -> Result<Value, String> {
     let _lease = lock(config)?;
     fetch_model_files(config, files).await?;
     model_plan(config)
+}
+
+/// What ACE Music needs to work from a recording: YuE's runtime, the two YuE
+/// weights its tools load, and ACE Music's encoders. YuE itself is not set up.
+pub async fn install_audio_tools(config: &Config) -> Result<Value, String> {
+    if config.service != Service::Acemusic {
+        return Err("audio-tools is an ACE Music command.".into());
+    }
+    let yuey = config.yuey()?.ok_or("ACE Music borrows these tools from YuE, which has no config yet. Run gary init yuey, then try again.")?;
+    for (owner, files) in [
+        (&yuey, crate::model_catalog::acemusic_yuey_files()),
+        (config, crate::model_catalog::companion_files(Service::Acemusic).iter().collect::<Vec<_>>()),
+    ] {
+        if owner.service == Service::Yuey
+            && (metadata(owner, &owner.installed_dir()).is_err() || !missing_shared_runtimes(owner).is_empty())
+        {
+            eprintln!("Installing YuE's runtime");
+            install(owner).await?;
+        }
+        if files.iter().all(|file| model_file_present(owner, file)) {
+            continue;
+        }
+        if owner.models_dir != owner.managed_models_dir() {
+            return Err(format!("{} uses an external models folder, which Gary never writes to. Add {} there yourself.",
+                owner.service.id(), files.iter().map(|file| file.filename.as_str()).collect::<Vec<_>>().join(" and ")));
+        }
+        inspect_root(owner)?;
+        owned_root(owner)?;
+        let _lease = lock(owner)?;
+        fetch_model_files(owner, files).await?;
+    }
+    let (args, _) = config.acemusic_audio();
+    let has = |flag: &str| args.iter().any(|arg| arg == flag);
+    Ok(json!({"service":config.service,"score_from_audio":has("--transcriber"),"continue_from_audio":has("--semantic-model"),
+        "yuey_config":config.yuey_config,"yuey_models_dir":yuey.models_dir,"models_dir":config.models_dir}))
 }
 
 pub(crate) async fn fetch_model_files(
@@ -1440,12 +1500,14 @@ pub fn model_removal(config: &Config, model: &str, encoding: &str) -> Result<Mod
         return Err("Unknown catalog variant.".into());
     }
     let mut files = Vec::new();
-    for file in crate::model_catalog::removable_variant_files(
+    let mut weights = crate::model_catalog::removable_variant_files(
         config.service,
         model,
         encoding,
         &config.models_dir,
-    )? {
+    )?;
+    weights.extend(crate::model_catalog::companion_files(config.service));
+    for file in weights {
         let weight = config.models_dir.join(&file.filename);
         let partial = crate::download::partial_path(&weight);
         for path in [weight, partial] {
@@ -1620,7 +1682,7 @@ pub async fn doctor(config: &Config) -> Result<Value, String> {
                 json!({"code":"audio_features","status":if score && audio {"ok"} else {"warning"},"score_from_audio":score,"continue_from_audio":audio,
                     "yuey_config":yuey.is_some().then_some(&config.yuey_config),
                     "message":if score && audio {"Audio can be transcribed and continued."} else {"Create works. Some audio features are off."},
-                    "hint":"Transcription needs YuE's runtime and models. Continuing from audio also needs flash-tokenizer.gguf and flash-translator.gguf in the ACE Music models folder."})
+                    "hint":"Run audio-tools to add what is missing. It borrows YuE's transcriber and VAE encoder; YuE doesn't have to be set up or running."})
             }
         });
     }
@@ -2196,8 +2258,7 @@ pub async fn serve(
         return Err("The configured model directory is missing".into());
     }
     if config.service != Service::Sa3 && config.models_dir == config.managed_models_dir() {
-        let plan = model_plan(config)?;
-        if plan["missing_bytes"] != 0 {
+        if !config.model_files()?.iter().all(|file| model_file_present(config, file)) {
             return Err(format!(
                 "Missing or incomplete {} weights. Run gary download-models {}.",
                 config.service.id(),
@@ -2218,8 +2279,8 @@ pub async fn serve(
     if config.service == Service::Acemusic {
         config.yuey()?;
         for file in config.model_files()? {
-            let path = config.models_dir.join(&file.filename);
-            if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() == file.bytes) {
+            if !model_file_present(config, file) {
+                let path = config.models_dir.join(&file.filename);
                 return Err(format!("Missing or incomplete ACE Music model: {}. Run download-models.", path.display()));
             }
         }

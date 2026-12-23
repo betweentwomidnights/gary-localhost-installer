@@ -40,5 +40,26 @@
         "bytes": 362293952
       }
     ]
+  },
+  {
+    "id": "acemusic-native::audio::F32",
+    "label": "Audio tools",
+    "description": "For remixing and continuing from a recording: HoppouAI's encoders, plus the parts of yuey they need",
+    "files": [
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "a6de44937b617d44c12ccec72db6294a97cc4de9",
+        "filename": "flash-tokenizer.gguf",
+        "sha256": "3371b4d4af5accd2d2dd318d6cc205060c54a97db1c4883a5ca603a00c8af434",
+        "bytes": 1698011904
+      },
+      {
+        "repo": "thepatch/ACE-Music-V1-Flash-GGUF",
+        "revision": "a6de44937b617d44c12ccec72db6294a97cc4de9",
+        "filename": "flash-translator.gguf",
+        "sha256": "1e8280df895195165acf1a7c2a5ae3f7f3d863b8112ddb229d5171d3e7b534b2",
+        "bytes": 171015840
+      }
+    ]
   }
 ]

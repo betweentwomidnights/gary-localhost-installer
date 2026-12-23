@@ -34,7 +34,10 @@ if (serviceId === 'acemusic' && query.has('missing-model')) models.forEach((entr
 const fresh = query.has('fresh');
 const legacy = query.has('legacy');
 let selected = fresh || legacy ? null : reference;
-let running = false;
+let running = query.has('audio-tools') && query.has('running');
+let audioTools = query.has('score-only')
+  ? { scoreReady: true, audioReady: false, runtimeInstalled: true, downloadBytes: 1869027744, restartNeeded: false }
+  : { scoreReady: false, audioReady: false, runtimeInstalled: false, downloadBytes: 3489871616, restartNeeded: false };
 let aceMusicInstalled = false;
 let runtimeBackend = 'cuda';
 let runtimePreference = 'auto';
@@ -287,6 +290,19 @@ mockIPC(async (command, args) => {
         blocker: query.has('caption-ready') ? null : 'Auto-labeling needs a Carey audio model (DiT) and Carey\'s shared VAE. Download the missing models from Carey → Models. The audio model and VAE turn audio into codes for the captioner.' };
     case 'get_models': return models;
     case 'get_download_progress': return downloads;
+    case 'get_acemusic_audio_status': return audioTools;
+    case 'install_acemusic_audio_tools':
+      if (query.has('fail-install')) throw 'Restart to use your chosen storage before adding the audio tools.';
+      downloads.push({ model_id: 'acemusic-native::audio::F32', progress: 0, status: 'downloading', message: "Installing yuey's runtime...", error: null });
+      await emit('download-progress', downloads);
+      window.finishAudioTools = async (error) => {
+        downloads.length = 0;
+        if (error) downloads.push({ model_id: 'acemusic-native::audio::F32', progress: 0, status: 'failed', message: error, error });
+        else audioTools = { scoreReady: true, audioReady: true, runtimeInstalled: true, downloadBytes: 0, restartNeeded: running };
+        await emit('download-progress', downloads);
+        await emit('models-updated', [{ id: 'acemusic-native::audio::F32', status: error ? 'failed' : 'downloaded' }]);
+      };
+      return;
     case 'get_native_model_catalog': return catalog;
     case 'get_native_runtime_selection': return selected ? { encoding: selected } : null;
     case 'get_native_model_recommendations': return { tier: reference, components: [primaryId(reference)] };
@@ -337,7 +353,7 @@ mockIPC(async (command, args) => {
       await emit('services-updated', [{ ...serviceInfo(), native_backend: runtimeBackend }]);
       return;
     case 'save_app_settings': runtimePreference = args.settings.nativeBackends?.[serviceId] ?? runtimePreference; selected = args.settings.yueyEncoding ?? selected; return {};
-    case 'restart_service': return;
+    case 'restart_service': audioTools = { ...audioTools, restartNeeded: false }; return;
     case 'stop_service':
       if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
       yueyGenerationRunning = false;
@@ -352,4 +368,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRecommendations: query.has('recommendations'), showRuntime: query.has('runtime'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRecommendations: query.has('recommendations'), showRuntime: query.has('runtime'), showAudio: query.has('audio-tools'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
