@@ -13,9 +13,10 @@ pub enum Service {
     Foundation,
     Yuey,
     Darius,
+    Acemusic,
 }
 impl Service {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Sa3,
         Self::Gary,
         Self::Melodyflow,
@@ -24,6 +25,7 @@ impl Service {
         Self::Foundation,
         Self::Yuey,
         Self::Darius,
+        Self::Acemusic,
     ];
     pub fn id(self) -> &'static str {
         match self {
@@ -35,6 +37,7 @@ impl Service {
             Self::Foundation => "foundation",
             Self::Yuey => "yuey",
             Self::Darius => "darius",
+            Self::Acemusic => "acemusic",
         }
     }
     pub fn parse(id: &str) -> Result<Self, String> {
@@ -72,6 +75,7 @@ impl Service {
             Self::Carey => "acestep",
             Self::Yuey => "yuey",
             Self::Darius => "darius",
+            Self::Acemusic => "acemusic",
         }
     }
     pub fn probe_id(self) -> &'static str {
@@ -96,6 +100,7 @@ impl Service {
             Self::Carey => ("base", "q4_k_m"),
             Self::Yuey => ("yue2", "q4_k_m"),
             Self::Darius => ("base", "q4_k_m"),
+            Self::Acemusic => ("flash", "mixed"),
         }
     }
 }

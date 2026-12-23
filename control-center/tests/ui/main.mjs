@@ -9,12 +9,13 @@ import gary from '../../src-tauri/gary-models.json';
 import jerry from '../../src-tauri/stable-audio-models.json';
 import terry from '../../src-tauri/melodyflow-models.json';
 import foundation from '../../src-tauri/foundation-models.json';
+import aceMusic from '../../runtime-core/acemusic-models.json';
 
 const query = new URLSearchParams(location.search);
 const serviceId = query.get('service') ?? 'sa3';
 const reference = serviceId === 'carey' ? 'BF16' : 'F16';
 const tiers = serviceId === 'melodyflow' ? ['F16'] : [reference, 'Q8_0', 'Q4_K_M'];
-const catalogs = { sa3, carey, gary, 'stable-audio': jerry, melodyflow: terry, foundation };
+const catalogs = { sa3, carey, gary, 'stable-audio': jerry, melodyflow: terry, foundation, acemusic: aceMusic };
 const catalog = catalogs[serviceId] ?? [];
 const primaryId = (tier) => serviceId === 'sa3' ? `sa3-native::medium-${tier}`
   : serviceId === 'carey' ? `carey-native::base::${tier}`
@@ -29,16 +30,31 @@ let models = serviceId === 'yuey'
   : catalog.map((entry) => model(entry.id, entry.label));
 if (query.has('missing-shared')) models.filter((entry) => entry.id.endsWith('::text') || entry.id.endsWith('::shared') || entry.id.endsWith('::encoder')).forEach((entry) => entry.status = 'available');
 if (query.has('failed')) models.find((entry) => entry.id === primaryId('Q4_K_M')).status = 'failed';
+if (serviceId === 'acemusic' && query.has('missing-model')) models.forEach((entry) => entry.status = 'available');
 const fresh = query.has('fresh');
 const legacy = query.has('legacy');
 let selected = fresh || legacy ? null : reference;
-let running = false;
+let running = query.has('audio-tools') && query.has('running');
+let audioTools = query.has('score-only')
+  ? { scoreReady: true, audioReady: false, runtimeInstalled: true, downloadBytes: 1869027744, restartNeeded: false }
+  : { scoreReady: false, audioReady: false, runtimeInstalled: false, downloadBytes: 3489871616, restartNeeded: false };
+let aceMusicInstalled = false;
+let runtimeBackend = 'cuda';
+let runtimePreference = 'auto';
 function serviceInfo() {
+  if (query.has('carey-family')) return {
+    id: 'acemusic', display_name: 'ace music', port: 8009, status: running ? 'running' : 'stopped',
+    pid: null, error: null, runtime: 'native', env_exists: aceMusicInstalled,
+    native_backend: aceMusicInstalled ? 'cuda' : null, native_runtime_installed: aceMusicInstalled,
+    native_update_available: false, native_fallback_reason: null, build_status: null,
+    python_retired: true, migration_complete: false, has_migration: false, runtime_group: null,
+    start_blocker: aceMusicInstalled ? null : 'install runtime first',
+  };
   const ready = tiers.filter((tier) => models.find((entry) => entry.id === (serviceId === 'yuey' ? `yuey::${tier}` : primaryId(tier)))?.status === 'downloaded');
   const sharedMissing = query.has('missing-shared');
   return { id: serviceId, display_name: serviceId, port: 8006, status: running ? 'running' : 'stopped', pid: null, error: null,
     runtime: selected || !fresh && !legacy ? 'native' : 'python', env_exists: !!selected || legacy,
-    native_backend: 'vulkan', native_runtime_installed: true, native_update_available: false, native_fallback_reason: null,
+    native_backend: query.has('runtime') ? runtimeBackend : 'vulkan', native_runtime_installed: true, native_update_available: false, native_fallback_reason: null,
     build_status: null, python_retired: !legacy, migration_complete: false,
     start_activation_encoding: !legacy && !selected && ready.length === 1 && !sharedMissing ? ready[0] : null,
     start_blocker: sharedMissing ? 'download the required shared components' : !legacy && !selected && ready.length > 1 ? 'choose a precision and click Use in Models: multiple generation precisions are downloaded' : null };
@@ -274,15 +290,34 @@ mockIPC(async (command, args) => {
         blocker: query.has('caption-ready') ? null : 'Auto-labeling needs a Carey audio model (DiT) and Carey\'s shared VAE. Download the missing models from Carey → Models. The audio model and VAE turn audio into codes for the captioner.' };
     case 'get_models': return models;
     case 'get_download_progress': return downloads;
+    case 'get_acemusic_audio_status': return audioTools;
+    case 'install_acemusic_audio_tools':
+      if (query.has('fail-install')) throw 'Restart to use your chosen storage before adding the audio tools.';
+      downloads.push({ model_id: 'acemusic-native::audio::F32', progress: 0, status: 'downloading', message: "Installing yuey's runtime...", error: null });
+      await emit('download-progress', downloads);
+      window.finishAudioTools = async (error) => {
+        downloads.length = 0;
+        if (error) downloads.push({ model_id: 'acemusic-native::audio::F32', progress: 0, status: 'failed', message: error, error });
+        else audioTools = { scoreReady: true, audioReady: true, runtimeInstalled: true, downloadBytes: 0, restartNeeded: running };
+        await emit('download-progress', downloads);
+        await emit('models-updated', [{ id: 'acemusic-native::audio::F32', status: error ? 'failed' : 'downloaded' }]);
+      };
+      return;
     case 'get_native_model_catalog': return catalog;
     case 'get_native_runtime_selection': return selected ? { encoding: selected } : null;
     case 'get_native_model_recommendations': return { tier: reference, components: [primaryId(reference)] };
-    case 'get_native_runtime_info': return { installed: true, devOverride: false, backend: 'vulkan', preference: 'auto', offeredBackends: ['vulkan'], version: 'test', manifestVersion: 'test', devices: [], recommendedEncoding: reference };
+    case 'get_native_runtime_info':
+      if (query.has('runtime')) return { installed: true, devOverride: false, backend: runtimeBackend, preference: runtimePreference,
+        offeredBackends: ['cuda', 'vulkan'], version: 'test', manifestVersion: 'test', devices: [], fallbackReason: null };
+      return { installed: true, devOverride: false, backend: 'vulkan', preference: 'auto', offeredBackends: ['vulkan'], version: 'test', manifestVersion: 'test', devices: [], recommendedEncoding: reference };
     case 'get_sa3_native_decoder_state': return { enabled: false, prepared: false, sourcePresent: false, error: null };
-    case 'get_migration_profile': return { label: serviceId, tiers,
+    case 'get_migration_profile':
+      if (args.serviceId === 'acemusic') throw 'acemusic has no native migration';
+      return { label: serviceId, tiers,
       tierComponents: Object.fromEntries(tiers.map((tier) => [tier, [primaryId(tier), ...(serviceId === 'foundation' ? ['foundation-native::encoder'] : [])]])),
       tierOptions: {}, optionsLabel: null };
     case 'get_yuey_tiers': return { installed: tiers.filter((tier) => models.find((entry) => entry.id === `yuey::${tier}`)?.status === 'downloaded'), chosen: selected, active: selected };
+    case 'prepare_native_models': return args.componentIds;
     case 'get_services': return [{ ...serviceInfo(), status: query.has('running') ? 'running' : serviceInfo().status }];
     case 'activate_native_runtime':
     case 'select_native_model':
@@ -291,6 +326,11 @@ mockIPC(async (command, args) => {
       return { encoding: selected };
     case 'get_migration_preview': return { legacyRuntimePresent: false, warnings: [], pythonStillNeeded: null, cleanupCandidates: [], cleanupToken: 'fixture' };
     case 'cleanup_legacy_installation': return { selection: { encoding: selected }, errors: [] };
+    case 'rebuild_env':
+      if (!query.has('carey-family') || args.serviceId !== 'acemusic') throw new Error('Unexpected runtime install');
+      aceMusicInstalled = true;
+      await emit('services-updated', [serviceInfo()]);
+      return;
     case 'start_service':
       if (query.has('slow-metal-start')) {
         await emit('services-updated', [{
@@ -308,8 +348,12 @@ mockIPC(async (command, args) => {
       running = true;
       await emit('services-updated', [serviceInfo()]);
       return;
-    case 'save_app_settings': selected = args.settings.yueyEncoding ?? selected; return {};
-    case 'restart_service': return;
+    case 'install_shared_runtime':
+      runtimeBackend = runtimePreference;
+      await emit('services-updated', [{ ...serviceInfo(), native_backend: runtimeBackend }]);
+      return;
+    case 'save_app_settings': runtimePreference = args.settings.nativeBackends?.[serviceId] ?? runtimePreference; selected = args.settings.yueyEncoding ?? selected; return {};
+    case 'restart_service': audioTools = { ...audioTools, restartNeeded: false }; return;
     case 'stop_service':
       if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
       yueyGenerationRunning = false;
@@ -324,4 +368,4 @@ mockIPC(async (command, args) => {
     default: throw new Error(`Unexpected test IPC: ${command}`);
   }
 }, { shouldMockEvents: true });
-mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });
+mount(Harness, { target: document.getElementById('app'), props: { serviceId, controls: query.has('controls'), showCareyFamily: query.has('carey-family'), showRecommendations: query.has('recommendations'), showRuntime: query.has('runtime'), showAudio: query.has('audio-tools'), showRow: query.has('row'), initialService: serviceInfo(), captioning: query.has('captioning'), yueyTraining: query.has('yuey-training'), yueyLoras: query.get('yuey-loras'), sa3Loras: query.get('sa3-loras') } });

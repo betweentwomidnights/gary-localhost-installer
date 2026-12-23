@@ -18,6 +18,11 @@ pub fn darius_catalog() -> &'static Catalog {
     CATALOG.get_or_init(|| Catalog::bundled("darius", include_str!("../../runtime-core/darius-models.json")))
 }
 
+pub fn acemusic_catalog() -> &'static Catalog {
+    static CATALOG: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| Catalog::bundled("acemusic", include_str!("../../runtime-core/acemusic-models.json")))
+}
+
 pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
     let catalog = darius_catalog();
     let dir = catalog.models_dir(runtime_root);
@@ -29,6 +34,9 @@ pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
 }
 
 pub fn service_catalog(service_id: &str) -> Option<(&'static str, &'static Catalog)> {
+    if service_id == "acemusic" {
+        return Some(("acemusic", acemusic_catalog()));
+    }
     if service_id == "darius" {
         return Some(("darius", darius_catalog()));
     }
@@ -45,7 +53,7 @@ fn download_headers() -> reqwest::header::HeaderMap {
     headers
 }
 
-async fn finish_download(
+pub(crate) async fn finish_download(
     model_id: &str,
     result: Result<(), String>,
     manager: &Arc<Mutex<ModelManager>>,
@@ -185,7 +193,20 @@ pub async fn download_pinned_hf_files(
     manager: Arc<Mutex<ModelManager>>,
     handle: tauri::AppHandle,
 ) -> Result<(), String> {
-    let total: u64 = files.iter().map(|file| file.bytes).sum();
+    let result = fetch_pinned_sets(&model_id, vec![(dest_dir, files)], &manager, &handle).await;
+    finish_download(&model_id, result, &manager, &handle).await
+}
+
+/// Download sets of files that live in different folders, reporting them as one
+/// download under `model_id`. The caller marks it started and finished.
+pub(crate) async fn fetch_pinned_sets(
+    model_id: &str,
+    sets: Vec<(PathBuf, Vec<PinnedHfFile>)>,
+    manager: &Arc<Mutex<ModelManager>>,
+    handle: &tauri::AppHandle,
+) -> Result<(), String> {
+    let total: u64 = sets.iter().flat_map(|(_, files)| files).map(|file| file.bytes).sum();
+    let mut done = 0;
     let mut last = Instant::now() - Duration::from_secs(1);
     let mut on_progress = |received: u64, label: &str| {
         if last.elapsed() < Duration::from_millis(250) && received != total {
@@ -193,13 +214,16 @@ pub async fn download_pinned_hf_files(
         }
         last = Instant::now();
         if let Ok(mut mgr) = manager.try_lock() {
-            mgr.set_download_progress(&model_id, received as f64 / total.max(1) as f64, label);
-            emit_model_status_from(&mgr, &handle);
+            mgr.set_download_progress(model_id, received as f64 / total.max(1) as f64, label);
+            emit_model_status_from(&mgr, handle);
         }
     };
-    let result =
-        transfer_pinned_files(&files, &dest_dir, download_headers(), &mut on_progress).await;
-    finish_download(&model_id, result, &manager, &handle).await
+    for (dest_dir, files) in &sets {
+        let mut progress = |received: u64, label: &str| on_progress(done + received, label);
+        transfer_pinned_files(files, dest_dir, download_headers(), &mut progress).await?;
+        done += files.iter().map(|file| file.bytes).sum::<u64>();
+    }
+    Ok(())
 }
 
 async fn transfer_pinned_files(

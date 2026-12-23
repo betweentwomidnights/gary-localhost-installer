@@ -19,6 +19,8 @@
   import { downloadRecommendedModels } from "./lib/runtimeSetup";
   import YueyGenerationPanel, { type YueyGenerationSettings } from "./lib/YueyGenerationPanel.svelte";
   import DariusGenerationPanel, { type DariusGenerationSettings } from "./lib/DariusGenerationPanel.svelte";
+  import AceMusicAudioPanel from "./lib/AceMusicAudioPanel.svelte";
+  import AceMusicGenerationPanel, { type AceMusicGenerationSettings } from "./lib/AceMusicGenerationPanel.svelte";
   import DariusJamBanner from "./lib/DariusJamBanner.svelte";
   import CareyLoraModal from "./lib/CareyLoraModal.svelte";
   import CareyAceTrainingModal from "./lib/CareyAceTrainingModal.svelte";
@@ -90,6 +92,7 @@
     yueyEncoding: string;
     yueyGeneration: YueyGenerationSettings;
     dariusGeneration: DariusGenerationSettings;
+    acemusicGeneration: AceMusicGenerationSettings;
     closeActionOnX: "ask" | "tray" | "quit";
     autoCheckUpdates: boolean;
     skippedUpdateVersion: string | null;
@@ -223,6 +226,7 @@
     yueyEncoding: "",
     yueyGeneration: { instrumentalMethod: "transfer", instrumentalAdapter: true, naturalMaxSeconds: 180 },
     dariusGeneration: { maxSeconds: 600 },
+    acemusicGeneration: { naturalMaxSeconds: 120 },
     closeActionOnX: "ask",
     autoCheckUpdates: true,
     skippedUpdateVersion: null,
@@ -316,6 +320,7 @@
     rightPanel = "models";
   }
 
+  const yueyBuild = $derived(services.find((service) => service.id === "yuey")?.build_status);
   let recommendedDownloadService = $state<string | null>(null);
   let recommendedDownloadError = $state<{ serviceId: string; message: string } | null>(null);
   async function downloadRecommended(serviceId: string) {
@@ -833,6 +838,10 @@
     appSettings = { ...appSettings, dariusGeneration: settings };
   }
 
+  function onAceMusicGenerationSettingUpdated(settings: AceMusicGenerationSettings) {
+    appSettings = { ...appSettings, acemusicGeneration: settings };
+  }
+
   function onCloseRequestEvent() {
     closeRequestModalOpen = true;
     rememberCloseChoice = false;
@@ -1021,7 +1030,7 @@
             <!-- ace-server picks XL or 2B per request; the XL and scrag VAE switches are Python Carey's. -->
             <NativeRuntimeBanner
               serviceId="carey"
-              label="carey"
+              label="ace step"
               serviceStatus={selectedService.status}
               nativeBackend={selectedService.native_backend}
               building={selectedService.build_status?.building ?? false}
@@ -1059,6 +1068,23 @@
             settings={appSettings.dariusGeneration}
             serviceStatus={selectedService.status}
             onUpdated={onDariusGenerationSettingUpdated}
+          />
+        {:else if selectedServiceId === "acemusic" && selectedService}
+          <NativeRuntimeBanner
+            serviceId="acemusic"
+            label="ace music"
+            serviceStatus={selectedService.status}
+            nativeBackend={selectedService.native_backend}
+            building={selectedService.build_status?.building ?? false}
+          />
+          <AceMusicGenerationPanel
+            settings={appSettings.acemusicGeneration}
+            serviceStatus={selectedService.status}
+            onUpdated={onAceMusicGenerationSettingUpdated}
+          />
+          <AceMusicAudioPanel
+            serviceStatus={selectedService.status}
+            yueyStep={yueyBuild?.building ? yueyBuild.step_label : null}
           />
         {:else if selectedServiceId === "yuey"}
           <YueyRuntimeBanner

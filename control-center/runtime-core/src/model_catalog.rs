@@ -134,6 +134,7 @@ pub fn removable_variant_files(
         Service::Gary | Service::Carey => format!("{}-native::{model}::{tier}", service.id()),
         Service::Yuey => tier,
         Service::Darius => format!("darius-native::{model}::{tier}"),
+        Service::Acemusic => format!("acemusic-native::{model}::{tier}"),
         Service::StableAudio if model != "saos" && model != "arc" => {
             format!("stable-audio-native::{model}::{tier}")
         }
@@ -210,6 +211,7 @@ pub fn service_files(
         ],
         Yuey => vec!["shared".into(), tier],
         Darius => vec!["darius-native::shared".into(), format!("darius-native::{model}::{tier}")],
+        Acemusic => vec![format!("acemusic-native::{model}::{tier}")],
         Sa3 => return Err("Use the SA3 component encodings".into()),
     };
     let mut files = Vec::new();
@@ -224,6 +226,29 @@ pub fn service_files(
         }
     }
     Ok(files)
+}
+
+/// ACE Music's encoders for continuing a recording. It starts without them.
+pub const ACEMUSIC_AUDIO_COMPONENT: &str = "acemusic-native::audio::F32";
+
+/// The files a service keeps beside its models and also starts without.
+pub fn companion_files(service: Service) -> &'static [PinnedHfFile] {
+    match service {
+        Service::Acemusic => component(service, ACEMUSIC_AUDIO_COMPONENT)
+            .map_or(&[], |component| &component.files),
+        _ => &[],
+    }
+}
+
+/// The YuE weights ACE Music's audio tools load: the transcriber and the VAE.
+/// The rest of YuE's shared component is only for YuE itself.
+pub fn acemusic_yuey_files() -> Vec<&'static PinnedHfFile> {
+    ["sheetsage2-mert2-0.7B-v1.0-F16.gguf", "yue2-vae-v1.0-F16.gguf"]
+        .iter()
+        .filter_map(|name| {
+            component(Service::Yuey, "shared")?.files.iter().find(|file| file.filename == *name)
+        })
+        .collect()
 }
 
 pub fn component(service: Service, id: &str) -> Option<&'static CatalogComponent> {
@@ -248,6 +273,7 @@ fn catalog(service: Service) -> &'static [CatalogComponent] {
         Service::Carey => catalog!("../../src-tauri/carey-models.json"),
         Service::Yuey => catalog!("../yuey-models.json"),
         Service::Darius => catalog!("../darius-models.json"),
+        Service::Acemusic => catalog!("../acemusic-models.json"),
     }
 }
 
@@ -272,7 +298,7 @@ pub fn variants(service: Service) -> Vec<(&'static str, &'static str)> {
                 .split_once("::")
                 .map(|(_, id)| id.split_once("::").unwrap_or((service.defaults().0, id))),
         };
-        if let Some((model, tier)) = pair.filter(|(_, tier)| PRECISIONS.contains(tier)) {
+        if let Some((model, tier)) = pair.filter(|(_, tier)| PRECISIONS.contains(tier) || service == Service::Acemusic && *tier == "MIXED") {
             variants.push((model, tier));
         }
     }

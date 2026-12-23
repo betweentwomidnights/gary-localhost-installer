@@ -57,6 +57,15 @@ pub fn human_output(command: &str, data: &Value) -> Result<(), String> {
                 "{service} runtime installed ({})",
                 data["backend"].as_str().unwrap_or("GPU")
             )?,
+            "audio-tools" => writeln!(
+                out,
+                "{}",
+                if data["score_from_audio"] == true && data["continue_from_audio"] == true {
+                    "ACE Music's audio tools are ready. Restart ACE Music if it is running."
+                } else {
+                    "The downloads finished, but ACE Music cannot use all of them. Run doctor."
+                }
+            )?,
             "stop" => writeln!(out, "{service} stopped.")?,
             "serve" => writeln!(
                 out,

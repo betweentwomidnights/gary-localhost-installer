@@ -61,6 +61,7 @@ const COMMANDS: &[&str] = &[
     "schema",
     "models",
     "download-models",
+    "audio-tools",
     "install",
     "serve",
     "status",
@@ -79,12 +80,14 @@ const INIT_OPTIONS: &[&str] = &[
     "encoding",
     "service",
     "model",
+    "natural-max-seconds",
+    "yuey-config",
 ];
 fn command_flags(command: &str) -> &'static [&'static str] {
     match command {
         "init" => INIT_OPTIONS,
         "share-loras" => &["config", "service", "library-root"],
-        "validate" | "doctor" | "models" | "download-models" | "install" | "serve" | "status" => {
+        "validate" | "doctor" | "models" | "download-models" | "audio-tools" | "install" | "serve" | "status" => {
             &["config", "service"]
         }
         "stop" => &["config", "session", "service"],
@@ -173,10 +176,12 @@ impl Request {
 pub fn help() -> &'static str {
     "gary4local-server COMMAND [OPTIONS]\n\n\
      init --config FILE [--service ID] [--model NAME] [--models-dir DIR | --models-root desktop|DIR] [--runtime-root DIR] [--library-root desktop|DIR] [--device Vulkan0] [--port PORT] [--encoding f16]\n\
+     \x20    ACE Music only: [--natural-max-seconds 120..600] [--yuey-config FILE]\n\
      share-loras --config FILE --library-root DIR  Share existing LoRAs with desktop storage\n\
      validate --config FILE      Check configuration and resolve pinned packages; no downloads\n\
      models --config FILE       List pinned weights for this configuration\n\
      download-models --config FILE  Fetch and verify weights in managed storage\n\
+     audio-tools --config FILE  ACE Music only: add what remixing and continuing a recording need\n\
      doctor --config FILE        Read-only storage/runtime/model/port preflight; no GPU jobs\n\
      install --config FILE       Explicitly install and GPU-probe verified runtime packages\n\
      serve --config FILE         Foreground supervisor; load the model, then report readiness\n\
@@ -205,19 +210,19 @@ pub fn capabilities() -> Value {
         .and_then(|service| service.native.as_ref())
         .and_then(|native| native.platforms.get(crate::runtime::current_platform()));
     let mut backends = packages.map(|platform| platform.backends.iter().map(|(name, package)| {
-        json!({"name":name,"install_supported":package.requires.is_empty(),"requires":package.requires})
+        json!({"name":name,"install_supported":package.requires.iter().all(|name| manifest.native_runtimes.contains_key(name)),"requires":package.requires})
     }).collect::<Vec<_>>()).unwrap_or_default();
     backends.sort_by_key(|backend| backend["name"].as_str().unwrap_or("").to_string());
     json!({"binary":"gary4local-server","version":env!("CARGO_PKG_VERSION"),"schema_version":SCHEMA_VERSION,
         "platform":crate::runtime::current_platform(),"services":crate::service::Service::ALL,
         "service_defaults":crate::service::Service::ALL.map(|s|json!({"service":s,"model":s.defaults().0,"encoding":s.defaults().1,"port":s.default_port(),"readiness":if s==crate::service::Service::Sa3 {"loaded"}else{"healthy_listener"}})),"validated_models":["medium"],
         "commands":COMMANDS.iter().filter(|command| **command != "help").map(|command| json!({
-            "name":command,"requires_config":matches!(*command,"share-loras"|"init"|"validate"|"doctor"|"models"|"download-models"|"install"|"serve"|"status"|"stop"),
-            "effects":match *command {"share-loras"=>"migrates_loras_and_updates_profile","init"=>"writes_config","download-models"=>"downloads_and_verifies_weights","install"=>"installs_runtime_and_probes_gpu","serve"=>"loads_model_and_serves","stop"=>"stops_owned_session",_=>"read_only"},
+            "name":command,"requires_config":matches!(*command,"share-loras"|"init"|"validate"|"doctor"|"models"|"download-models"|"audio-tools"|"install"|"serve"|"status"|"stop"),
+            "effects":match *command {"share-loras"=>"migrates_loras_and_updates_profile","init"=>"writes_config","download-models"=>"downloads_and_verifies_weights","audio-tools"=>"installs_yuey_runtime_and_downloads_weights","install"=>"installs_runtime_and_probes_gpu","serve"=>"loads_model_and_serves","stop"=>"stops_owned_session",_=>"read_only"},
             "json_stream":*command=="serve","supports_expected_session":*command=="stop",
             "options":command_flags(command).iter().map(|flag| json!({"flag":format!("--{flag}"),
                 "required":*flag=="config" || (*command=="share-loras" && *flag=="library-root"),
-                "value":match *flag {"config"=>"FILE","models-dir"|"runtime-root"=>"DIR","port"=>"PORT","session"=>"SESSION_ID",_=>"TEXT"}})).collect::<Vec<_>>()})).collect::<Vec<_>>(),
+                "value":match *flag {"config"|"yuey-config"=>"FILE","natural-max-seconds"=>"SECONDS","models-dir"|"runtime-root"=>"DIR","port"=>"PORT","session"=>"SESSION_ID",_=>"TEXT"}})).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "features":{"training":false,"interactive_training":["sa3","carey"],"model_downloads":true,"named_lora_registry":true,"desktop_profile_migration":false,"loopback_only":true},
         "published_backends":backends,"local_archive_backends":["cuda","vulkan"],
         "exit_codes":{"0":"success","1":"operation failed","2":"invalid arguments","3":"config or init failed","4":"doctor found blocking issues"},
@@ -237,13 +242,15 @@ pub fn config_schema() -> Value {
             "library_root":{"type":["string","null"],"description":"Absolute desktop-compatible LoRA library, or desktop to follow desktop's selected storage."},
             "core":{"$ref":"#/$defs/package"},"backend":{"$ref":"#/$defs/package"},
             "manifest":{"type":["string","null"],"description":"Optional absolute path to a local package manifest; otherwise use bundled pins."},
-            "device":{"type":"string","pattern":"^(CUDA|Vulkan)","description":"Exact GPU name returned by engine properties, such as Vulkan0 or CUDA0."},
+            "device":{"type":"string","pattern":"^(CUDA|Vulkan|Metal$|MTL0$)","description":"GPU device name such as Vulkan0 or CUDA0. ACE Music on Apple silicon also accepts Metal."},
             "public_port":{"type":"integer","minimum":1,"maximum":65535},
             "model":{"type":"string","description":"Selected native model. See capabilities for per-service defaults."},
             "selected_models":{"type":"object","additionalProperties":{"type":"string"},"description":"Selected encoding per Gary or Carey checkpoint in managed storage."},
             "encoding":{"type":"string","description":"Generation precision, such as f16 or q4_k_m."},
             "t5_encoding":{"type":"string","default":"f16"},"ae_encoding":{"type":"string","default":"f16","description":"Must match existing weights. Current medium preview weights use f32; init sets it explicitly."},
-            "threads":{"type":"integer","minimum":1,"maximum":256,"default":4},"defaults":{"type":"object","default":{}}},
+            "threads":{"type":"integer","minimum":1,"maximum":256,"default":4},"defaults":{"type":"object","default":{}},
+            "natural_max_seconds":{"type":"integer","minimum":120,"maximum":600,"default":120,"description":"ACE Music only. The longest song it may choose for itself."},
+            "yuey_config":{"type":"string","minLength":1,"description":"ACE Music only. Absolute path of the YuE config whose runtime and models transcribe and encode source audio. Defaults to a yuey.json beside this config."}},
         "$defs":{"package":{"type":"object","additionalProperties":false,"required":["path","sha256"],"properties":{
             "path":{"type":"string","minLength":1,"description":"Absolute local ZIP path."},"sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"}}}},
         "dependentRequired":{"core":["backend"],"backend":["core"]},
@@ -442,11 +449,23 @@ fn init(request: &Request) -> Result<Value, Error> {
         .unwrap_or(&default_port)
         .parse::<u16>()
         .map_err(|_| Error::usage("--port must be an integer from 1 to 65535"))?;
-    let mut body = json!({"runtime_root":root,"device":request.text("device")?.unwrap_or("Vulkan0"),
+    let default_device = match (service, crate::runtime::current_platform()) {
+        (crate::service::Service::Acemusic, "windows-x64") => "CUDA0",
+        (crate::service::Service::Acemusic, "macos-arm64") => "Metal",
+        _ => "Vulkan0",
+    };
+    let mut body = json!({"runtime_root":root,"device":request.text("device")?.unwrap_or(default_device),
         "public_port":port,"model":request.text("model")?.unwrap_or(model),"encoding":request.text("encoding")?.unwrap_or(encoding).to_ascii_lowercase(),
         "t5_encoding":"f16","ae_encoding":"f32","threads":4,"defaults":{}});
     if service != crate::service::Service::Sa3 {
         body["service"] = json!(service);
+    }
+    if let Some(seconds) = request.text("natural-max-seconds")? {
+        body["natural_max_seconds"] = json!(seconds.parse::<u32>()
+            .map_err(|_| Error::usage("--natural-max-seconds must be a whole number of seconds"))?);
+    }
+    if let Some(path) = request.path("yuey-config") {
+        body["yuey_config"] = json!(absolute(&path)?);
     }
     if let Some(path) = request.path("library-root") {
         body["library_root"] = if path == Path::new("desktop") { json!("desktop") } else { json!(absolute(&path)?) };
@@ -540,7 +559,7 @@ pub async fn execute(
     let path = request.path("config").unwrap();
     // Merging can move gigabytes and rewrites the profile, so only commands that already change
     // storage do it; validate, doctor, models, status and stop stay read-only.
-    if matches!(request.command.as_str(), "serve" | "download-models" | "install") && is_standard_profile(&path) {
+    if matches!(request.command.as_str(), "serve" | "download-models" | "audio-tools" | "install") && is_standard_profile(&path) {
         if let Some(summary) = crate::model_store::adopt_desktop_models(&path)
             .await
             .map_err(|message| Error::new("models_merge_failed", message, "Check both model folders, then run the command again.", 1))?
@@ -579,12 +598,13 @@ pub async fn execute(
         "doctor" => headless::doctor(&config).await,
         "models" => headless::model_plan(&config),
         "download-models" => headless::download_models(&config).await,
+        "audio-tools" => headless::install_audio_tools(&config).await,
         "install" => headless::install(&config).await,
         "serve" => headless::serve(&config, headless::Sa3Startup::PrepareModel, emit_event).await,
         "status" => headless::status(&config).await,
         _ => unreachable!("validated command"),
     }.map_err(|message| Error::new(match request.command.as_str() {
-        "models"=>"models_unavailable","download-models"=>"model_download_failed","install"=>"install_failed","serve"=>"serve_failed","status"=>"status_failed","stop"=>"stop_failed",_=>"doctor_failed",
+        "models"=>"models_unavailable","download-models"=>"model_download_failed","audio-tools"=>"audio_tools_failed","install"=>"install_failed","serve"=>"serve_failed","status"=>"status_failed","stop"=>"stop_failed",_=>"doctor_failed",
     }, message, "Run doctor --config FILE --json for preflight details; inspect the reported native log if startup failed. Do not blindly retry a mutation.", 1))?;
     if request.command == "doctor" && result["can_attempt_serve"] == false {
         return Ok(Outcome { data: result, error: Some(Error::new("not_ready", "Preflight found blocking issues", "Follow the checks and next_actions in data; install and serve remain explicit actions.", 4)), exit_code: 4 });

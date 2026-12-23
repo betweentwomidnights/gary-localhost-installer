@@ -275,3 +275,28 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
 
 [stems.cpp](https://github.com/betweentwomidnights/stems.cpp) is a sibling
 runtime too, but gary4juce runs it directly. gary4local doesn't install it.
+
+## Carey family · ACE Music
+
+ACE Music V1 Flash uses service ID `acemusic`, default loopback port `8009`, and the paired listener prefix `/acemusic`. ACE-Step keeps the `carey` service and route. The installer pins the v0.1.11 runtime and the Flash model bundle. It offers CUDA or Vulkan on Windows x64, Metal on Apple silicon, and Vulkan on Linux x64 and ARM64. On CUDA, gary4local turns on graph replay for the language model; start it with `ACEMUSIC_LM_CUDA_REPLAY=0` to turn that off. Generate and Continue require `target_duration` and `max_duration` in seconds. The runtime reports overall progress while the job runs and the actual length and finish reason when the WAV is ready. A render with a score also returns it as MIDI, and `/score/transform` applies the score window's quick edits.
+
+The ACE Music generation panel saves a natural length of 120 to 600 seconds, with 120 as the default. The runtime advertises `natural_max_seconds` after restarting the service. In gary4juce the setting applies to **let ACE Music choose** in **create** and **continue**.
+
+Remixing or continuing a recording needs the audio tools. In the ACE Music panel, **add audio tools** downloads whatever is missing: YuE's runtime, the two YuE models that ACE Music borrows (the SheetSage2 transcriber and the VAE, 1.6 GB), and two encoders by [HoppouAI](https://huggingface.co/HoppouAI), `flash-tokenizer.gguf` and `flash-translator.gguf` (1.9 GB). Anything already installed for YuE is reused. YuE doesn't have to be set up or running, and its row says when only these tools are there. The panel offers a restart when ACE Music is running, because it picks the tools up at launch. Models lists them as **Audio tools**; removing them there leaves YuE's files alone if YuE is set up.
+
+**remix** builds an ABC score from the recording, the output or your own midi, then renders a new performance of it. Midi needs no audio tools. **audio continuation** keeps up to 240 seconds of source audio. **score continuation** extends the transcribed score and renders a fresh performance. On Continue, the target and ceiling include the source.
+
+On a headless machine, `gary audio-tools acemusic` does the same.
+
+For a Windows headless setup:
+
+```powershell
+gary4local-server init --config acemusic.json --service acemusic --device CUDA0
+gary4local-server install --config acemusic.json
+gary4local-server download-models --config acemusic.json
+gary4local-server serve --config acemusic.json
+```
+
+Use `POST /generate` with a prompt, duration, and optional lyrics. Send `instrumental: true` to suppress the lyrics. Poll `/poll_status/{session_id}` for the WAV. Installation checks the GPU through the server's `--props` probe. For model planning, send `generate_score: true` with the requested `bpm` and `key`, or supply an ABC score in `abc`.
+
+Transcription and raw WAV continuation need the audio tools: create a YuE config named `yuey.json` in the same folder (`init --service yuey`), then run `gary4local-server audio-tools --config acemusic.json`. To use a YuE config somewhere else, pass `--yuey-config FILE` at `init`. `doctor` reports both features under `audio_features`. `--natural-max-seconds` sets the natural length, from 120 to 600.

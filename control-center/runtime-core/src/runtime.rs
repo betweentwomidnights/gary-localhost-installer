@@ -124,17 +124,140 @@ pub fn launch_env(template: &[(String, String)], backend: &str) -> Vec<(String, 
 /// PATH with the named shared runtimes in front, so a backend DLL's imports
 /// (cudart, cuBLAS) resolve from them. None when nothing needs adding.
 pub fn path_with_runtimes(runtime_root: &Path, runtimes: &[String]) -> Option<OsString> {
-    if runtimes.is_empty() {
+    path_with_dirs(runtimes.iter().map(|name| shared_runtime_dir(runtime_root, name)).collect())
+}
+
+pub fn shared_runtime_dir(runtime_root: &Path, name: &str) -> PathBuf {
+    runtime_root.join("native-runtimes").join(name)
+}
+
+/// PATH with these folders in front. None when there are none to add.
+pub fn path_with_dirs(mut dirs: Vec<PathBuf>) -> Option<OsString> {
+    if dirs.is_empty() {
         return None;
     }
-    let mut dirs: Vec<PathBuf> = runtimes
-        .iter()
-        .map(|name| runtime_root.join("native-runtimes").join(name))
-        .collect();
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
     std::env::join_paths(dirs).ok()
+}
+
+/// A path as ACE Music takes it, without Windows' verbatim prefix.
+fn acemusic_path(path: &Path) -> String {
+    let path = path.to_string_lossy();
+    #[cfg(windows)]
+    let path = if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
+        std::borrow::Cow::Owned(format!(r"\\{unc}"))
+    } else if let Some(disk) = path.strip_prefix(r"\\?\")
+        .filter(|rest| rest.as_bytes().get(1..3) == Some(b":\\"))
+    {
+        // v0.1.1 joins tokenizer paths containing slashes, which Win32
+        // does not normalize inside a verbatim path.
+        std::borrow::Cow::Owned(disk.to_owned())
+    } else {
+        path
+    };
+    path.into_owned()
+}
+
+/// ACE Music takes its model path as an argument and selects the device via the environment.
+pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
+    vec!["--port".into(), port.to_string(), "--models".into(), acemusic_path(models)]
+}
+
+/// The arguments for audio continuation and score transcription, each only when
+/// all its files are there. They use YuE's tools and weights, plus the two
+/// encoders in ACE Music's own models folder.
+pub fn acemusic_audio_args(models: &Path, yuey: &NativeInstall, yuey_models: &Path) -> Vec<String> {
+    let raw = [
+        ("--semantic-model", models.join("flash-tokenizer.gguf")),
+        ("--translator", models.join("flash-translator.gguf")),
+        ("--vae-encoder", yuey.executable("yue2-vae-encode.exe")),
+        ("--vae", yuey_models.join("yue2-vae-v1.0-F16.gguf")),
+    ];
+    let score = [
+        ("--transcriber", yuey.executable("yue2-transcribe.exe")),
+        ("--transcription-model", yuey_models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf")),
+    ];
+    let present = |files: &[(&str, PathBuf)]| {
+        files.iter().all(|(_, path)| {
+            std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
+        })
+    };
+    let mut args = Vec::new();
+    if present(&raw) {
+        for (flag, path) in &raw {
+            args.extend([(*flag).to_owned(), acemusic_path(path)]);
+        }
+        let device = match yuey.backend.as_str() {
+            "cuda" | "vulkan" | "metal" => yuey.backend.as_str(),
+            _ => "cpu",
+        };
+        args.extend(["--vae-device".into(), device.into()]);
+    }
+    if present(&score) {
+        for (flag, path) in &score {
+            args.extend([(*flag).to_owned(), acemusic_path(path)]);
+        }
+    }
+    args
+}
+
+/// The natural lengths, in seconds, that ACE Music's server can be set to offer.
+pub const ACEMUSIC_NATURAL_MAX_SECONDS: std::ops::RangeInclusive<u32> = 120..=600;
+
+pub const ACEMUSIC_REPLAY_ENV: &str = "ACEMUSIC_LM_CUDA_REPLAY";
+
+/// Replay nearly doubles the language model's speed on CUDA, with the same
+/// output. A value already in gary4local's environment wins, so `0` turns it off.
+pub fn acemusic_uses_replay(backend: &str, inherited: Option<&std::ffi::OsStr>) -> bool {
+    inherited.is_none() && backend.to_ascii_lowercase().starts_with("cuda")
+}
+
+pub const ACEMUSIC_LEGACY_PROBE_VERSION: &str = "v0.1.1";
+
+pub fn acemusic_legacy_probe(output: &std::process::Output) -> Result<serde_json::Value, String> {
+    let help = String::from_utf8_lossy(&output.stdout);
+    if output.status.success() && help.starts_with("usage: acemusic-server ") {
+        Ok(serde_json::json!({"service":"acemusic", "probe":"launcher-only", "devices":[]}))
+    } else {
+        Err(format!("ACE Music launcher check failed ({}): {}", output.status,
+                    String::from_utf8_lossy(&output.stderr)))
+    }
+}
+
+/// Native releases can be ZIPs or gzip tarballs. The download cache names files
+/// by digest, so detect the archive format from its header.
+pub fn extract_native_archive(archive: &Path, into: &Path) -> Result<(), String> {
+    use std::io::{Read, Seek};
+    let error = |error: std::io::Error| format!("{}: {error}", archive.display());
+    let mut file = std::fs::File::open(archive).map_err(error)?;
+    let mut header = [0; 2];
+    file.read_exact(&mut header).map_err(error)?;
+    if header != [0x1f, 0x8b] {
+        return extract_zip(archive, into);
+    }
+    file.rewind().map_err(error)?;
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    for entry in tar.entries().map_err(error)? {
+        let mut entry = entry.map_err(error)?;
+        let ty = entry.header().entry_type();
+        if ty.is_symlink() {
+            let link = entry.link_name().map_err(error)?
+                .ok_or_else(|| "tar symlink missing its target".to_string())?;
+            let mut components = link.components();
+            if !matches!(components.next(), Some(std::path::Component::Normal(_)))
+                || components.next().is_some() {
+                return Err(format!("unsafe tar symlink: {}", link.display()));
+            }
+        } else if !(ty.is_file() || ty.is_dir()) {
+            return Err(format!("unsupported native tar entry: {ty:?}"));
+        }
+        if !entry.unpack_in(into).map_err(error)? {
+            return Err("native tar entry escapes the installation directory".into());
+        }
+    }
+    Ok(())
 }
 
 pub fn extract_zip(archive: &Path, into: &Path) -> Result<(), String> {

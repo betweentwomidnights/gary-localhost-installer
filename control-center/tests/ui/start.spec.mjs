@@ -55,3 +55,81 @@ test('an existing Python environment keeps its usual Start action', async ({ pag
   await page.getByRole('button', { name: 'start', exact: true }).click();
   expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'activate_native_runtime'))).toBe(false);
 });
+
+test('ACE Music installs and starts its own runtime inside the Carey family', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&carey-family');
+  const family = page.getByRole('region', { name: 'carey model family' });
+  const aceMusic = family.locator('.service-row').filter({ hasText: 'ace music' });
+  await expect(aceMusic.getByRole('button', { name: 'start', exact: true })).toBeDisabled();
+  await aceMusic.getByRole('button', { name: 'install runtime', exact: true }).click();
+  await expect(aceMusic.getByRole('button', { name: 'reinstall runtime', exact: true })).toBeVisible();
+  await expect(aceMusic.getByRole('button', { name: 'start', exact: true })).toBeEnabled();
+  await aceMusic.getByRole('button', { name: 'start', exact: true }).click();
+  await expect(aceMusic.getByRole('button', { name: 'stop', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.testCalls.filter(({ command }) => ['rebuild_env', 'start_service'].includes(command))))
+    .toEqual([{ command: 'rebuild_env', args: { serviceId: 'acemusic' } }, { command: 'start_service', args: { serviceId: 'acemusic' } }]);
+});
+
+test('ACE Music switches its runtime from CUDA to Vulkan', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&runtime');
+  const backend = page.getByLabel('backend');
+  await expect(backend.locator('option')).toHaveText(['auto', 'cuda', 'vulkan']);
+  await backend.selectOption('vulkan');
+  await expect(page.getByText('Installed on cuda, set to vulkan: reinstall to switch.')).toBeVisible();
+  await page.getByRole('button', { name: 'reinstall runtime' }).click();
+  await expect(page.getByText('test · vulkan')).toBeVisible();
+  expect(await page.evaluate(() => window.testCalls.filter(({ command }) => ['save_app_settings', 'install_shared_runtime'].includes(command))))
+    .toEqual([{ command: 'save_app_settings', args: { settings: { nativeBackends: { acemusic: 'vulkan' } } } },
+      { command: 'install_shared_runtime', args: { serviceId: 'acemusic' } }]);
+});
+
+test('ACE Music queues the Flash model directly from the service panel', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&recommendations&missing-model');
+  const download = page.getByRole('button', { name: 'download recommended models' });
+  await expect(download).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await download.click();
+  await expect.poll(() => page.evaluate(() => window.testCalls.find(({ command }) => command === 'prepare_native_models')?.args)).toEqual({
+    serviceId: 'acemusic', componentIds: ['acemusic-native::flash::MIXED'], waitForCompletion: false,
+  });
+  expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_migration_profile'))).toBe(false);
+});
+
+test('ACE Music adds its audio tools and offers the restart they need', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&audio-tools&running');
+  const panel = page.getByRole('region', { name: 'Remix and continue from audio' });
+  await expect(panel).toContainText("3.5 GB plus yuey's runtime");
+  await panel.getByRole('button', { name: 'add audio tools' }).click();
+  await expect(panel.getByRole('status')).toHaveText("Installing yuey's runtime...");
+  await expect(panel.getByRole('button')).toHaveCount(0);
+
+  await page.evaluate(() => window.finishAudioTools('Download failed: no connection'));
+  await expect(panel.getByRole('alert')).toContainText('no connection');
+  await panel.getByRole('button', { name: 'try again' }).click();
+  await page.evaluate(() => window.finishAudioTools());
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'restart ace music' }).click();
+  await expect(panel).toContainText('ready.');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  expect(await page.evaluate(() => window.testCalls.filter(({ command }) => command === 'restart_service').map(({ args }) => args)))
+    .toEqual([{ serviceId: 'acemusic' }]);
+});
+
+test('ACE Music only offers the audio tools that are missing', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&audio-tools&score-only&fail-install');
+  const panel = page.getByRole('region', { name: 'Remix and continue from audio' });
+  await expect(panel).toContainText('remix and score continuation are ready');
+  await expect(panel).toContainText('1.9 GB');
+  await expect(panel).not.toContainText("plus yuey's runtime");
+  await panel.getByRole('button', { name: 'add audio tools' }).click();
+  await expect(panel.getByRole('alert')).toContainText('chosen storage');
+  await expect(panel.getByRole('button', { name: 'add audio tools' })).toBeEnabled();
+});
+
+test('ACE Music hides the recommended download when Flash is installed', async ({ page }) => {
+  await page.goto('/tests/ui/?service=acemusic&recommendations');
+  await expect.poll(() => page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_models'))).toBe(true);
+  await expect(page.getByRole('button', { name: 'download recommended models' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_migration_profile'))).toBe(false);
+});

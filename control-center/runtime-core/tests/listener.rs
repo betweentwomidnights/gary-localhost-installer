@@ -149,6 +149,53 @@ async fn requests_without_the_right_token_never_reach_a_service() {
 }
 
 #[tokio::test]
+async fn acemusic_and_ace_step_keep_distinct_carey_family_routes() {
+    let step = spawn_echo().await;
+    let music = spawn_echo().await;
+    let h = harness(HashMap::from([(Service::Carey, step), (Service::Acemusic, music)])).await;
+    for (route, upstream) in [("carey", step), ("acemusic", music)] {
+        let (status, body) = h.get(&format!("/{route}/props"), Some(&h.token)).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["path"], "/props");
+        assert_eq!(body["host"], format!("127.0.0.1:{upstream}"));
+    }
+
+    for (path, method) in [
+        ("/generate", None),
+        ("/continue", Some("audio")),
+        ("/continue", Some("score")),
+    ] {
+        let mut payload = json!({"prompt": "funk rock", "target_duration": 26.0, "max_duration": 28.0});
+        if let Some(method) = method {
+            payload["continuation_method"] = json!(method);
+            payload["audio_data"] = json!("V0FWRQ==");
+        }
+        let bytes = payload.to_string();
+        let len = bytes.len();
+        let sum = bytes.bytes().map(u64::from).sum::<u64>();
+        let body: Value = h
+            .client
+            .post(format!("{}/acemusic{path}", h.url))
+            .bearer_auth(&h.token)
+            .header("content-type", "application/json")
+            .body(bytes)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(body["method"], "POST");
+        assert_eq!(body["path"], path);
+        assert_eq!(body["host"], format!("127.0.0.1:{music}"));
+        assert_eq!(body["body_len"], len);
+        assert_eq!(body["body_sum"], sum);
+    }
+}
+
+#[tokio::test]
 async fn forwards_to_the_prefixed_service_without_the_token() {
     let sa3 = spawn_echo().await;
     let carey = spawn_echo().await;

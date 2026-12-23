@@ -1,8 +1,10 @@
 # Headless CLI for agents
 
-The CLI supervises the seven native desktop services. Each foreground host owns one service. SA3 uses the shared HTTP adapter. Other services expose the native HTTP contract on the configured client port. Linux packages cover x64 and ARM64 Vulkan.
-CUDA can use verified local archives with compatible system libraries; portable
-published Linux CUDA packages are still separate work. CPU generation is refused.
+The CLI supervises the native desktop services. Each foreground host owns one service. SA3 uses the shared HTTP adapter. Other services expose the native HTTP contract on the configured client port. Linux packages cover x64 and ARM64 Vulkan.
+On Windows, `install` also offers the published CUDA packages and unpacks the
+shared CUDA runtime they need into the profile's runtime root. CUDA can also use
+verified local archives with compatible system libraries; portable published Linux
+CUDA packages are still separate work. CPU generation is refused.
 There is no GUI dependency, interactive prompt or automatic model download.
 
 That statement describes the explicit agent commands. The `gary` entry point
@@ -17,7 +19,7 @@ For another service, run `gary init carey --json`, then `gary install carey --js
 `gary status carey --json` to inspect the session, and
 `gary stop carey --session SESSION --json` to stop it. Named commands use
 per-service configs. An explicit `--config FILE` names the actual service
-config. A ready event on the six direct native services means the HTTP server
+config. A ready event on the services other than SA3 means the HTTP server
 answered its health check. For scripted SA3 starts, the ready event also confirms
 model initialization. Interactive `/start sa3` starts with the model unloaded.
 

@@ -488,7 +488,7 @@
     },
     {
       "id": "carey",
-      "displayName": "carey (ace-step 1.5)",
+      "displayName": "ace step",
       "description": "Stem generation (lego), continuation (complete), and remix (cover) with ACE-Step",
       "port": 8003,
       "entryPoint": "carey_wrapper.py",
@@ -896,6 +896,97 @@
         "MRT_CODEC": "${MODELS_DIR}/darius/spectrostream-mrt3-F32.gguf",
         "MRT_MUSICCOCA": "${MODELS_DIR}/darius/resources/musiccoca"
       },
+      "dependsOn": []
+    },
+    {
+      "id": "acemusic",
+      "displayName": "ace music",
+      "description": "ACE Music V1 Flash generation, continuation, and score remix",
+      "port": 8009,
+      "runtime": "native",
+      "workingDir": "services/acemusic",
+      "native": {
+        "executable": "bin/acemusic-server.exe",
+        "modelsDir": "acemusic",
+        "version": "v0.1.11",
+        "platforms": {
+          "windows-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-windows-x64-core.zip",
+              "sha256": "c811d65a30b59f7606bbff7265d872d68a79a79488d5d261e70a0a9c8d161e2e"
+            },
+            "backends": {
+              "cuda": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-windows-x64-cuda.zip",
+                "sha256": "643f219dda35629a3bc89234bced7a1af30e192d49c9443f6eda374ac3900ab5",
+                "requires": [
+                  "cudart-12.8"
+                ]
+              },
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-windows-x64-vulkan.zip",
+                "sha256": "125c71ed115ecf61cd49667353985504be559ced0d30d7a333dc91e754b9ae00"
+              }
+            },
+            "prefer": [
+              "cuda",
+              "vulkan"
+            ]
+          },
+          "macos-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-macos-arm64.tar.gz",
+              "sha256": "f5b0059da08c9c9f15a696e50774c6c431b76a3058f058996a59d088a215849b"
+            },
+            "backends": {
+              "metal": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-macos-arm64.tar.gz",
+                "sha256": "f5b0059da08c9c9f15a696e50774c6c431b76a3058f058996a59d088a215849b"
+              }
+            },
+            "prefer": [
+              "metal"
+            ]
+          },
+          "linux-x64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-x64-core.zip",
+              "sha256": "af10c040075c5c7841b9664f479c36bccc4f2c010633b6cbc3dc8a6e9137b0d0"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-x64-vulkan.zip",
+                "sha256": "bc36bfa6d1a2bfb83e4d9845b24bbd13c23391414a95c780b740466593a84807"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          },
+          "linux-arm64": {
+            "core": {
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-arm64-core.zip",
+              "sha256": "15ec36c9cc461290d3af6d9a93826672351eff965ac8e0f1ec11f1a0f4776c32"
+            },
+            "backends": {
+              "vulkan": {
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-arm64-vulkan.zip",
+                "sha256": "7b36317365a1837756c41535a44224cfd79d2263cc5b675d0fcbeb207029c541"
+              }
+            },
+            "prefer": [
+              "vulkan"
+            ]
+          }
+        }
+      },
+      "healthCheck": {
+        "endpoint": "/health",
+        "intervalSeconds": 15,
+        "timeoutSeconds": 5,
+        "startupGraceSeconds": 15
+      },
+      "env": {},
       "dependsOn": []
     }
   ],

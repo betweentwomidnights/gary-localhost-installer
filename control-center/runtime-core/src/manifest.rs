@@ -183,6 +183,14 @@ pub struct NativeBundle {
     pub platforms: HashMap<String, NativePlatform>,
 }
 
+/// A shared runtime's name is a folder name, such as cudart-12.8.
+pub fn valid_runtime_name(name: &str) -> bool {
+    name.starts_with(|ch: char| ch.is_ascii_lowercase())
+        && !name.ends_with('.')
+        && name.len() <= 64
+        && name.bytes().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || matches!(ch, b'-' | b'.'))
+}
+
 pub fn valid_bundle_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64

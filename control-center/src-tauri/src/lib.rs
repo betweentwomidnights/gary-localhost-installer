@@ -9,6 +9,7 @@ use gary4local_core::dataset::{
     CareyAceDatasetSidecarEntry, CareyAceSidecarFields, Sa3DatasetSidecarEntry,
 };
 mod ace_client;
+mod acemusic_audio;
 mod carey_migration;
 mod carey_caption;
 mod carey_models;
@@ -206,6 +207,31 @@ struct DariusGenerationSettingsPatch {
     max_seconds: Option<u32>,
 }
 
+use gary4local_core::runtime::ACEMUSIC_NATURAL_MAX_SECONDS;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct AceMusicGenerationSettings {
+    natural_max_seconds: u32,
+}
+
+impl Default for AceMusicGenerationSettings {
+    fn default() -> Self {
+        Self { natural_max_seconds: *ACEMUSIC_NATURAL_MAX_SECONDS.start() }
+    }
+}
+
+impl AceMusicGenerationSettings {
+    fn new(natural_max_seconds: u32) -> Self {
+        Self {
+            natural_max_seconds: natural_max_seconds.clamp(
+                *ACEMUSIC_NATURAL_MAX_SECONDS.start(),
+                *ACEMUSIC_NATURAL_MAX_SECONDS.end(),
+            ),
+        }
+    }
+}
+
 /// What yuey does with instrumental requests that leave these out, and how long
 /// a song it may plan on its own. Passed to the server as YUE2_* env at launch,
 /// so they apply to every client, gary4juce included; a request that sets a
@@ -315,6 +341,8 @@ struct AppSettings {
     #[serde(default)]
     darius_generation: DariusGenerationSettings,
     #[serde(default)]
+    acemusic_generation: AceMusicGenerationSettings,
+    #[serde(default)]
     close_action_on_x: CloseActionOnX,
     #[serde(default = "default_auto_check_updates")]
     auto_check_updates: bool,
@@ -337,6 +365,7 @@ impl Default for AppSettings {
             yuey_encoding: String::new(),
             yuey_generation: YueyGenerationSettings::default(),
             darius_generation: DariusGenerationSettings::default(),
+            acemusic_generation: AceMusicGenerationSettings::default(),
             close_action_on_x: CloseActionOnX::Ask,
             auto_check_updates: default_auto_check_updates(),
             skipped_update_version: None,
@@ -387,6 +416,8 @@ struct AppSettingsPatch {
     yuey_generation: Option<YueyGenerationSettingsPatch>,
     #[serde(default)]
     darius_generation: Option<DariusGenerationSettingsPatch>,
+    #[serde(default)]
+    acemusic_generation: Option<AceMusicGenerationSettings>,
     #[serde(default)]
     close_action_on_x: Option<CloseActionOnX>,
     #[serde(default)]
@@ -1257,11 +1288,33 @@ mod bundle_root_tests {
         let shared_runtime = runtime.join("services/audiocraft/native");
         std::fs::create_dir_all(&shared_runtime).unwrap();
         std::fs::write(shared_runtime.join("musicgen-server.exe"), b"shared exe").unwrap();
+        let manifest = crate::manifest::bundled();
+        for id in ["darius", "acemusic"] {
+            let service = manifest.services.iter().find(|service| service.id == id).unwrap();
+            let native = service.native.as_ref().unwrap();
+            let dir = runtime.join(&service.working_dir).join(crate::native_runtime::NATIVE_DIR);
+            let exe = dir.join(gary4local_core::runtime::executable_name(&native.executable));
+            std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            std::fs::write(exe, b"downloaded exe").unwrap();
+            std::fs::write(dir.join("gary-native.json"), serde_json::to_vec(&serde_json::json!({
+                "version": native.version,
+                "platform": crate::native_runtime::current_platform(),
+                "backend": "cuda",
+                "requestedBackend": "cuda",
+            })).unwrap()).unwrap();
+        }
+        let obsolete = runtime.join("services/old-bundled-service");
+        std::fs::create_dir_all(&obsolete).unwrap();
 
         super::sync_bundled_services_to_runtime(&bundle, &runtime).unwrap();
 
         assert!(installed.join("native").join("yue2-server.exe").is_file());
         assert!(shared_runtime.join("musicgen-server.exe").is_file());
+        let manager = crate::ServiceManager::new(manifest.services.clone(), runtime.clone());
+        for id in ["darius", "acemusic"] {
+            assert!(manager.native_runtime_current(id), "{id} runtime must survive a bundle refresh");
+        }
+        assert!(!obsolete.exists());
         assert!(installed.join("README.md").is_file());
         assert_eq!(std::fs::read(installed.join(".venv/Scripts/python.exe")).unwrap(), b"alternate Python environment");
         assert!(!installed.join("stale.txt").exists());
@@ -1489,8 +1542,12 @@ fn sync_bundled_services_to_runtime(bundle_root: &Path, runtime_root: &Path) -> 
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        // A shared install can have a runtime directory with no bundled source.
-        if !bundle_names.contains(&name) && !retired.contains(&name) && !native_bundles.contains_key(&name) {
+        // Downloaded standalone and shared runtimes can have no bundled source.
+        if !bundle_names.contains(&name)
+            && !retired.contains(&name)
+            && !native_bundles.contains_key(&name)
+            && !existing.join(native_runtime::NATIVE_DIR).is_dir()
+        {
             remove_path(&existing)?;
         }
     }
@@ -1749,6 +1806,9 @@ fn merge_app_settings(patch: AppSettingsPatch) -> AppSettings {
 
     if let Some(darius_generation) = patch.darius_generation {
         merge_darius_generation_settings(&mut current.darius_generation, darius_generation);
+    }
+    if let Some(settings) = patch.acemusic_generation {
+        current.acemusic_generation = AceMusicGenerationSettings::new(settings.natural_max_seconds);
     }
 
     if let Some(close_action_on_x) = patch.close_action_on_x {
@@ -5145,6 +5205,9 @@ pub(crate) fn yuey_missing_models(models_dir: &Path) -> Option<String> {
     let tier_ready = !model_manager::yuey_installed_tiers(&dir).is_empty();
     match (shared_ready, tier_ready) {
         (true, true) => None,
+        (false, false) if acemusic_audio::yuey_files_present(&dir) => Some(
+            "only the tools ACE Music borrows are installed. download yuey's own models to use it".to_string(),
+        ),
         (false, false) => Some("needs its models: the shared components and a tier".to_string()),
         (false, true) => Some("needs its shared components".to_string()),
         (true, false) => Some("needs a generation tier".to_string()),
@@ -5326,6 +5389,24 @@ pub(crate) fn darius_generation_env() -> Vec<(&'static str, String)> {
 
 fn darius_generation_env_for(settings: &DariusGenerationSettings) -> Vec<(&'static str, String)> {
     vec![("MRT_MAX_SECONDS", settings.max_seconds.to_string())]
+}
+
+fn acemusic_natural_max_seconds() -> String {
+    AceMusicGenerationSettings::new(read_app_settings().acemusic_generation.natural_max_seconds)
+        .natural_max_seconds.to_string()
+}
+
+#[cfg(test)]
+#[test]
+fn acemusic_natural_length_defaults_and_saved_overrides() {
+    let settings: AppSettings = serde_json::from_str("{}").unwrap();
+    assert_eq!(settings.acemusic_generation.natural_max_seconds, 120);
+    let settings: AppSettings = serde_json::from_value(serde_json::json!({
+        "acemusicGeneration": { "naturalMaxSeconds": 180 },
+    })).unwrap();
+    assert_eq!(settings.acemusic_generation.natural_max_seconds, 180);
+    assert_eq!(AceMusicGenerationSettings::new(90).natural_max_seconds, 120);
+    assert_eq!(AceMusicGenerationSettings::new(900).natural_max_seconds, 600);
 }
 
 #[cfg(test)]
@@ -5901,6 +5982,8 @@ pub fn run() {
             get_native_runtime_info,
             get_yuey_tiers,
             download_yuey_default_models,
+            acemusic_audio::get_acemusic_audio_status,
+            acemusic_audio::install_acemusic_audio_tools,
             yuey_training::yuey_training_status,
             yuey_training::yuey_training_log,
             yuey_training::yuey_training_delete_run,
@@ -6794,6 +6877,9 @@ async fn download_model(
 ) -> Result<(), String> {
     // Native services download GGUFs directly; there is no Python env to borrow.
     storage::ensure_mutations_allowed(repo_root.inner())?;
+    if model_id == acemusic_audio::COMPONENT {
+        return acemusic_audio::install(app_handle).await;
+    }
     if let Some((owner, label, catalog, component)) = native_component(&model_id) {
         if storage::storage_info(repo_root.inner()).pending_restart {
             return Err(format!("Restart to use your chosen storage before preparing {label} models."));
@@ -6985,6 +7071,13 @@ async fn remove_model(
             }
             let root = catalog.checked_models_dir(&models.runtime_root())?;
             let files = catalog.removable_files(&component.id, &root);
+            // yuey's half of the audio tools goes too, unless yuey uses it.
+            let yuey_dir = models.yuey_models_dir();
+            let borrowed = if model_id == acemusic_audio::COMPONENT && !models.is_downloading(model_manager::YUEY_SHARED_MODEL_ID) {
+                acemusic_audio::removable_yuey_files(&yuey_dir)
+            } else {
+                Vec::new()
+            };
             let removed_bytes = tauri::async_runtime::spawn_blocking(move || {
                 let mut removed_bytes = 0;
                 for file in files {
@@ -6994,6 +7087,13 @@ async fn remove_model(
                         if remove_managed_path(path, &root)? {
                             removed_bytes += bytes;
                         }
+                    }
+                }
+                for file in borrowed {
+                    let path = yuey_dir.join(file);
+                    let bytes = path_size(&path);
+                    if remove_managed_path(&path, &yuey_dir)? {
+                        removed_bytes += bytes;
                     }
                 }
                 Ok::<_, String>(removed_bytes)

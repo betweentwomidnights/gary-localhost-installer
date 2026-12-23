@@ -23,6 +23,7 @@ pub const HELP: &str = "Gary — local GPU services\n\n\
   gary doctor                  Inspect setup without running GPU work\n\
   gary models                  Show the selected weights, size and storage folder\n\
   gary download-models         Download and verify the selected managed weights\n\
+  gary audio-tools acemusic    Let ACE Music remix and continue recordings\n\
   gary install                 Explicitly install the pinned GPU runtime\n\
   gary listen [status|on|off|rotate|revoke]  LAN listener for gary4juce on another computer\n\
   gary update                  Check for a new Gary and install it after you confirm\n\n\
@@ -136,6 +137,7 @@ pub async fn entry(mut args: Vec<OsString>) -> Result<i32, String> {
                     | "doctor"
                     | "models"
                     | "download-models"
+                    | "audio-tools"
                     | "install"
                     | "init"
                     | "share-loras"
@@ -207,6 +209,7 @@ enum Action {
     Setup,
     Models,
     Install,
+    AudioTools,
     Start,
     StartAll,
     Stop,
@@ -280,7 +283,7 @@ fn action(line: &str) -> Result<Option<(Action, Option<Service>)>, String> {
     }
     let service_action = matches!(
         name.as_str(),
-        "start" | "stop" | "status" | "services" | "models" | "install" | "doctor" | "logs" | "loras"
+        "start" | "stop" | "status" | "services" | "models" | "install" | "audio-tools" | "doctor" | "logs" | "loras"
     );
     if words.len() > 1 && !(service_action && words.len() == 2) {
         return Err("Use a command on its own or with sa3, for example /start sa3. Type /help for commands.".into());
@@ -301,6 +304,7 @@ fn action(line: &str) -> Result<Option<(Action, Option<Service>)>, String> {
             "models" => Action::Models,
             "setup" => Action::Setup,
             "install" => Action::Install,
+            "audio-tools" => Action::AudioTools,
             "start" => Action::Start,
             "stop" => Action::Stop,
             "status" | "services" => Action::Status,
@@ -1227,7 +1231,7 @@ impl Console {
         match action {
             Action::Quit => return Ok(true),
             Action::Help => {
-                say("/setup — Set up SA3\n/install [service] — Prepare a service and install its GPU runtime\n/models [service] — Inspect and download the selected weights\n/start [service|all] — Start one service or all configured services\n/stop [service|all] — Stop services or cancel startup\n/status — Show all services and addresses\n/doctor [service] — Inspect prerequisites\n/logs [service] — Show the native log path\n/loras [sa3|carey] — Browse LoRAs and switch checkpoints\n/add lora [sa3|carey] — Import an adapter\n/train lora [sa3|carey] — Prepare a dataset and train\n/training — Show training progress and log paths\n/cancel — Request a safe stop for training in this console\n/listen [on|off|rotate|revoke] — LAN listener for gary4juce on another computer\n/update — Check for a new Gary and install it after you confirm\n/quit — Stop services started here and leave")?;
+                say("/setup — Set up SA3\n/install [service] — Prepare a service and install its GPU runtime\n/models [service] — Inspect and download the selected weights\n/audio-tools acemusic — Let ACE Music remix and continue recordings\n/start [service|all] — Start one service or all configured services\n/stop [service|all] — Stop services or cancel startup\n/status — Show all services and addresses\n/doctor [service] — Inspect prerequisites\n/logs [service] — Show the native log path\n/loras [sa3|carey] — Browse LoRAs and switch checkpoints\n/add lora [sa3|carey] — Import an adapter\n/train lora [sa3|carey] — Prepare a dataset and train\n/training — Show training progress and log paths\n/cancel — Request a safe stop for training in this console\n/listen [on|off|rotate|revoke] — LAN listener for gary4juce on another computer\n/update — Check for a new Gary and install it after you confirm\n/quit — Stop services started here and leave")?;
                 return Ok(false);
             }
             Action::StartAll | Action::StopAll => {
@@ -1305,6 +1309,13 @@ impl Console {
                 return Ok(false);
             }
             Action::Install | Action::Models => self.ensure_profile(service).await?,
+            Action::AudioTools => {
+                self.ensure_profile(service).await?;
+                // A yuey config named by hand is used as it is.
+                if service == Service::Acemusic && self.config(service)?.yuey_config.is_none() {
+                    self.ensure_profile(Service::Yuey).await?;
+                }
+            }
             _ => {}
         }
         let config = if let Some(host) = self.owned.get(&service) {
@@ -1318,6 +1329,10 @@ impl Console {
             Action::Install => {
                 say(format!("Installing {label} and checking the GPU..."))?;
                 command::human_output("install", &headless::install(&config).await?)?;
+            }
+            Action::AudioTools => {
+                say("Adding what ACE Music needs to remix and continue recordings...")?;
+                command::human_output("audio-tools", &headless::install_audio_tools(&config).await?)?;
             }
             Action::Models => {
                 if config.models_dir != config.managed_models_dir() {
@@ -1623,6 +1638,7 @@ mod tests {
         assert_eq!(action("/start all"), Ok(Some((Action::StartAll, None))));
         assert_eq!(action("stop ALL"), Ok(Some((Action::StopAll, None))));
         assert!(action("/install all").is_err());
+        assert_eq!(action("/audio-tools acemusic").unwrap(), Some((Action::AudioTools, Some(Service::Acemusic))));
         assert!(action("/stop all sa3").is_err());
         assert_eq!(action("/services"), Ok(Some((Action::Status, None))));
         assert_eq!(action("  "), Ok(None));
