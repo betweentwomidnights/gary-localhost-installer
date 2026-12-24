@@ -283,7 +283,7 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
   and SHA-256, and the runtime's `yue2-tokenizer-convert` turns it into a GGUF
   in `models/yuey`. the 1.7 GB download is deleted once that works. until the
   file is there, yuey launches with `mothersuperior-v9` whatever is chosen. it
-  needs a yuey runtime newer than v0.3.9.
+  needs yuey v0.3.10 or newer, which this repo pins.
 
 ## stems
 
