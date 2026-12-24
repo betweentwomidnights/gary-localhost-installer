@@ -48,7 +48,7 @@
     onShowModels={noop} onManageCareyLoras={noop} onTrainCareyAce={noop} onManageSa3Loras={noop}
     onTrainSa3Lora={noop} onManageYueyLoras={noop} onTrainYueyLora={noop} onMigrateRuntime={noop} />
 {:else if controls}
-  <YueyGenerationPanel settings={{ instrumentalMethod: 'transfer', instrumentalAdapter: true, naturalMaxSeconds: 96, semanticTokenizer: 'mothersuperior-v9' }} serviceStatus="stopped" onUpdated={noop} />
+  <YueyGenerationPanel settings={{ instrumentalMethod: 'transfer', instrumentalAdapter: true, naturalMaxSeconds: 96, semanticTokenizer: 'mothersuperior-v9', spliceSource: false }} serviceStatus="stopped" onUpdated={noop} />
   <NativeRuntimeBanner {serviceId} label="SA3" serviceStatus="stopped" nativeBackend="vulkan" building={false} />
   <StorageSettingsModal open={storageOpen} {info} error={null} onClose={() => storageOpen = false} onReveal={noop}
     serviceEnvs={['audiocraft shared runtime', 'stable audio shared runtime'].map((displayName, i) => ({ serviceId: String(i), displayName, kind: 'native', envPath: root, envBytes: 1234567890, present: true, blockedReason: null }))} />

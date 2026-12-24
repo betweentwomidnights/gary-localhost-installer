@@ -26,8 +26,20 @@ test('a downloaded wannabe v3 is saved with the other settings', async ({ page }
   await expect(page.getByRole('button', { name: 'download wannabe v3', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'save', exact: true }).click();
   expect(await page.evaluate(() => window.savedYueyGeneration)).toEqual({
-    instrumentalMethod: 'transfer', instrumentalAdapter: true, naturalMaxSeconds: 96, semanticTokenizer: 'wannabe-v3',
+    instrumentalMethod: 'transfer', instrumentalAdapter: true, naturalMaxSeconds: 96, semanticTokenizer: 'wannabe-v3', spliceSource: false,
   });
+});
+
+test('keeping the recording is off until chosen, and saved', async ({ page }) => {
+  await page.goto('/tests/ui/?controls&service=yuey');
+  await page.getByRole('button', { name: 'close storage settings', exact: true }).click({ position: { x: 5, y: 5 } });
+  const keep = page.getByRole('checkbox', { name: /keep my recording/ });
+  await expect(keep).not.toBeChecked();
+  await keep.check();
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  expect((await page.evaluate(() => window.savedYueyGeneration)).spliceSource).toBe(true);
+  await page.getByRole('button', { name: 'defaults', exact: true }).click();
+  await expect(keep).not.toBeChecked();
 });
 
 test('a runtime that cannot convert it says so', async ({ page }) => {

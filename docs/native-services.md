@@ -261,7 +261,7 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
 - yuey always unloads its models after a job, so they don't sit in VRAM beside
   another service's. gary4local launches it with `YUE2_FORCE_UNLOAD=1`, which
   overrides a request that sends `keep_models: true`.
-- the yuey generation panel sets four server defaults, passed as env at
+- the yuey generation panel sets five server defaults, passed as env at
   launch and applied to every client, gary4juce included. saving restarts a
   running yuey, and a request that sets one of these itself still wins:
   - `YUE2_INSTRUMENTAL_METHOD`: what an instrumental job does with the sung or
@@ -278,6 +278,9 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
     [WannabeTokenizer V3](https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer)
     by ManyOtherFunctions. in our tests v3 stayed closer to the recording. the
     two write different music from the same clip.
+  - `YUE2_SPLICE_SOURCE`: **keep my recording**. on, an audio continuation starts
+    with the recording itself. off, the default, it starts with yuey's own
+    version of it. it needs yuey v0.3.11 or newer.
 - we don't host wannabe v3, because its page states no license of its own. the
   panel (or yuey's models) downloads the author's checkpoint, pinned by revision
   and SHA-256, and the runtime's `yue2-tokenizer-convert` turns it into a GGUF

@@ -254,6 +254,10 @@ struct YueyGenerationSettings {
     /// while it is downloaded; see `yuey_tokenizer::launch_name`.
     #[serde(default = "default_yuey_semantic_tokenizer")]
     semantic_tokenizer: String,
+    /// Put the recording back over the opening of a continuation, instead of
+    /// yuey's own version of it.
+    #[serde(default)]
+    splice_source: bool,
     /// Which natural-length default this file was written under. Absent means
     /// the 0.4.0 pre-releases, whose 180 was saved into every settings file
     /// on any save, so a new default would otherwise never reach anyone who
@@ -269,6 +273,7 @@ impl Default for YueyGenerationSettings {
             instrumental_adapter: default_yuey_instrumental_adapter(),
             natural_max_seconds: default_yuey_natural_max_seconds(),
             semantic_tokenizer: default_yuey_semantic_tokenizer(),
+            splice_source: false,
             natural_default_revision: YUEY_NATURAL_DEFAULT_REVISION,
         }
     }
@@ -324,6 +329,8 @@ struct YueyGenerationSettingsPatch {
     natural_max_seconds: Option<u32>,
     #[serde(default)]
     semantic_tokenizer: Option<String>,
+    #[serde(default)]
+    splice_source: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1727,6 +1734,9 @@ fn merge_yuey_generation_settings(
         if name == yuey_tokenizer::DEFAULT || name == yuey_tokenizer::WANNABE {
             current.semantic_tokenizer = name;
         }
+    }
+    if let Some(splice) = patch.splice_source {
+        current.splice_source = splice;
     }
 }
 
@@ -5401,6 +5411,7 @@ fn yuey_generation_env_for(settings: &YueyGenerationSettings, yuey_models: &Path
             "YUE2_SEMANTIC_TOKENIZER",
             yuey_tokenizer::launch_name(&settings.semantic_tokenizer, yuey_models).to_string(),
         ),
+        ("YUE2_SPLICE_SOURCE", if settings.splice_source { "1" } else { "0" }.to_string()),
     ]
 }
 
@@ -5474,6 +5485,7 @@ mod yuey_generation_tests {
                 ("YUE2_USE_INSTRUMENTAL_ADAPTER", "1".to_string()),
                 ("YUE2_NATURAL_MAX_SECONDS", "96".to_string()),
                 ("YUE2_SEMANTIC_TOKENIZER", "mothersuperior-v9".to_string()),
+                ("YUE2_SPLICE_SOURCE", "0".to_string()),
             ]
         );
     }
@@ -5518,9 +5530,12 @@ mod yuey_generation_tests {
                 instrumental_adapter: Some(false),
                 natural_max_seconds: Some(96),
                 semantic_tokenizer: Some("wannabe-v3".to_string()),
+                splice_source: Some(true),
             },
         );
         assert_eq!(settings.semantic_tokenizer, "wannabe-v3");
+        assert!(yuey_generation_env_for(&settings, Path::new("no-models"))
+            .contains(&("YUE2_SPLICE_SOURCE", "1".to_string())));
         assert_eq!(settings.instrumental_method, "rest");
         assert!(!settings.instrumental_adapter);
         assert_eq!(settings.natural_max_seconds, 96);
@@ -5532,12 +5547,14 @@ mod yuey_generation_tests {
                 instrumental_adapter: None,
                 natural_max_seconds: Some(5000),
                 semantic_tokenizer: Some("wannabe-v4".to_string()),
+                splice_source: None,
             },
         );
         assert_eq!(settings.semantic_tokenizer, "wannabe-v3");
         assert_eq!(settings.instrumental_method, "rest");
         assert!(!settings.instrumental_adapter);
         assert_eq!(settings.natural_max_seconds, 600);
+        assert!(settings.splice_source, "a save that leaves it out keeps it");
 
         merge_yuey_generation_settings(
             &mut settings,

@@ -14,6 +14,7 @@
     instrumentalAdapter: boolean;
     naturalMaxSeconds: number;
     semanticTokenizer: "mothersuperior-v9" | "wannabe-v3";
+    spliceSource: boolean;
   }
 
   let {
@@ -33,6 +34,7 @@
     instrumentalAdapter: true,
     naturalMaxSeconds: 96,
     semanticTokenizer: "mothersuperior-v9",
+    spliceSource: false,
   };
   const minSeconds = 30;
   const maxSeconds = 600;
@@ -41,6 +43,7 @@
   let adapter = $state(defaults.instrumentalAdapter);
   let seconds = $state(String(defaults.naturalMaxSeconds));
   let tokenizer: YueyGenerationSettings["semanticTokenizer"] = $state(defaults.semanticTokenizer);
+  let splice = $state(defaults.spliceSource);
   let wannabeStatus = $state<Model["status"] | null>(null);
   let progress = $state<Progress | null>(null);
   let downloadError = $state<string | null>(null);
@@ -57,6 +60,7 @@
     adapter = settings.instrumentalAdapter;
     seconds = String(settings.naturalMaxSeconds);
     tokenizer = settings.semanticTokenizer;
+    splice = settings.spliceSource;
   });
 
   onMount(() => {
@@ -93,6 +97,7 @@
     adapter = defaults.instrumentalAdapter;
     seconds = String(defaults.naturalMaxSeconds);
     tokenizer = defaults.semanticTokenizer;
+    splice = defaults.spliceSource;
     message = null;
   }
 
@@ -107,7 +112,7 @@
     try {
       const updated = await invoke<{ yueyGeneration: YueyGenerationSettings }>("save_app_settings", {
         settings: {
-          yueyGeneration: { instrumentalMethod: method, instrumentalAdapter: adapter, naturalMaxSeconds, semanticTokenizer: tokenizer },
+          yueyGeneration: { instrumentalMethod: method, instrumentalAdapter: adapter, naturalMaxSeconds, semanticTokenizer: tokenizer, spliceSource: splice },
         },
       });
       onUpdated(updated.yueyGeneration);
@@ -187,6 +192,17 @@
         <small class="error" role="alert">{downloadError ?? progress?.error}</small>
       {/if}
     </div>
+    <label class="check-field wide">
+      <input type="checkbox" bind:checked={splice} />
+      <span>
+        <strong>keep my recording</strong>
+        <small>
+          Puts your own audio back over the start of an audio continuation, and
+          renders the new music from it. When this is off, you hear yuey's
+          version of your recording there instead.
+        </small>
+      </span>
+    </label>
     <label class="check-field wide">
       <input type="checkbox" bind:checked={adapter} />
       <span>
