@@ -224,7 +224,7 @@
     },
     nativeBackends: {},
     yueyEncoding: "",
-    yueyGeneration: { instrumentalMethod: "transfer", instrumentalAdapter: true, naturalMaxSeconds: 180 },
+    yueyGeneration: { instrumentalMethod: "transfer", instrumentalAdapter: true, naturalMaxSeconds: 180, semanticTokenizer: "mothersuperior-v9" },
     dariusGeneration: { maxSeconds: 600 },
     acemusicGeneration: { naturalMaxSeconds: 120 },
     closeActionOnX: "ask",

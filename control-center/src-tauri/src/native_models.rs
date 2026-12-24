@@ -226,7 +226,7 @@ pub(crate) async fn fetch_pinned_sets(
     Ok(())
 }
 
-async fn transfer_pinned_files(
+pub(crate) async fn transfer_pinned_files(
     files: &[PinnedHfFile],
     dest_dir: &std::path::Path,
     headers: reqwest::header::HeaderMap,

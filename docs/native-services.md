@@ -258,7 +258,7 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
   recommended one, else the smallest downloaded. `yue2-server` on its own would
   take the most precise it can find, which on a small card means running out
   of memory. changing the tier restarts a running yuey.
-- the yuey generation panel sets three server defaults, passed as env at
+- the yuey generation panel sets four server defaults, passed as env at
   launch and applied to every client, gary4juce included. saving restarts a
   running yuey, and a request that sets one of these itself still wins:
   - `YUE2_INSTRUMENTAL_METHOD`: what an instrumental job does with the sung or
@@ -270,6 +270,17 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
   - `YUE2_NATURAL_MAX_SECONDS`: the natural-length ceiling, 30 to 600 seconds.
     gary4local defaults to 96 like the remote backend (the server's own default
     is 180). a continuation is held to it by the bars it adds.
+  - `YUE2_SEMANTIC_TOKENIZER`: how yuey reads a recording it continues.
+    `mothersuperior-v9` is the default, and `wannabe-v3` is the optional
+    [WannabeTokenizer V3](https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer)
+    by ManyOtherFunctions. in our tests v3 stayed closer to the recording. the
+    two write different music from the same clip.
+- we don't host wannabe v3, because its page states no license of its own. the
+  panel (or yuey's models) downloads the author's checkpoint, pinned by revision
+  and SHA-256, and the runtime's `yue2-tokenizer-convert` turns it into a GGUF
+  in `models/yuey`. the 1.7 GB download is deleted once that works. until the
+  file is there, yuey launches with `mothersuperior-v9` whatever is chosen. it
+  needs a yuey runtime newer than v0.3.9.
 
 ## stems
 

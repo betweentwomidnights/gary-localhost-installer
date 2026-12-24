@@ -598,7 +598,8 @@ impl ServiceManager {
             if let Some(encoding) = crate::yuey_launch_encoding(&self.models_dir(), &install.dir) {
                 launch.env.push(("YUE2_ENCODING".into(), encoding.into()));
             }
-            for (key, value) in crate::yuey_generation_env() {
+            let yuey_models = crate::model_manager::yuey_models_dir_in(&self.models_dir());
+            for (key, value) in crate::yuey_generation_env(&yuey_models) {
                 launch.env.push((key.into(), value.into()));
             }
         }
@@ -2487,7 +2488,7 @@ mod tests {
         assert!(env["PATH"].starts_with(
             &native_runtime::runtimes_root(&root).join("cudart-12.8").to_string_lossy().to_string()
         ));
-        for (key, _) in crate::yuey_generation_env() {
+        for (key, _) in crate::yuey_generation_env(Path::new("no-models")) {
             assert!(env.contains_key(key), "{key} is still passed");
         }
 
