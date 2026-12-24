@@ -797,7 +797,8 @@
       "env": {
         "YUE2_MODELS_DIR": "${MODELS_DIR}/yuey",
         "YUE2_PORT": "8007",
-        "YUE2_DEVICE": "${NATIVE_BACKEND}"
+        "YUE2_DEVICE": "${NATIVE_BACKEND}",
+        "YUE2_FORCE_UNLOAD": "1"
       },
       "dependsOn": []
     },

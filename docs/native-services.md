@@ -258,6 +258,9 @@ reference for the ABC and lyrics dialect. yuey.cpp adds:
   recommended one, else the smallest downloaded. `yue2-server` on its own would
   take the most precise it can find, which on a small card means running out
   of memory. changing the tier restarts a running yuey.
+- yuey always unloads its models after a job, so they don't sit in VRAM beside
+  another service's. gary4local launches it with `YUE2_FORCE_UNLOAD=1`, which
+  overrides a request that sends `keep_models: true`.
 - the yuey generation panel sets four server defaults, passed as env at
   launch and applied to every client, gary4juce included. saving restarts a
   running yuey, and a request that sets one of these itself still wins:

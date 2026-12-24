@@ -2481,6 +2481,8 @@ mod tests {
         assert_eq!(env["GARY_RUNTIME"], root.to_string_lossy());
         assert_eq!(env["YUE2_PORT"], "8007");
         assert_eq!(env["YUE2_DEVICE"], "cuda");
+        // Several services share one GPU, so no client may keep yuey loaded.
+        assert_eq!(env["YUE2_FORCE_UNLOAD"], "1");
         assert_eq!(
             PathBuf::from(&env["YUE2_MODELS_DIR"]),
             crate::storage::models_dir(&root).join("yuey")
