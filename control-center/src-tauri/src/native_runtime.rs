@@ -1930,6 +1930,46 @@ mod tests {
             });
     }
 
+    /// The backend comes from the isolated root's app_settings.json, so each can be checked.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "downloads the yuey packages into an isolated runtime root"]
+    fn installs_yuey_on_the_chosen_backend() {
+        let root = crate::storage::active_runtime_root();
+        assert!(std::env::var_os("GARY4LOCAL_ACTIVE_RUNTIME_ROOT").is_some(), "set an isolated runtime root");
+        let backend = crate::native_backend_preference("yuey");
+        assert!(matches!(backend.as_str(), "cuda" | "vulkan"), "choose a backend in app_settings.json");
+
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let manifest = crate::manifest::load_manifest(&root.join("services/manifests/services.json")).unwrap();
+                let mut manager = ServiceManager::new(manifest.services, root.clone());
+                manager.set_native_runtimes(manifest.native_runtimes);
+                let info = manager.get_native_build_info("yuey").unwrap();
+                let version = info.native.as_ref().unwrap().version.clone();
+                let native = info.env_dir.clone();
+                manager.set_build_started("yuey", info.total_steps());
+                let manager = Arc::new(Mutex::new(manager));
+                let result = install_reported(info, manager.clone(), None).await;
+                let services = manager.lock().await.get_service_info();
+                let service = services.iter().find(|service| service.id == "yuey").unwrap();
+                println!("{}", service.build_status.as_ref().unwrap().log);
+                result.unwrap();
+
+                let install = installed("yuey", &native, "yue2-server.exe").unwrap();
+                assert_eq!(install.backend, backend);
+                assert_eq!(install.version.as_deref(), Some(version.as_str()));
+                let cuda = backend == "cuda";
+                assert_eq!(install.runtimes, if cuda { vec!["cudart-12.8"] } else { vec![] });
+                assert_eq!(native.join("ggml-cuda.dll").is_file(), cuda);
+                assert_eq!(native.join("ggml-vulkan.dll").is_file(), !cuda);
+                assert!(native.join("yue2-tokenizer-convert.exe").is_file(), "no tokenizer converter");
+            });
+    }
+
     #[test]
     fn replacing_a_runtime_keeps_only_the_new_one() {
         let root = temp_dir("replace");

@@ -26,7 +26,8 @@ const model = (id, label, category = 'native') => ({
   status: query.has('all') || !id.includes('Q') ? 'downloaded' : 'available', downloaded_bytes: 1024,
 });
 let models = serviceId === 'yuey'
-  ? [model('yuey::shared', 'YuE shared components', 'shared'), ...tiers.map((tier) => model(`yuey::${tier}`, `YuE ${tier}`, 'tier'))]
+  ? [model('yuey::shared', 'YuE shared components', 'shared'), ...tiers.map((tier) => model(`yuey::${tier}`, `YuE ${tier}`, 'tier')),
+      { ...model('yuey::wannabe-v3', 'wannabe v3', 'tokenizer'), status: query.has('tokenizer') ? 'downloaded' : 'available' }]
   : catalog.map((entry) => model(entry.id, entry.label));
 if (query.has('missing-shared')) models.filter((entry) => entry.id.endsWith('::text') || entry.id.endsWith('::shared') || entry.id.endsWith('::encoder')).forEach((entry) => entry.status = 'available');
 if (query.has('failed')) models.find((entry) => entry.id === primaryId('Q4_K_M')).status = 'failed';
@@ -352,17 +353,29 @@ mockIPC(async (command, args) => {
       runtimeBackend = runtimePreference;
       await emit('services-updated', [{ ...serviceInfo(), native_backend: runtimeBackend }]);
       return;
-    case 'save_app_settings': runtimePreference = args.settings.nativeBackends?.[serviceId] ?? runtimePreference; selected = args.settings.yueyEncoding ?? selected; return {};
+    case 'save_app_settings':
+      if (args.settings.yueyGeneration) {
+        window.savedYueyGeneration = args.settings.yueyGeneration;
+        return { yueyGeneration: args.settings.yueyGeneration };
+      }
+      runtimePreference = args.settings.nativeBackends?.[serviceId] ?? runtimePreference; selected = args.settings.yueyEncoding ?? selected; return {};
     case 'restart_service': audioTools = { ...audioTools, restartNeeded: false }; return;
     case 'stop_service':
       if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
       yueyGenerationRunning = false;
       return;
     case 'download_model': {
+      if (query.has('old-runtime')) throw "Update yuey's runtime to add this tokenizer.";
       models = models.map((entry) => entry.id === args.modelId ? { ...entry, status: 'downloading' } : entry);
       downloads.push({ model_id: args.modelId, progress: 0.4, status: 'downloading', message: 'Downloading model', error: null });
       await emit('models-updated', models);
       await emit('download-progress', downloads);
+      window.finishDownload = async () => {
+        models = models.map((entry) => entry.id === args.modelId ? { ...entry, status: 'downloaded' } : entry);
+        downloads.length = 0;
+        await emit('download-progress', downloads);
+        await emit('models-updated', models);
+      };
       return;
     }
     default: throw new Error(`Unexpected test IPC: ${command}`);

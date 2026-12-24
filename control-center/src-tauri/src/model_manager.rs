@@ -49,6 +49,9 @@ pub fn yuey_files(model_id: &str) -> Option<Vec<String>> {
                 .collect(),
         );
     }
+    if model_id == crate::yuey_tokenizer::MODEL_ID {
+        return Some(vec![crate::yuey_tokenizer::MODEL_FILE.to_string()]);
+    }
     let encoding = model_id.strip_prefix("yuey::")?;
     YUEY_TIERS
         .iter()
@@ -773,6 +776,12 @@ impl ModelManager {
                 label,
             )
         }));
+        models.push(entry(
+            crate::yuey_tokenizer::MODEL_ID.to_string(),
+            "wannabe v3".to_string(),
+            "tokenizer",
+            "by ManyOtherFunctions · 1.7 GB download, 0.8 GB once converted",
+        ));
         models
     }
 

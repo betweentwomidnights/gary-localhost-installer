@@ -288,6 +288,9 @@
   let yueyTiers = $derived(
     serviceModels.filter((m) => m.size_category === "tier")
   );
+  let yueyTokenizers = $derived(
+    serviceModels.filter((m) => m.size_category === "tokenizer")
+  );
   const yueyPrecisionOptions = $derived(yueyTiers.map((model) => ({ value: yueyEncodingOf(model), status: model.status })));
   const yueyShown = $derived.by(() => shownPrecision(yueyPrecisionOptions, yueyPicked, yueyActiveEncoding, yueyRuntime?.recommendedEncoding));
   const yueyVisible = $derived(yueyTiers.filter((model) => yueyEncodingOf(model) === yueyShown));
@@ -845,6 +848,56 @@
         {/each}
       </div>
 
+      <div class="size-group">
+        <div class="size-label">optional audio tokenizer</div>
+        <div class="carey-hint">
+          another way for yuey to hear a recording it continues. it downloads from its author's
+          Hugging Face page and is converted here. choose it under yuey generation.
+        </div>
+        {#each yueyTokenizers as model}
+          {@const prog = getProgress(model.id)}
+          <div class="model-row" class:downloaded={model.status === "downloaded"} class:downloading={model.status === "downloading"}>
+            <div class="model-info">
+              <span class="model-name">{model.display_name}</span>
+              <span class="model-path">{model.group || ""}</span>
+              {#if model.status === "downloaded" && model.downloaded_bytes}
+                <span class="model-size">{formatBytes(model.downloaded_bytes)} on disk</span>
+              {/if}
+              {#if model.status === "downloading" && prog?.message}
+                <span class="model-size">{prog.message}</span>
+              {/if}
+              {#if prog?.error}
+                <span class="download-error">{prog.error}</span>
+              {/if}
+            </div>
+            {#if model.status === "downloading" && prog}
+              <div class="download-progress">
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width: {Math.round(prog.progress * 100)}%"></div>
+                </div>
+                <span class="progress-pct">{Math.round(prog.progress * 100)}%</span>
+              </div>
+            {:else if model.status === "downloaded"}
+              <button
+                class="remove-btn"
+                disabled={removingModelId !== null}
+                onclick={(e) => { e.stopPropagation(); removeManagedModel(model); }}
+              >
+                {removingModelId === model.id ? "removing..." : "remove"}
+              </button>
+            {:else}
+              <button
+                class="dl-btn accent"
+                class:failed={model.status === "failed"}
+                disabled={removingModelId !== null}
+                onclick={(e) => { e.stopPropagation(); startDownload(model.id); }}
+              >
+                {statusLabels[model.status] || "Download"}
+              </button>
+            {/if}
+          </div>
+        {/each}
+      </div>
     {:else}
       {#if hasTierModels && variantLayouts[serviceId]}
         <NativeVariantModels {serviceId} layout={variantLayouts[serviceId]} models={nativeModels} {progress} nativeSelected={serviceRuntime === "native" || pythonRetired} onDownload={startDownload} onRemove={(id) => { const model = models.find((entry) => entry.id === id); if (model) void removeManagedModel(model); }} removingId={removingModelId} />

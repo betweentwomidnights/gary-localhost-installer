@@ -598,7 +598,8 @@ impl ServiceManager {
             if let Some(encoding) = crate::yuey_launch_encoding(&self.models_dir(), &install.dir) {
                 launch.env.push(("YUE2_ENCODING".into(), encoding.into()));
             }
-            for (key, value) in crate::yuey_generation_env() {
+            let yuey_models = crate::model_manager::yuey_models_dir_in(&self.models_dir());
+            for (key, value) in crate::yuey_generation_env(&yuey_models) {
                 launch.env.push((key.into(), value.into()));
             }
         }
@@ -2480,6 +2481,8 @@ mod tests {
         assert_eq!(env["GARY_RUNTIME"], root.to_string_lossy());
         assert_eq!(env["YUE2_PORT"], "8007");
         assert_eq!(env["YUE2_DEVICE"], "cuda");
+        // Several services share one GPU, so no client may keep yuey loaded.
+        assert_eq!(env["YUE2_FORCE_UNLOAD"], "1");
         assert_eq!(
             PathBuf::from(&env["YUE2_MODELS_DIR"]),
             crate::storage::models_dir(&root).join("yuey")
@@ -2487,7 +2490,7 @@ mod tests {
         assert!(env["PATH"].starts_with(
             &native_runtime::runtimes_root(&root).join("cudart-12.8").to_string_lossy().to_string()
         ));
-        for (key, _) in crate::yuey_generation_env() {
+        for (key, _) in crate::yuey_generation_env(Path::new("no-models")) {
             assert!(env.contains_key(key), "{key} is still passed");
         }
 
