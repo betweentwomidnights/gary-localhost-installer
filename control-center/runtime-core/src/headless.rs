@@ -619,6 +619,9 @@ impl Config {
                     "YUE2_NATURAL_MAX_SECONDS".into(),
                     YUEY_NATURAL_MAX_SECONDS.into(),
                 ));
+                // As in desktop's manifest: services share the GPU, so no
+                // request may keep yuey's models loaded.
+                env.push(("YUE2_FORCE_UNLOAD".into(), "1".into()));
             }
             return NativeLaunch::new(
                 &self.runtime_root,
@@ -1007,6 +1010,10 @@ mod tests {
             .map(|(_, value)| value.to_string_lossy().into_owned())
             .collect();
         assert_eq!(ceiling, ["96"]);
+        assert!(launch
+            .env
+            .iter()
+            .any(|(key, value)| key == "YUE2_FORCE_UNLOAD" && value == "1"));
 
         config.service = Service::Carey;
         let launch = config.launch(root.join("runtime"), 28102);
