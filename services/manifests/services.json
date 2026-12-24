@@ -723,48 +723,48 @@
       "native": {
         "executable": "yue2-server.exe",
         "modelsDir": "yuey",
-        "version": "v0.3.10",
+        "version": "v0.3.11",
         "platforms": {
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-macos-universal.zip",
-              "sha256": "6948ab5dc09136cd81924a9f2548fcec470de4928ba7a7eeee577cf2bac32907"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-macos-universal.zip",
+              "sha256": "92a33064568fe3a7a1411ad01c7a0db3db881b2fa500d9984d609f2c5d796ba5"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-macos-universal.zip",
-                "sha256": "6948ab5dc09136cd81924a9f2548fcec470de4928ba7a7eeee577cf2bac32907"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-macos-universal.zip",
+                "sha256": "92a33064568fe3a7a1411ad01c7a0db3db881b2fa500d9984d609f2c5d796ba5"
               }
             },
             "prefer": ["metal"]
           },
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-windows-x64-core.zip",
-              "sha256": "0b0ba5c81d51794b4e9495c1ede10ff1fb51c643d5aa5369f13df67341f9027c"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-windows-x64-core.zip",
+              "sha256": "a8bd79ad13eb7826a5507135818c0ef00debf18d2920cf5c24597be83a462395"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-windows-x64-cuda.zip",
-                "sha256": "f913bc278e4972dd426a3fd7de43cdce0134ef6a974ff831afe22068de706e57",
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-windows-x64-cuda.zip",
+                "sha256": "283ad547e3ba00c85b2571fe9fd47c5aa2ca4ccd645cc04a03898f75063282cb",
                 "requires": ["cudart-12.8"]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-windows-x64-vulkan.zip",
-                "sha256": "a1a264e4765618b96f3820ba7b495cf54242b7b152ea2baa7f69a28385a21356"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-windows-x64-vulkan.zip",
+                "sha256": "dac59db920a49d131d3aa69b1057f8675e5b0da573dae81b3f2821ce8b68adc9"
               }
             },
             "prefer": ["cuda", "vulkan"]
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-linux-x64-core.zip",
-              "sha256": "91199f2f4d231f467923ae2950dc1032dfda748896ecac44d977caa5c84e1ed7"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-linux-x64-core.zip",
+              "sha256": "89db3904b9e2350b132ffcd502be4ec2aef7bf584412bc537b40edceaddd29a4"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-linux-x64-vulkan.zip",
-                "sha256": "67cdcd8f0861e4d071767e5a4cd9dc4fd31317b0bf4653496b6441dfe5ec93d6"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-linux-x64-vulkan.zip",
+                "sha256": "e58b9820cf6f1f8c78725dc7b30caffb6dfcec32350342e94f20be36c690aa5d"
               }
             },
             "prefer": [
@@ -773,13 +773,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-linux-arm64-core.zip",
-              "sha256": "815278e85ddd245a9a82400f0a984bf88a557850927fae20a9a5a8bd6f84389a"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-linux-arm64-core.zip",
+              "sha256": "f4bdd72502bafab6ad91957cba524c1909cbace1f3b616e3944d2031b3ef469a"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.10/yuey-v0.3.10-linux-arm64-vulkan.zip",
-                "sha256": "f3076b4096517122563777b1a93d016e28b0195ae4657f02513f8c6e3e6413b3"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.11/yuey-v0.3.11-linux-arm64-vulkan.zip",
+                "sha256": "62f85b84d0644e3298cd9131aa91390c24854a7572b96c946b711f953e31244d"
               }
             },
             "prefer": [
