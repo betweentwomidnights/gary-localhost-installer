@@ -360,6 +360,7 @@ mockIPC(async (command, args) => {
       }
       runtimePreference = args.settings.nativeBackends?.[serviceId] ?? runtimePreference; selected = args.settings.yueyEncoding ?? selected; return {};
     case 'restart_service': audioTools = { ...audioTools, restartNeeded: false }; return;
+    case 'open_url': return;
     case 'stop_service':
       if (args.serviceId !== 'yuey') throw new Error('Only Yuey is running in this fixture');
       yueyGenerationRunning = false;
