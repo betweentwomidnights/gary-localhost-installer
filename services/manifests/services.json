@@ -1,48 +1,48 @@
 {
   "nativeBundles": {
     "sa3": {
-      "version": "v0.2.7",
+      "version": "v0.2.9",
       "platforms": {
         "macos-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-macos-universal.zip",
-            "sha256": "78d326d2712588407703cd56250258ad2238e58dc4120998a5b4f185e8c6bbb8"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-macos-universal.zip",
+            "sha256": "2d856d3af0bae04fbba6fafbadaac52562b2884dcbf274b1cb5f48ad0bac0aa0"
           },
           "backends": {
             "metal": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-macos-universal.zip",
-              "sha256": "78d326d2712588407703cd56250258ad2238e58dc4120998a5b4f185e8c6bbb8"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-macos-universal.zip",
+              "sha256": "2d856d3af0bae04fbba6fafbadaac52562b2884dcbf274b1cb5f48ad0bac0aa0"
             }
           },
           "prefer": ["metal"]
         },
         "windows-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-windows-x64-core.zip",
-            "sha256": "7a3836038cbc8715ce02800e48f1321741a19426b7d4dd424e771df74cd2575f"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-windows-x64-core.zip",
+            "sha256": "b2e5b06a5c5f23a880a80930573fc51ad268bdf806771ef27df3845766452ea7"
           },
           "backends": {
             "cuda": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-windows-x64-cuda.zip",
-              "sha256": "1c2a0119972197548d126bb764a158fe850a36416aa4c59f2b7f60e220ee6b3c",
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-windows-x64-cuda.zip",
+              "sha256": "d6892b8e99de0576de5f07373182278e4392435438dcc7d2c8a3fed5951c0e7c",
               "requires": ["cudart-12.8"]
             },
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-windows-x64-vulkan.zip",
-              "sha256": "ddce24d132e0c1093b260ce31d0dc59827aa7ec860d4471507beddb648e856fc"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-windows-x64-vulkan.zip",
+              "sha256": "cbf9595d67398593aeef7d0c1e4a63e472fca4a72f2ba6ce94df4cc863973f06"
             }
           },
           "prefer": ["cuda", "vulkan"]
         },
         "linux-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-x64-core.zip",
-            "sha256": "58d19b87e7da6e1863f464b8d3fa344326204295dc3fa6717da0619529e8f21b"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-linux-x64-core.zip",
+            "sha256": "b8524d864b69abcfd36d23c9821b60049c5b507f06ed3b18f682e89b150d5e18"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-x64-vulkan.zip",
-              "sha256": "dd5dff1a7775d67d42b4f1264544f9e314655f773dc430ca7e5fad04fcc60f56"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-linux-x64-vulkan.zip",
+              "sha256": "949e66b0f4e19d4e4f509ebd330e802af5f6dd263bbeb981b55b21923579d7e9"
             }
           },
           "prefer": [
@@ -51,13 +51,13 @@
         },
         "linux-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-arm64-core.zip",
-            "sha256": "64bb6d40133eeb249d8b5795a46eb8565b4c34ee0c221740b906a35a2cb763b5"
+            "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-linux-arm64-core.zip",
+            "sha256": "1477ae33fe09d4576e6f25c8f7ba40bb4c0b1f9ae3c0fde067e9387d53b8467a"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.7/sa3-v0.2.7-linux-arm64-vulkan.zip",
-              "sha256": "34d0abd0887e0a84d0a214ea0eee5cfd09764c2aff233d1de4eafe522e26a286"
+              "url": "https://github.com/betweentwomidnights/sa3.cpp/releases/download/v0.2.9/sa3-v0.2.9-linux-arm64-vulkan.zip",
+              "sha256": "6bfda8bc082c7ebfc187543edd58d5580d59c306575d92921b682ebe2e4bc351"
             }
           },
           "prefer": [
@@ -909,24 +909,24 @@
       "native": {
         "executable": "bin/acemusic-server.exe",
         "modelsDir": "acemusic",
-        "version": "v0.1.11",
+        "version": "v0.1.12",
         "platforms": {
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-windows-x64-core.zip",
-              "sha256": "c811d65a30b59f7606bbff7265d872d68a79a79488d5d261e70a0a9c8d161e2e"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-windows-x64-core.zip",
+              "sha256": "4e22e37a8985f715b0a60d0ccebf511dde44ae41953eb9fd5b52d88ab2802bd3"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-windows-x64-cuda.zip",
-                "sha256": "643f219dda35629a3bc89234bced7a1af30e192d49c9443f6eda374ac3900ab5",
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-windows-x64-cuda.zip",
+                "sha256": "2ebbd20bfbcd0e75361a7ad7940870e8c2d68a8b3a23b338920cd83e1dd04638",
                 "requires": [
                   "cudart-12.8"
                 ]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-windows-x64-vulkan.zip",
-                "sha256": "125c71ed115ecf61cd49667353985504be559ced0d30d7a333dc91e754b9ae00"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-windows-x64-vulkan.zip",
+                "sha256": "ac37769d160e3c24372d196011c07e8208894e8f0a7baa886864f602c68ecb6e"
               }
             },
             "prefer": [
@@ -936,13 +936,13 @@
           },
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-macos-arm64.tar.gz",
-              "sha256": "f5b0059da08c9c9f15a696e50774c6c431b76a3058f058996a59d088a215849b"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-macos-arm64.tar.gz",
+              "sha256": "f1879513608e3239a24fb22523fb7febc33dc46d720f091fc888bc24d0852776"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-macos-arm64.tar.gz",
-                "sha256": "f5b0059da08c9c9f15a696e50774c6c431b76a3058f058996a59d088a215849b"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-macos-arm64.tar.gz",
+                "sha256": "f1879513608e3239a24fb22523fb7febc33dc46d720f091fc888bc24d0852776"
               }
             },
             "prefer": [
@@ -951,13 +951,13 @@
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-x64-core.zip",
-              "sha256": "af10c040075c5c7841b9664f479c36bccc4f2c010633b6cbc3dc8a6e9137b0d0"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-linux-x64-core.zip",
+              "sha256": "6014dcf91742d0b9e7b530a4562ebfebe372f8f7128fa691b19029e5c7fd0267"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-x64-vulkan.zip",
-                "sha256": "bc36bfa6d1a2bfb83e4d9845b24bbd13c23391414a95c780b740466593a84807"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-linux-x64-vulkan.zip",
+                "sha256": "cc9a4dfbb8c5e6a26bb0a2978cedac5d0e63b625626b50753595642359f5b31f"
               }
             },
             "prefer": [
@@ -966,13 +966,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-arm64-core.zip",
-              "sha256": "15ec36c9cc461290d3af6d9a93826672351eff965ac8e0f1ec11f1a0f4776c32"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-linux-arm64-core.zip",
+              "sha256": "ec4c45e029c95af5c084069f271958bb6b832e4a1c556bae5299d5bfa82fd233"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.11/acemusic-v0.1.11-linux-arm64-vulkan.zip",
-                "sha256": "7b36317365a1837756c41535a44224cfd79d2263cc5b675d0fcbeb207029c541"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.12/acemusic-v0.1.12-linux-arm64-vulkan.zip",
+                "sha256": "5de5d2898d40415cadf5789c301158749fe73ab891433688a710b84d67e097fc"
               }
             },
             "prefer": [
