@@ -1,13 +1,13 @@
 {
     "channel":  "preview",
-    "latest_version":  "0.9.0",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.0/gary4local_0.9.0_amd64.deb",
-    "sha256":  "9fd4e1c479ccbab421b494cf7d975a874ef10eea86fea3a51b7bef202395bbe2",
-    "published_at":  "2026-12-23T02:17:07.0000000+00:00",
+    "latest_version":  "0.9.1",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.1/gary4local_0.9.1_amd64.deb",
+    "sha256":  "2a5aa712a8ca90c235a4c8533df4d6c24ac2aa943d4ce31b32ce0b672844318b",
+    "published_at":  "2026-12-25T01:36:28.0000000+00:00",
     "notes":  [
-                  "New: ACE Music, a second carey model with its own service. Open models in the ACE Music row to download it.",
-                  "Create songs, remix, and continue from gary4juce\u0027s ACE Music sub-tab.",
-                  "To remix or continue a recording, press add audio tools in the ACE Music panel. You don\u0027t need to set up yuey.",
+                  "Fixed: ACE Music couldn\u0027t load on macOS 13 or 14. Press update runtime in its row.",
+                  "New for yuey: an audio tokenizer choice and keep my recording, for audio continuations. Both are in its generation panel.",
+                  "Update runtime in the yuey, SA3, stable audio and foundation-1 rows too.",
                   "Compatible with gary4juce v5.2.0."
               ]
 }

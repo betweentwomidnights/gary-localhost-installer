@@ -1,11 +1,11 @@
 {
     "channel":  "preview",
-    "latest_version":  "0.6.0",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.0/gary4local-server-linux-x64-experimental.tar.gz",
-    "sha256":  "8659ff8e6b56530b95a3eeadccb8618a08cb78c06cbb569f76612d1b9e4e9bf4",
-    "published_at":  "2026-12-23T02:17:07.0000000+00:00",
+    "latest_version":  "0.6.1",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.1/gary4local-server-linux-x64-experimental.tar.gz",
+    "sha256":  "8959bed81994d7589b5a5b390af04a273954c78578dd6ee2accae5bd83ddc00f",
+    "published_at":  "2026-12-25T01:36:28.0000000+00:00",
     "notes":  [
-                  "Headless gary runs ACE Music on port 8009. Run gary audio-tools acemusic to remix or continue recordings.",
+                  "New yuey, sa3.cpp and ACE Music runtimes. Yuey always unloads its models after a job.",
                   "Compatible with gary4juce v5.2.0."
               ]
 }
