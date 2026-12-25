@@ -1,11 +1,11 @@
 {
-    "version":  "0.9.0",
-    "notes":  "New: ACE Music, a second carey model with its own service. Open models in the ACE Music row to download it.\nCreate songs, remix, and continue from gary4juce\u0027s ACE Music sub-tab.\nTo remix or continue a recording, press add audio tools in the ACE Music panel. You don\u0027t need to set up yuey.\nCompatible with gary4juce v5.2.0.",
-    "pub_date":  "2026-12-23T02:17:07.0000000+00:00",
+    "version":  "0.9.1",
+    "notes":  "Fixed: ACE Music couldn\u0027t load on macOS 13 or 14. Press update runtime in its row.\nNew for yuey: an audio tokenizer choice and keep my recording, for audio continuations. Both are in its generation panel.\nUpdate runtime in the yuey, SA3, stable audio and foundation-1 rows too.\nCompatible with gary4juce v5.2.0.",
+    "pub_date":  "2026-12-25T01:36:28.0000000+00:00",
     "platforms":  {
                       "darwin-aarch64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDME5jcHJPUzB0YzFFSHU3TERtZ0pqMkZDSzRxZFFBa3RZRXJSU0pMRjlGVTF0cVJha2lWZTUzalNCeW0vS2xtSTlRTFlMT1dzNUZ6Z09KbkttdjZmaHdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTkzMDM4CWZpbGU6Z2FyeTRsb2NhbF8wLjkuMF9hYXJjaDY0LmFwcC50YXIuZ3oKblZXMGJHaU9jMG1WaGFJS2I1cjJhcDk5bGhCSEV5VWIzRTZ5all4cnN1NUw5Q2k5OUpJWk9EbGdQSFhXWmQ3clUzUVJhWU5SNkptampNUmI1YTErQ1E9PQo=",
-                                             "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.0/gary4local_0.9.0_aarch64.app.tar.gz"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEk3MUlWbkpndjBTRXUwL3FnYjRDMmJpT2J0Y0dwK29DZ0YwQXc1R04zRnZLa0FLQy9GVVgrUGlNcVNZWkVFdU1aQm1uOXJaU1pQTDJUdng0eFhaRUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNDg4CWZpbGU6Z2FyeTRsb2NhbF8wLjkuMV9hYXJjaDY0LmFwcC50YXIuZ3oKTUFaYnJtdHpNZklPU0wyVEhTTXJybjBvUnBUSzlRVmxMay9mcHRvQ2VOK2V1eEM0eVdoYVdlYnNSQlNaZm5qQXlpSUdSL0gzZGVxR1R0dE8zT3I1Q2c9PQo=",
+                                             "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.1/gary4local_0.9.1_aarch64.app.tar.gz"
                                          }
                   }
 }
