@@ -1135,6 +1135,7 @@ dependencies = [
  "futures-util",
  "gary4local-core",
  "hound",
+ "libc",
  "log",
  "minisign-verify",
  "regex",

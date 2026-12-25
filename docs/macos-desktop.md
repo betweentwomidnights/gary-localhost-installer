@@ -59,6 +59,8 @@ updater key, and no Mac needs the updater key.
 
 The update replaces `gary4local.app` where it's installed and restarts. It asks
 for an administrator password only if the app's folder isn't writable.
+`gary4local` can't update itself from the mounted disk image or a translocated
+copy, since both are read-only, so it asks you to move it into Applications first.
 
 ## M4 check before sharing
 
