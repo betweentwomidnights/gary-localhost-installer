@@ -4,6 +4,53 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.9.1 - 2026-12-24
+
+a hotfix for ACE Music on older macs, with two new choices for yuey's audio
+continuations.
+
+ACE Music's runtime couldn't load on macOS 13 or 14. acemusic.cpp's mac package
+was built without a deployment target, so it took the build machine's macOS 15
+as its minimum, even though gary4local supports 13.3 and newer.
+[acemusic.cpp v0.1.12](https://github.com/betweentwomidnights/acemusic.cpp/releases/tag/v0.1.12)
+is built for 13.3, and its packaging now refuses a build that needs anything
+newer. we checked that in the package itself, but haven't run it on a mac that
+old yet. if ACE Music wouldn't start on your mac, press **update runtime** in its
+row. our other mac runtimes were already built for the right version. darius
+still needs macOS 14.
+
+yuey's generation panel has a new **audio tokenizer** choice, which is how yuey
+hears a recording when it continues the audio itself. mothersuperior v9 stays the
+default. the new one is
+[WannabeTokenizer V3](https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer)
+by ManyOtherFunctions, and in our tests it stayed closer to the recording. they
+write different music from the same clip, so it's worth trying both. **download
+wannabe v3** gets it from its author's page (1.7 GB) and converts it on your
+computer, which leaves an 850 MB file. we don't host it ourselves because that
+page doesn't state a license of its own.
+
+**keep my recording**, in the same panel, puts your own audio back over the start
+of an audio continuation and renders the new music from it. it's off by default,
+so a continuation still opens with yuey's version of your recording unless you
+turn it on. gary4juce doesn't need an update for either one.
+
+yuey also unloads its models after every job now, even if a request asks to keep
+them. the services share one GPU, and yuey could otherwise leave 3.5 GB sitting
+in VRAM beside the next one.
+
+both yuey settings need
+[yuey v0.3.11](https://github.com/betweentwomidnights/yuey.cpp/releases/tag/v0.3.11).
+SA3, stable audio and foundation-1 move to
+[sa3.cpp v0.2.9](https://github.com/betweentwomidnights/sa3.cpp/releases/tag/v0.2.9),
+which checks a LoRA file's header before converting it, so a broken or malicious
+file gets an error instead of crashing the server. all three runtimes are on ggml
+v1.2.0 now. each one shows **update runtime** until you install it.
+
+headless gary is v0.6.1, with the same runtime versions and the same yuey
+unloading. `gary update` installs it.
+
+compatible with gary4juce v5.2.0.
+
 ## v0.9.0 - 2026-12-22
 
 ACE Music joins the carey family. it runs [ACE Music](https://acemusic.ai) v1
