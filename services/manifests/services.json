@@ -526,7 +526,7 @@
       "native": {
         "executable": "ace-server.exe",
         "modelsDir": "carey",
-        "version": "v0.1.8",
+        "version": "v0.1.10",
         "env": {
           "ACE_MODELS_DIR": "${MODELS_DIR}/carey",
           "ACE_PORT": "8003",
@@ -537,44 +537,44 @@
         "platforms": {
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-macos-universal.zip",
-              "sha256": "96b86b0b22d4c5c71341cebf7c37e98bab595f7dcbbdc2ede082a24f34ae31ac"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-macos-universal.zip",
+              "sha256": "1ff285330b55e0219e1b3c67226b42477355d44a7874f3e19b55072d49d72a85"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-macos-universal.zip",
-                "sha256": "96b86b0b22d4c5c71341cebf7c37e98bab595f7dcbbdc2ede082a24f34ae31ac"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-macos-universal.zip",
+                "sha256": "1ff285330b55e0219e1b3c67226b42477355d44a7874f3e19b55072d49d72a85"
               }
             },
             "prefer": ["metal"]
           },
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-windows-x64-core.zip",
-              "sha256": "9968790cd102001664eda17501115cd2a0fa6521963540e3c2ac992e02488be6"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-windows-x64-core.zip",
+              "sha256": "1cbf41462b9bb157c62ca4032b26bab06c141e742e841b256514f1f687450fef"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-windows-x64-cuda.zip",
-                "sha256": "0b7f204d8ab65fd0a7c00351d0e257da805dae05796626c13dcc75655382627c",
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-windows-x64-cuda.zip",
+                "sha256": "c50b6c1c27a3a832732489f9a03b4fd1cb5e17eb6ec2e1e9bac598df4ad5bbb2",
                 "requires": ["cudart-12.8"]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-windows-x64-vulkan.zip",
-                "sha256": "13e13297cb53ae2d2fee42c6db5d0c4db4e0fafddd42ce77b1fc57a31b5f6638"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-windows-x64-vulkan.zip",
+                "sha256": "9240da8840f94a653ee5ef28640babedab489eddca1290ffe0ae402303331a2c"
               }
             },
             "prefer": ["cuda", "vulkan"]
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-x64-core.zip",
-              "sha256": "194681d06fdbf250f03cd7065aa19f7e56e4e10e990f303050322dfc3c6fa5ae"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-linux-x64-core.zip",
+              "sha256": "0c762bafbd0e415aafb0dffaefee473858433928b5cd7f9314e2e8efc13bbe5d"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-x64-vulkan.zip",
-                "sha256": "e47b97379be274b70284ecca6af58ba475bff48aebe54d566217af84b26c1878"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-linux-x64-vulkan.zip",
+                "sha256": "6ec044ef777534b08a67a3b509ab8a4f6cbea207e48fc16eeb6d7ec6d4120f5d"
               }
             },
             "prefer": [
@@ -583,13 +583,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-arm64-core.zip",
-              "sha256": "b24e1d8748fad4852b855d0035def5b662751d58ff63773e614813996c85613b"
+              "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-linux-arm64-core.zip",
+              "sha256": "53332746c11a39c4e6c4d7ce835abe3cb00c0196414b8d176e109c90c1b3225c"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.8/acestep-v0.1.8-linux-arm64-vulkan.zip",
-                "sha256": "a5ca2efb534b24d92cff92a5eae615b2a0b462fbf3de05086f6a0f8e2c664c0d"
+                "url": "https://github.com/betweentwomidnights/acestep.cpp/releases/download/v0.1.10/acestep-v0.1.10-linux-arm64-vulkan.zip",
+                "sha256": "bfb62ac6c63ae19bbc3c300ba45e1cf77f7ba5aca6902abe82fe37e2027de868"
               }
             },
             "prefer": [
