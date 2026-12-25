@@ -21,6 +21,22 @@ The local build uses an ad-hoc signature and needs no signing credentials.
 Runtime storage defaults to
 `~/Library/Application Support/com.betweentwomidnights.gary4local/runtime`.
 
+## Use an external drive
+
+Keep `gary4local.app` in Applications and move only its runtime storage, which
+is where the runtimes, models and LoRAs go. The app itself is small, and running
+it from an external drive wouldn't move the storage with it.
+
+1. Plug in the drive, open gary4local and press **storage**.
+2. Press **choose folder** and pick a folder on the drive. If you already have
+   runtimes, models or LoRAs, they're copied there and verified.
+3. Press **restart app**.
+
+Doing this before you download any models saves the copy. The originals are left
+where they were, so once everything works from the drive, delete the old
+`runtime` folder yourself to get the space back. Plug the drive in before you
+open gary4local.
+
 ## Signed builds in GitHub
 
 The **macOS desktop preview** workflow builds the app and disk image on GitHub's
