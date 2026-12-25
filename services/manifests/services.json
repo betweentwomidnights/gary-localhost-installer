@@ -67,48 +67,48 @@
       }
     },
     "audiocraft": {
-      "version": "v0.1.6",
+      "version": "v0.1.8",
       "platforms": {
         "macos-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-macos-universal.zip",
-            "sha256": "67c15b1e7742c48ed315d9de564bfacca7a8f8a51b64fb37f43ecd67b986adcd"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-macos-universal.zip",
+            "sha256": "963814640bd9cd4f7a6d66b3f42a2e6656e510c53916263943c5cd6a1ca1d882"
           },
           "backends": {
             "metal": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-macos-universal.zip",
-              "sha256": "67c15b1e7742c48ed315d9de564bfacca7a8f8a51b64fb37f43ecd67b986adcd"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-macos-universal.zip",
+              "sha256": "963814640bd9cd4f7a6d66b3f42a2e6656e510c53916263943c5cd6a1ca1d882"
             }
           },
           "prefer": ["metal"]
         },
         "windows-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-windows-x64-core.zip",
-            "sha256": "7594d06d11bebf5131c690398a0d9d4b2762f2e360f252f466b7c01e4c22d1f4"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-windows-x64-core.zip",
+            "sha256": "43673ac1052d065de0a375e8bc4816edcc5d830d7dd65eb93f60ab32f76de111"
           },
           "backends": {
             "cuda": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-windows-x64-cuda.zip",
-              "sha256": "6a595e623f334219f06f51667d265a75eb5236e3f468b6f08a2314d087639184",
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-windows-x64-cuda.zip",
+              "sha256": "66c1ce051a23da4e89c96437ad2176883d0cabf2cff2d4ff283272f5a84c34e0",
               "requires": ["cudart-12.8"]
             },
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-windows-x64-vulkan.zip",
-              "sha256": "4e01aee3daba5bdb76590ac7ab0a972c4d7b764bd2644f9fa3bb9c5a3e3c7ddc"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-windows-x64-vulkan.zip",
+              "sha256": "641f8a0ce4c313c51ea5c0cc15e32de5f24bc2c51a072e2bf0c498657e940974"
             }
           },
           "prefer": ["cuda", "vulkan"]
         },
         "linux-x64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-x64-core.zip",
-            "sha256": "0c98de2ca546adfd1c67a72c882e28b4294c65f4f42155b33b66b8ab8a916ff2"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-linux-x64-core.zip",
+            "sha256": "c69dcbf720ed908198ad8f0e8d4edc77cdfb0c8c5e55bc2b162c67a44dc57a26"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-x64-vulkan.zip",
-              "sha256": "d00931456756960749ad4d9d48bc771ba0a7f338d7efc9c69ea73a154a7960ea"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-linux-x64-vulkan.zip",
+              "sha256": "8a5f5a82dd08b60cf4abb9110eba2cc9cc5b5e4159fae70a5b3f888e9c55b1f3"
             }
           },
           "prefer": [
@@ -117,13 +117,13 @@
         },
         "linux-arm64": {
           "core": {
-            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-arm64-core.zip",
-            "sha256": "fb05343db482067848851029a12423d7b2e926f53767a6de8ae05ef0045729e4"
+            "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-linux-arm64-core.zip",
+            "sha256": "598e59aa9a28c31cc4bd20849413e05511fab7fb6c3696350fd7f2c6d222af89"
           },
           "backends": {
             "vulkan": {
-              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.6/audiocraft-v0.1.6-linux-arm64-vulkan.zip",
-              "sha256": "826d0582287c4449462bc2dca58a9032b689897144efb4e585f0f59615e63ea3"
+              "url": "https://github.com/betweentwomidnights/audiocraft.cpp/releases/download/v0.1.8/audiocraft-v0.1.8-linux-arm64-vulkan.zip",
+              "sha256": "2f0a4d192e1cd48742674c10c6e1659eab168d3cdf2eb5df0f97faf65b132b77"
             }
           },
           "prefer": [
