@@ -483,7 +483,7 @@
   .note, .entry-meta { color: var(--text-secondary); }
   .example code { font-size: 10.5px; color: var(--text-primary); }
   .inline-link {
-    padding: 0; border: none; background: none; font: inherit; color: var(--accent);
+    padding: 0; border: none; background: none; font: inherit; color: #ff9c9c;
     text-decoration: underline; cursor: pointer;
   }
   .inline-link:hover { color: var(--text-primary); }
