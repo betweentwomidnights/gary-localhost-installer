@@ -1,5 +1,7 @@
 use semver::Version;
 use serde::{Deserialize, Serialize};
+#[cfg(any(target_os = "macos", test))]
+use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri_plugin_updater::UpdaterExt;
 
@@ -179,10 +181,65 @@ pub async fn check_native_update<R: tauri::Runtime>(
     }
 }
 
+const READ_ONLY_LOCATION_MESSAGE: &str = "gary4local can't update itself while it's running from the disk image or another read-only place. quit gary4local, drag it from the disk image into Applications, eject the disk image, and open it from Applications. then update again.";
+
+/// Whether a Mac app at this path can't be replaced where it is. The updater
+/// swaps the `.app` in place, which a mounted disk image or an App Translocation
+/// copy never allows. External drives also mount under /Volumes, so a path there
+/// only counts when its mount is read-only.
+#[cfg(any(target_os = "macos", test))]
+fn runs_from_read_only_location(executable: &Path, mount_is_read_only: bool) -> bool {
+    let translocated = executable
+        .components()
+        .any(|part| part.as_os_str() == "AppTranslocation");
+    translocated || (mount_is_read_only && executable.starts_with("/Volumes"))
+}
+
+#[cfg(target_os = "macos")]
+fn mount_is_read_only(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: `path` is NUL-terminated, and `stats` is only read once statvfs has
+    // reported success and so filled it in.
+    unsafe {
+        libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) == 0
+            && stats.assume_init().f_flag & libc::ST_RDONLY != 0
+    }
+}
+
+/// Fails with the explanation if this Mac app can't be replaced where it runs. An
+/// unknown location passes, so the updater still gets to try.
+#[cfg(target_os = "macos")]
+fn ensure_updatable_location() -> Result<(), String> {
+    match std::env::current_exe() {
+        Ok(path) if runs_from_read_only_location(&path, mount_is_read_only(&path)) => {
+            log::warn!("In-app update refused: {} is read-only", path.display());
+            Err(READ_ONLY_LOCATION_MESSAGE.to_string())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn is_read_only_filesystem_error(error: &tauri_plugin_updater::Error) -> bool {
+    matches!(
+        error,
+        tauri_plugin_updater::Error::Io(error)
+            if error.kind() == std::io::ErrorKind::ReadOnlyFilesystem
+    )
+}
+
 pub async fn install_native_update<R: tauri::Runtime>(
     _app: &tauri::AppHandle<R>,
     pending_update: &PendingNativeUpdate,
 ) -> Result<(), String> {
+    // Before the pending update is taken, so the user can still retry it.
+    #[cfg(target_os = "macos")]
+    ensure_updatable_location()?;
+
     let update = pending_update
         .0
         .lock()
@@ -190,10 +247,14 @@ pub async fn install_native_update<R: tauri::Runtime>(
         .take()
         .ok_or_else(|| "No pending in-app update is available".to_string())?;
 
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|error| format!("Failed to install update: {}", error))?;
+    if let Err(error) = update.download_and_install(|_, _| {}, || {}).await {
+        if cfg!(target_os = "macos") && is_read_only_filesystem_error(&error) {
+            log::warn!("In-app update failed: {}", error);
+            *pending_update.0.lock().unwrap() = Some(update);
+            return Err(READ_ONLY_LOCATION_MESSAGE.to_string());
+        }
+        return Err(format!("Failed to install update: {}", error));
+    }
 
     #[cfg(not(target_os = "windows"))]
     _app.restart();
@@ -275,6 +336,53 @@ pub async fn check_for_update(
 
 #[cfg(test)]
 mod tests {
+    use super::{is_read_only_filesystem_error, runs_from_read_only_location};
+    use std::io::{Error, ErrorKind};
+    use std::path::Path;
+
+    const TRANSLOCATED: &str = "/private/var/folders/ab/cd/T/AppTranslocation/0A1B2C3D/d/gary4local.app/Contents/MacOS/gary4local";
+
+    #[test]
+    fn disk_images_and_translocated_copies_cannot_update() {
+        let disk_image = Path::new("/Volumes/gary4local/gary4local.app/Contents/MacOS/gary4local");
+        assert!(runs_from_read_only_location(disk_image, true));
+        // The translocated path is enough, even if the mount couldn't be checked.
+        assert!(runs_from_read_only_location(Path::new(TRANSLOCATED), true));
+        assert!(runs_from_read_only_location(Path::new(TRANSLOCATED), false));
+    }
+
+    #[test]
+    fn writable_locations_can_update() {
+        for path in [
+            "/Applications/gary4local.app/Contents/MacOS/gary4local",
+            "/Users/me/Applications/gary4local.app/Contents/MacOS/gary4local",
+            "/Volumes/External SSD/gary4local.app/Contents/MacOS/gary4local",
+            "/Users/me/AppTranslocation notes/gary4local.app/Contents/MacOS/gary4local",
+        ] {
+            assert!(!runs_from_read_only_location(Path::new(path), false), "{path}");
+        }
+        // Only a whole /Volumes component counts.
+        let lookalike = Path::new("/VolumesBackup/gary4local.app/Contents/MacOS/gary4local");
+        assert!(!runs_from_read_only_location(lookalike, true));
+    }
+
+    #[test]
+    fn only_a_read_only_filesystem_error_gets_the_explanation() {
+        let updater_error = |kind| tauri_plugin_updater::Error::Io(Error::from(kind));
+        assert!(is_read_only_filesystem_error(&updater_error(ErrorKind::ReadOnlyFilesystem)));
+        assert!(!is_read_only_filesystem_error(&updater_error(ErrorKind::PermissionDenied)));
+        assert!(!is_read_only_filesystem_error(&tauri_plugin_updater::Error::ReleaseNotFound));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mount_check_reads_the_real_mount() {
+        // The sealed system volume is read-only; the temp folder is on the data volume.
+        assert!(super::mount_is_read_only(Path::new("/System/Library/CoreServices")));
+        assert!(!super::mount_is_read_only(&std::env::temp_dir()));
+        assert!(!super::mount_is_read_only(Path::new("/no/such/path")));
+    }
+
     #[test]
     fn default_feeds_follow_this_platform_and_channel() {
         let base = "https://betweentwomidnights.github.io/gary-localhost-installer/updates/gary4local";
