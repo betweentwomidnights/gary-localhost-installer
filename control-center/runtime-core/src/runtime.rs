@@ -142,8 +142,8 @@ pub fn path_with_dirs(mut dirs: Vec<PathBuf>) -> Option<OsString> {
     std::env::join_paths(dirs).ok()
 }
 
-/// A path as ACE Music takes it, without Windows' verbatim prefix.
-fn acemusic_path(path: &Path) -> String {
+/// A path as the C++ servers take it, without Windows' verbatim prefix.
+fn server_path(path: &Path) -> String {
     let path = path.to_string_lossy();
     #[cfg(windows)]
     let path = if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
@@ -162,7 +162,7 @@ fn acemusic_path(path: &Path) -> String {
 
 /// ACE Music takes its model path as an argument and selects the device via the environment.
 pub fn acemusic_launch_args(models: &Path, port: u16) -> Vec<String> {
-    vec!["--port".into(), port.to_string(), "--models".into(), acemusic_path(models)]
+    vec!["--port".into(), port.to_string(), "--models".into(), server_path(models)]
 }
 
 /// The arguments for audio continuation and score transcription, each only when
@@ -177,7 +177,7 @@ pub fn acemusic_audio_args(models: &Path, yuey: &NativeInstall, yuey_models: &Pa
     ];
     let score = [
         ("--transcriber", yuey.executable("yue2-transcribe.exe")),
-        ("--transcription-model", yuey_models.join("sheetsage2-mert2-0.7B-v1.0-F16.gguf")),
+        ("--transcription-model", yuey_models.join(crate::model_catalog::YUEY_TRANSCRIPTION_MODEL)),
     ];
     let present = |files: &[(&str, PathBuf)]| {
         files.iter().all(|(_, path)| {
@@ -187,7 +187,7 @@ pub fn acemusic_audio_args(models: &Path, yuey: &NativeInstall, yuey_models: &Pa
     let mut args = Vec::new();
     if present(&raw) {
         for (flag, path) in &raw {
-            args.extend([(*flag).to_owned(), acemusic_path(path)]);
+            args.extend([(*flag).to_owned(), server_path(path)]);
         }
         let device = match yuey.backend.as_str() {
             "cuda" | "vulkan" | "metal" => yuey.backend.as_str(),
@@ -197,10 +197,19 @@ pub fn acemusic_audio_args(models: &Path, yuey: &NativeInstall, yuey_models: &Pa
     }
     if present(&score) {
         for (flag, path) in &score {
-            args.extend([(*flag).to_owned(), acemusic_path(path)]);
+            args.extend([(*flag).to_owned(), server_path(path)]);
         }
     }
     args
+}
+
+/// Where darius looks for YuE's transcriber and its model. darius checks for them
+/// on each request, so it can start before they are there.
+pub fn darius_transcriber_env(yuey_dir: &Path, yuey_models: &Path) -> [(&'static str, String); 2] {
+    [
+        ("MRT_TRANSCRIBER", server_path(&yuey_dir.join(executable_name("yue2-transcribe.exe")))),
+        ("MRT_TRANSCRIPTION_MODEL", server_path(&yuey_models.join(crate::model_catalog::YUEY_TRANSCRIPTION_MODEL))),
+    ]
 }
 
 /// The natural lengths, in seconds, that ACE Music's server can be set to offer.

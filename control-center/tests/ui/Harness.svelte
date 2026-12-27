@@ -10,6 +10,7 @@
   import YueyLoraModal from '../../src/lib/YueyLoraModal.svelte';
   import Sa3LoraModal from '../../src/lib/Sa3LoraModal.svelte';
   import AceMusicAudioPanel from '../../src/lib/AceMusicAudioPanel.svelte';
+  import DariusAudioPanel from '../../src/lib/DariusAudioPanel.svelte';
   import RecommendedModelDownload from '../../src/lib/RecommendedModelDownload.svelte';
   import { downloadRecommendedModels } from '../../src/lib/runtimeSetup';
   import { onMount } from 'svelte';
@@ -37,6 +38,8 @@
   <Sa3DatasetSidecarModal open={true} datasetPath="/test/dataset" onClose={noop} />
 {:else if showRecommendations}
   <RecommendedModelDownload {serviceId} ready={true} busy={false} onDownload={() => downloadRecommendedModels(serviceId)} />
+{:else if showAudio && serviceId === 'darius'}
+  <DariusAudioPanel />
 {:else if showAudio}
   <AceMusicAudioPanel serviceStatus={service.status} />
 {:else if showRuntime}

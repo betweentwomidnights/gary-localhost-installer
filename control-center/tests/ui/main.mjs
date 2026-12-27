@@ -39,6 +39,7 @@ let running = query.has('audio-tools') && query.has('running');
 let audioTools = query.has('score-only')
   ? { scoreReady: true, audioReady: false, runtimeInstalled: true, downloadBytes: 1869027744, restartNeeded: false }
   : { scoreReady: false, audioReady: false, runtimeInstalled: false, downloadBytes: 3489871616, restartNeeded: false };
+let dariusTools = { ready: false, runtimeInstalled: query.has('yuey-runtime'), downloadBytes: 1355653664 };
 let aceMusicInstalled = false;
 let runtimeBackend = 'cuda';
 let runtimePreference = 'auto';
@@ -302,6 +303,18 @@ mockIPC(async (command, args) => {
         else audioTools = { scoreReady: true, audioReady: true, runtimeInstalled: true, downloadBytes: 0, restartNeeded: running };
         await emit('download-progress', downloads);
         await emit('models-updated', [{ id: 'acemusic-native::audio::F32', status: error ? 'failed' : 'downloaded' }]);
+      };
+      return;
+    case 'get_darius_audio_status': return dariusTools;
+    case 'install_darius_audio_tools':
+      downloads.push({ model_id: 'darius-native::audio::F16', progress: 0.25, status: 'downloading', message: 'Downloading sheetsage2 (1/1)', error: null });
+      await emit('download-progress', downloads);
+      window.finishAudioTools = async (error) => {
+        downloads.length = 0;
+        if (error) downloads.push({ model_id: 'darius-native::audio::F16', progress: 0, status: 'failed', message: error, error });
+        else dariusTools = { ready: true, runtimeInstalled: true, downloadBytes: 0 };
+        await emit('download-progress', downloads);
+        await emit('models-updated', [{ id: 'darius-native::audio::F16', status: error ? 'failed' : 'downloaded' }]);
       };
       return;
     case 'get_native_model_catalog': return catalog;
