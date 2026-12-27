@@ -96,7 +96,7 @@ runtime differs from the project it's based on.
 - `sa3` / Stable Audio 3: `http://localhost:8006` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [stable-audio-3](https://github.com/stability-ai/stable-audio-3)
 - `foundation-1`: `http://localhost:8015` via [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp), running [Foundation-1](https://huggingface.co/RoyalCities/Foundation-1)
 - `yuey` / YuE2: `http://localhost:8007` via [yuey.cpp](https://github.com/betweentwomidnights/yuey.cpp), a native GGML build of [YuE2](https://github.com/multimodal-art-projection/YuE)
-- `darius` / magenta realtime 3: `http://localhost:8008` via [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp), a GGML port of [magenta realtime 3](https://github.com/magenta/magenta-realtime)
+- `darius` / magenta realtime: `http://localhost:8008` via [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp), a GGML port of [magenta realtime](https://github.com/magenta/magenta-realtime). MRT3 accompanies your audio, and MRT2 plays your midi
 
 ## LoRA training
 

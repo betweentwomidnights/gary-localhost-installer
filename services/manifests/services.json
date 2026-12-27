@@ -804,8 +804,8 @@
     },
     {
       "id": "darius",
-      "displayName": "darius (magenta realtime 3)",
-      "description": "Offline and live accompaniment with MRT3",
+      "displayName": "darius (magenta realtime)",
+      "description": "Accompaniment with MRT3, and midi with MRT2",
       "port": 8008,
       "runtime": "native",
       "workingDir": "services/darius",

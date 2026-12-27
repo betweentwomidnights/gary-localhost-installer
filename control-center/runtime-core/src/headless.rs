@@ -545,7 +545,13 @@ impl Config {
             return launch;
         }
         if self.service == Service::Darius {
-            let model = format!("magenta-realtime-3-base-{}.gguf", self.encoding.to_ascii_uppercase());
+            // An mrt2-base or mrt2-small profile names MRT2's file instead, and has no MRT3.
+            let encoding = self.encoding.to_ascii_uppercase();
+            let (variable, model) = match self.model.strip_prefix("mrt2-") {
+                Some("base") => ("MRT2_MODEL", format!("magenta-realtime-2-base-{encoding}.gguf")),
+                // darius finds the small one in MRT_MODELS_DIR by itself.
+                _ => ("MRT_MODEL", format!("magenta-realtime-3-base-{encoding}.gguf")),
+            };
             return NativeLaunch::new(
                 &self.runtime_root,
                 self.service.executable(),
@@ -555,7 +561,7 @@ impl Config {
                     ("MRT_PORT".into(), native_port.to_string()),
                     ("MRT_BACKEND".into(), self.device.clone()),
                     ("MRT_MODELS_DIR".into(), self.models_dir.to_string_lossy().into()),
-                    ("MRT_MODEL".into(), self.models_dir.join(model).to_string_lossy().into()),
+                    (variable.into(), self.models_dir.join(model).to_string_lossy().into()),
                     ("MRT_MUSICCOCA".into(), self.models_dir.join("resources/musiccoca").to_string_lossy().into()),
                 ],
                 &[],
@@ -737,6 +743,29 @@ mod tests {
             shared_runtimes: Vec::new(),
         }
     }
+    #[test]
+    fn darius_profiles_choose_mrt3_or_mrt2() {
+        let root = std::env::temp_dir().canonicalize().unwrap().join("darius-profile");
+        let mut config = config(root.clone());
+        config.service = Service::Darius;
+        for (model, encoding, variable, file) in [
+            ("base", "q4_k_m", "MRT_MODEL", "magenta-realtime-3-base-Q4_K_M.gguf"),
+            ("mrt2-base", "q8_0", "MRT2_MODEL", "magenta-realtime-2-base-Q8_0.gguf"),
+        ] {
+            config.model = model.into();
+            config.encoding = encoding.into();
+            let launch = config.launch(root.join("runtime"), 28104);
+            let chosen: Vec<_> = launch.env.iter().filter(|(key, _)| key == "MRT_MODEL" || key == "MRT2_MODEL").collect();
+            assert_eq!(chosen.len(), 1);
+            assert_eq!(chosen[0].0, variable);
+            assert_eq!(std::path::Path::new(&chosen[0].1), config.models_dir.join(file));
+            // The file it points at is one the profile downloads.
+            assert!(crate::model_catalog::service_files(Service::Darius, model, encoding).unwrap().iter().any(|pinned| pinned.filename == file));
+        }
+        assert!(crate::model_catalog::service_files(Service::Darius, "mrt2-small", "q8_0").is_ok());
+        assert!(crate::model_catalog::service_files(Service::Darius, "mrt2-small", "q4_k_m").is_err());
+    }
+
     #[cfg(windows)]
     #[test]
     fn headless_runtime_compacts_long_windows_paths_without_aliasing_packages() {

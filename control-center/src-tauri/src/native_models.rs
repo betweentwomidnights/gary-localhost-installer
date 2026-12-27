@@ -33,6 +33,13 @@ pub fn darius_transformer(runtime_root: &Path) -> Option<PathBuf> {
     })
 }
 
+/// Whether darius has any MRT2 transformer. It finds them in its models folder itself.
+pub fn darius_has_mrt2(runtime_root: &Path) -> bool {
+    let catalog = darius_catalog();
+    let dir = catalog.models_dir(runtime_root);
+    catalog.components().iter().any(|entry| entry.id.starts_with("darius-native::mrt2-") && Catalog::present(entry, &dir))
+}
+
 pub fn service_catalog(service_id: &str) -> Option<(&'static str, &'static Catalog)> {
     if service_id == "acemusic" {
         return Some(("acemusic", acemusic_catalog()));

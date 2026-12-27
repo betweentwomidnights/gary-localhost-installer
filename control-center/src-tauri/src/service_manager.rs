@@ -1332,9 +1332,11 @@ impl ServiceManager {
             let shared = catalog.component("darius-native::shared").is_some_and(|component| {
                 crate::native_models::Catalog::present(component, &dir)
             });
+            // MRT3 and MRT2 each work without the other.
             if !shared || crate::native_models::darius_transformer(&self.repo_root).is_none()
+                && !crate::native_models::darius_has_mrt2(&self.repo_root)
             {
-                return Some("download the shared assets and an MRT3 transformer in Models".into());
+                return Some("download the shared assets and an MRT3 or MRT2 model in Models".into());
             }
         }
         None
@@ -1873,6 +1875,19 @@ mod native_start_tests {
         assert!(fixture.info("darius").start_blocker.is_none());
         fixture.component("darius", "darius-native::base::Q4_K_M");
         assert_eq!(crate::native_models::darius_transformer(&fixture.root), Some(q4));
+    }
+
+    #[test]
+    fn darius_starts_with_only_an_mrt2_model() {
+        for id in ["darius-native::mrt2-base::Q4_K_M", "darius-native::mrt2-base::Q8_0", "darius-native::mrt2-small::Q8_0"] {
+            let mut fixture = Fixture::new();
+            fixture.manager.services.push(gary4local_core::service::Service::Darius.definition().clone());
+            fixture.component("darius", id);
+            assert!(fixture.info("darius").start_blocker.is_some(), "{id} needs the shared assets");
+            fixture.component("darius", "darius-native::shared");
+            assert!(fixture.info("darius").start_blocker.is_none(), "{id}");
+            assert_eq!(crate::native_models::darius_transformer(&fixture.root), None);
+        }
     }
 
     #[test]

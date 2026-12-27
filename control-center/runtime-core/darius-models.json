@@ -2,7 +2,7 @@
   {
     "id": "darius-native::shared",
     "label": "SpectroStream and MusicCoCa",
-    "description": "Required codec and text style resources shared by both MRT3 tiers",
+    "description": "Required codec and text style resources shared by MRT3 and MRT2",
     "files": [
       {
         "repo": "thepatch/Magenta-RealTime-3-GGUF",
@@ -66,6 +66,48 @@
         "filename": "magenta-realtime-3-base-Q8_0.gguf",
         "sha256": "b55b57cba8b8302d884b2038a3badef439814e2689782977eb274ba08d9c7c2b",
         "bytes": 2667577024
+      }
+    ]
+  },
+  {
+    "id": "darius-native::mrt2-base::Q4_K_M",
+    "label": "MRT2 base Q4_K_M",
+    "description": "Plays your midi. Optional, and all MRT2 needs beside the shared assets",
+    "files": [
+      {
+        "repo": "thepatch/Magenta-RealTime-2-GGUF",
+        "revision": "cb62ae9f625d50c84f3a0be24fc318cd8b47deb9",
+        "filename": "magenta-realtime-2-base-Q4_K_M.gguf",
+        "sha256": "aa3cfe94118d72cb482f1522519fcf9ed77c9faaea379b970d78fb5caee612ef",
+        "bytes": 1734267072
+      }
+    ]
+  },
+  {
+    "id": "darius-native::mrt2-base::Q8_0",
+    "label": "MRT2 base Q8_0",
+    "description": "Higher-precision MRT2 base. darius uses Q4_K_M when both are here",
+    "files": [
+      {
+        "repo": "thepatch/Magenta-RealTime-2-GGUF",
+        "revision": "cb62ae9f625d50c84f3a0be24fc318cd8b47deb9",
+        "filename": "magenta-realtime-2-base-Q8_0.gguf",
+        "sha256": "37f36969be3c9563164e8b033fdb10244910a950b5243c380bafb053f81498f1",
+        "bytes": 2703298720
+      }
+    ]
+  },
+  {
+    "id": "darius-native::mrt2-small::Q8_0",
+    "label": "MRT2 small Q8_0",
+    "description": "A lighter, faster MRT2",
+    "files": [
+      {
+        "repo": "thepatch/Magenta-RealTime-2-GGUF",
+        "revision": "cb62ae9f625d50c84f3a0be24fc318cd8b47deb9",
+        "filename": "magenta-realtime-2-small-Q8_0.gguf",
+        "sha256": "dcb32b6d1459399bd63a88a01d4a0209c7b0b1b3b629f3f788681765e66408aa",
+        "bytes": 310778016
       }
     ]
   }
