@@ -1,11 +1,11 @@
 {
-    "version":  "0.6.1",
-    "notes":  "New yuey, sa3.cpp and ACE Music runtimes. Yuey always unloads its models after a job.\nCompatible with gary4juce v5.2.0.",
-    "pub_date":  "2026-12-25T01:36:28.0000000+00:00",
+    "version":  "0.7.0",
+    "notes":  "Darius plays midi with magenta realtime 2. Yuey and ACE Music scores can change meter, and transcriptions keep their beat.\nCompatible with gary4juce v5.3.0.",
+    "pub_date":  "2026-12-29T21:56:20.0000000+00:00",
     "platforms":  {
                       "linux-x86_64-headless":  {
-                                                    "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEZzOVJRbTJnMVNnYkxWSWg0elpWaVNrRDRLeFJMVVJ4cFBlK2dWbXVMQXI0bEFHMGhIc1JDcFNLVWNsK3o2eVErb2U5TnJ3c1VQNVVmVncrQTdTandrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYyNTU3CWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgteDY0LWV4cGVyaW1lbnRhbC50YXIuZ3oKSzBLNkNEY1R6VVhPVHVtaGl4b3dyUG1rbUphTk5pTUlUVk92SnhXRnBEZEhiZmYvb2o4US94SHM1NXM3aGgzdFlIVWk4OU5uN3ExaXlTdk12clBRQ0E9PQo=",
-                                                    "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.1/gary4local-server-linux-x64-experimental.tar.gz"
+                                                    "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEtmVzBiUVQvV3ZueFlKRVlWWjgrcjYvQ0JPVWoxWUJERWc2Qnh2QW9SZ1JKcEdNbkZ0L0htbkpvR25zZi9LcWlIVzdqU0FMditZN1E3eVNzc2w3MHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxMzA5CWZpbGU6Z2FyeTRsb2NhbC1zZXJ2ZXItbGludXgteDY0LWV4cGVyaW1lbnRhbC50YXIuZ3oKNGQydmh1RUw3ZGliREFYMGFOb0pPcVBrZGp6V3hodG5jaU5mRGRuMGdLSkZ1NXlHNUp3YUVyajJqaUIxbEliNHlFSWMxSzJnMGc0ZFBuajJvUEd6REE9PQo=",
+                                                    "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.10.0/gary4local-server-linux-x64-experimental.tar.gz"
                                                 }
                   }
 }

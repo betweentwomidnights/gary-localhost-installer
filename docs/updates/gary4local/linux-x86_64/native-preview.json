@@ -1,11 +1,11 @@
 {
-    "version":  "0.9.1",
-    "notes":  "Fixed: ACE Music couldn\u0027t load on macOS 13 or 14. Press update runtime in its row.\nNew for yuey: an audio tokenizer choice and keep my recording, for audio continuations. Both are in its generation panel.\nUpdate runtime in the yuey, SA3, stable audio and foundation-1 rows too.\nCompatible with gary4juce v5.2.0.",
-    "pub_date":  "2026-12-25T01:36:28.0000000+00:00",
+    "version":  "0.10.0",
+    "notes":  "Darius plays your midi with magenta realtime 2. Download MRT2 under models in the darius row.\nYuey and ACE Music scores can change meter: 4/4 and 6/8, plus 7/8 in ACE Music.\nFixed: transcriptions sometimes lost or repeated a beat.\nPress update runtime in each row that shows it. Update yuey even if you only use ACE Music.\nCompatible with gary4juce v5.3.0.",
+    "pub_date":  "2026-12-29T21:56:20.0000000+00:00",
     "platforms":  {
                       "linux-x86_64-deb":  {
-                                               "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEgwT0xmdUV2cEVjbDJON0djVmJwRnpmVEtLQXF1ZGxyVHY0c09HbmVPNWhBd2U1UVdlbHlrZ0tTSEMzR2dXLzBhaE5Ld2Jrd3UzR1lSLzNhWkdHZ3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYyNTU1CWZpbGU6Z2FyeTRsb2NhbF8wLjkuMV9hbWQ2NC5kZWIKbHJiL3pVV2hLeFR5ODFwY1B6MTF3aGljcWtBT2ZMQWdJak16dEVMNTVuR01BLzl4clZsaldXRkltZkhDWGRzUTB5VUVESVZjbDQvSGtFbmUxWXRnQ1E9PQo=",
-                                               "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.1/gary4local_0.9.1_amd64.deb"
+                                               "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUL1JicFpCRFBDMEFSSTZwQ2t5OTlJaDV6cUJBWHF3MDZlakpha3lrcjg0UnplYWRjRzJzSSs4cy9lSXBTenNrUUdDLzhPMHBta0JFK1BPZXdvUndsME90TFZabUZJYkFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxMzA3CWZpbGU6Z2FyeTRsb2NhbF8wLjEwLjBfYW1kNjQuZGViClZxbG5WWTlLYVNHRmNTb0lCUUdzVGo3cDdQcGx5UWRMWDFlcXNZMXIzZVdGdHlqVVB3ZTdPVGhZdWNIL05BTzdPcHdCRTZGdC90OWgxODlKZWJuUkN3PT0K",
+                                               "url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.10.0/gary4local_0.10.0_amd64.deb"
                                            }
                   }
 }

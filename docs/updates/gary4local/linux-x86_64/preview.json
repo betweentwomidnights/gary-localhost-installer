@@ -1,13 +1,14 @@
 {
     "channel":  "preview",
-    "latest_version":  "0.9.1",
-    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.9.1/gary4local_0.9.1_amd64.deb",
-    "sha256":  "2a5aa712a8ca90c235a4c8533df4d6c24ac2aa943d4ce31b32ce0b672844318b",
-    "published_at":  "2026-12-25T01:36:28.0000000+00:00",
+    "latest_version":  "0.10.0",
+    "download_url":  "https://github.com/betweentwomidnights/gary-localhost-installer/releases/download/v0.10.0/gary4local_0.10.0_amd64.deb",
+    "sha256":  "31f9992f6a8fddf82cc273fb310bcdf8a8fcfd7f8c168d2ddf7fe193f3b29e0a",
+    "published_at":  "2026-12-29T21:56:20.0000000+00:00",
     "notes":  [
-                  "Fixed: ACE Music couldn\u0027t load on macOS 13 or 14. Press update runtime in its row.",
-                  "New for yuey: an audio tokenizer choice and keep my recording, for audio continuations. Both are in its generation panel.",
-                  "Update runtime in the yuey, SA3, stable audio and foundation-1 rows too.",
-                  "Compatible with gary4juce v5.2.0."
+                  "Darius plays your midi with magenta realtime 2. Download MRT2 under models in the darius row.",
+                  "Yuey and ACE Music scores can change meter: 4/4 and 6/8, plus 7/8 in ACE Music.",
+                  "Fixed: transcriptions sometimes lost or repeated a beat.",
+                  "Press update runtime in each row that shows it. Update yuey even if you only use ACE Music.",
+                  "Compatible with gary4juce v5.3.0."
               ]
 }
