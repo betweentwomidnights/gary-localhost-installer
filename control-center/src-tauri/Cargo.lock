@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "gary4local"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "gary4local-core"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "axum",
  "base64 0.22.1",

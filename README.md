@@ -9,32 +9,30 @@ to run the models inside your DAW, or from the standalone app.
 gary4local is built with Tauri, Rust, and Svelte. the old
 PyInstaller/Inno Setup flow remains available in the older branch history.
 
-## update 12/24 - v0.9.1
+## update 12/29 - v0.10.0
 
-[download gary4local v0.9.1](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.9.1).
+[download gary4local v0.10.0](https://github.com/betweentwomidnights/gary-localhost-installer/releases/tag/v0.10.0).
 
-ACE Music's runtime couldn't load on macOS 13 or 14. it's built for macOS 13.3
-and newer now, so press **update runtime** in the ACE Music row if it wouldn't
-start on your mac.
+**darius plays your midi now.** magenta realtime 2 joins MRT3 in the darius row.
+download it under **models**, then send it midi from gary4juce's MRT2 sub-tab.
+**add audio tools** in the darius panel lets it play along with a recording too.
+to play it live from your keys, get
+[MRT2Keys](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.8.0).
 
-yuey has two new choices for continuing a recording, both in its generation
-panel:
+**scores can change meter.** gary4juce's score window rephrases a yuey score in
+4/4 or 6/8, and an ACE Music score in 7/8 as well.
 
-- **audio tokenizer** can switch to
-  [wannabe v3](https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer)
-  by ManyOtherFunctions, a 1.7 GB download. in our tests it stayed closer to the
-  recording. the two write different music from the same clip, so try both.
-- **keep my recording** puts your own audio back over the start of the
-  continuation. it's off by default.
+**transcriptions keep their beat.** they used to lose or repeat one now and then,
+which put the rest of the song a beat off.
 
-both need yuey's new runtime. SA3, stable audio and foundation-1 have a new one
-too. each shows **update runtime** until you install it.
+gary, terry, carey, darius, yuey and ACE Music each show **update runtime** until
+you install the new one. update yuey even if you only use ACE Music, since it does
+the transcribing.
 
-ACE Music itself arrived in v0.9.0, two days ago. what it does and how to set it
-up is in [CHANGELOG.md](CHANGELOG.md), with the rest of the older release notes.
+older release notes are in [CHANGELOG.md](CHANGELOG.md).
 
-pair it with [gary4juce v5.2.0](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.2.0).
-headless gary moves to v0.6.1. `gary update` installs it.
+pair it with [gary4juce v5.3.0](https://github.com/betweentwomidnights/gary4juce/releases/tag/v5.3.0).
+headless gary moves to v0.7.0. `gary update` installs it.
 
 ## roadmap
 
@@ -47,6 +45,7 @@ headless gary moves to v0.6.1. `gary update` installs it.
 - [ ] launch the web UIs for sa3.cpp, acestep.cpp and yuey.cpp directly from gary4local
 - [x] bring darius back as a native service: magenta realtime 3 through [mrt.cpp](https://github.com/betweentwomidnights/mrt.cpp), for renders from gary4juce and live jamming with MRTIPlug2 (v0.8.0)
 - [x] add ACE Music beside ACE-Step through [acemusic.cpp](https://github.com/betweentwomidnights/acemusic.cpp) (v0.9.0)
+- [x] play midi with magenta realtime 2 in darius (v0.10.0)
 - [x] an opt-in network listener with a pairing token, so gary4juce on another computer can reach headless Gary without Tailscale or SSH ([LAN listener](control-center/runtime-core/README.md#the-lan-listener))
 
 how every native service is packaged and installed is in
