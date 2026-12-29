@@ -1,11 +1,9 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
 
-  // MRTIPlug2Demo connects to darius on port 8008, the port gary4local runs it on.
-  const mrtiplug2Url = "https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.6.0";
-  // Placeholder: MRT2Keys isn't released yet, so this is its docs. Point it at the release
-  // and change the button to "get MRT2Keys" once there is one.
-  const mrt2KeysUrl = "https://github.com/betweentwomidnights/mrt.cpp/blob/main/docs/JAM.md#mrt2keys";
+  // One release has both. MRTIPlug2Demo connects to darius on port 8008, the port gary4local
+  // runs it on. MRT2Keys brings its own runtime.
+  const pluginsUrl = "https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.8.0";
 
   async function openLink(url: string) {
     try {
@@ -24,18 +22,18 @@
       No setup: it connects to gary4local on its own.
     </div>
   </div>
-  <button class="link-btn" onclick={() => openLink(mrtiplug2Url)}>get MRTIPlug2</button>
+  <button class="link-btn" onclick={() => openLink(pluginsUrl)}>get MRTIPlug2</button>
 </div>
 
 <div class="jam-banner">
   <div class="copy">
     <div class="banner-title">play MRT2 from your midi keys</div>
     <div class="banner-subtitle">
-      MRT2Keys, a VST3 and standalone app, runs magenta realtime 2 as an instrument, without darius.
-      It isn't released yet.
+      MRT2Keys, a VST3 and standalone app, runs magenta realtime 2 as an instrument.
+      It downloads its own models, or can use darius's.
     </div>
   </div>
-  <button class="link-btn" onclick={() => openLink(mrt2KeysUrl)}>about MRT2Keys</button>
+  <button class="link-btn" onclick={() => openLink(pluginsUrl)}>get MRT2Keys</button>
 </div>
 
 <style>
