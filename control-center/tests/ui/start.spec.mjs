@@ -126,6 +126,28 @@ test('ACE Music only offers the audio tools that are missing', async ({ page }) 
   await expect(panel.getByRole('button', { name: 'add audio tools' })).toBeEnabled();
 });
 
+test('darius adds its audio tools without a restart', async ({ page }) => {
+  await page.goto('/tests/ui/?service=darius&audio-tools&running');
+  const panel = page.getByRole('region', { name: 'MRT2 from a recording' });
+  await expect(panel).toContainText("1.4 GB plus yuey's runtime");
+  await panel.getByRole('button', { name: 'add audio tools' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Downloading sheetsage2 (1/1)');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+
+  await page.evaluate(() => window.finishAudioTools('Download failed: no connection'));
+  await expect(panel.getByRole('alert')).toContainText('no connection');
+  await panel.getByRole('button', { name: 'try again' }).click();
+  await page.evaluate(() => window.finishAudioTools());
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await expect(panel).toContainText('ready.');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+
+  // With yuey's runtime already there, only its model is missing.
+  await page.goto('/tests/ui/?service=darius&audio-tools&yuey-runtime');
+  await expect(panel).toContainText('1.4 GB');
+  await expect(panel).not.toContainText("plus yuey's runtime");
+});
+
 test('ACE Music hides the recommended download when Flash is installed', async ({ page }) => {
   await page.goto('/tests/ui/?service=acemusic&recommendations');
   await expect.poll(() => page.evaluate(() => window.testCalls.some(({ command }) => command === 'get_models'))).toBe(true);

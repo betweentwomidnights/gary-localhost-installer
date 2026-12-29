@@ -243,7 +243,18 @@ pub fn companion_files(service: Service) -> &'static [PinnedHfFile] {
 /// The YuE weights ACE Music's audio tools load: the transcriber and the VAE.
 /// The rest of YuE's shared component is only for YuE itself.
 pub fn acemusic_yuey_files() -> Vec<&'static PinnedHfFile> {
-    ["sheetsage2-mert2-0.7B-v1.0-F16.gguf", "yue2-vae-v1.0-F16.gguf"]
+    yuey_shared_files(&[YUEY_TRANSCRIPTION_MODEL, "yue2-vae-v1.0-F16.gguf"])
+}
+
+/// The one YuE weight darius borrows, to turn recordings into notes for MRT2.
+pub fn darius_yuey_files() -> Vec<&'static PinnedHfFile> {
+    yuey_shared_files(&[YUEY_TRANSCRIPTION_MODEL])
+}
+
+pub const YUEY_TRANSCRIPTION_MODEL: &str = "sheetsage2-mert2-0.7B-v1.0-F16.gguf";
+
+fn yuey_shared_files(names: &[&str]) -> Vec<&'static PinnedHfFile> {
+    names
         .iter()
         .filter_map(|name| {
             component(Service::Yuey, "shared")?.files.iter().find(|file| file.filename == *name)

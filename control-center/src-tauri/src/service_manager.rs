@@ -607,6 +607,23 @@ impl ServiceManager {
             if let Some(model) = crate::native_models::darius_transformer(&self.repo_root) {
                 launch.env.push(("MRT_MODEL".into(), model.into_os_string()));
             }
+            // Set even before yuey's tools are there, so adding them needs no restart.
+            if let Some((yuey, dir)) = self.native_service("yuey") {
+                let yuey_models = crate::model_manager::yuey_models_dir_in(&self.models_dir());
+                for (key, value) in gary4local_core::runtime::darius_transcriber_env(&dir, &yuey_models) {
+                    launch.env.push((key.into(), value.into()));
+                }
+                // The transcriber inherits this PATH, whichever backend yuey ends up with.
+                let mut runtimes = install.runtimes.clone();
+                for runtime in yuey.required_runtimes(crate::native_runtime::current_platform()) {
+                    if !runtimes.contains(&runtime) {
+                        runtimes.push(runtime);
+                    }
+                }
+                if let Some(path) = gary4local_core::runtime::path_with_runtimes(&self.repo_root, &runtimes) {
+                    launch.env.push(("PATH".into(), path));
+                }
+            }
             for (key, value) in crate::darius_generation_env() {
                 launch.env.push((key.into(), value.into()));
             }
@@ -1315,9 +1332,11 @@ impl ServiceManager {
             let shared = catalog.component("darius-native::shared").is_some_and(|component| {
                 crate::native_models::Catalog::present(component, &dir)
             });
+            // MRT3 and MRT2 each work without the other.
             if !shared || crate::native_models::darius_transformer(&self.repo_root).is_none()
+                && !crate::native_models::darius_has_mrt2(&self.repo_root)
             {
-                return Some("download the shared assets and an MRT3 transformer in Models".into());
+                return Some("download the shared assets and an MRT3 or MRT2 model in Models".into());
             }
         }
         None
@@ -1856,6 +1875,19 @@ mod native_start_tests {
         assert!(fixture.info("darius").start_blocker.is_none());
         fixture.component("darius", "darius-native::base::Q4_K_M");
         assert_eq!(crate::native_models::darius_transformer(&fixture.root), Some(q4));
+    }
+
+    #[test]
+    fn darius_starts_with_only_an_mrt2_model() {
+        for id in ["darius-native::mrt2-base::Q4_K_M", "darius-native::mrt2-base::Q8_0", "darius-native::mrt2-small::Q8_0"] {
+            let mut fixture = Fixture::new();
+            fixture.manager.services.push(gary4local_core::service::Service::Darius.definition().clone());
+            fixture.component("darius", id);
+            assert!(fixture.info("darius").start_blocker.is_some(), "{id} needs the shared assets");
+            fixture.component("darius", "darius-native::shared");
+            assert!(fixture.info("darius").start_blocker.is_none(), "{id}");
+            assert_eq!(crate::native_models::darius_transformer(&fixture.root), None);
+        }
     }
 
     #[test]
@@ -2613,6 +2645,37 @@ mod tests {
         }
         manager.running.clear();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn darius_is_told_where_yueys_transcriber_will_be_before_it_is_there() {
+        let root = std::env::temp_dir().join(format!("gary-darius-transcriber-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut services = crate::manifest::bundled().services.clone();
+        services.retain(|service| service.id == "yuey");
+        services.push(gary4local_core::service::Service::Darius.definition().clone());
+        let manager = ServiceManager::new(services, root.clone());
+        let install = NativeInstall {
+            dir: root.join("darius"),
+            backend: "vulkan".into(),
+            runtimes: Vec::new(),
+            version: None,
+            fallback_reason: None,
+        };
+        let launch = manager.native_launch(manager.find_service("darius").unwrap(), &install, None).unwrap();
+        let env = |name: &str| launch.env.iter().rev().find(|(key, _)| key == name).map(|(_, value)| PathBuf::from(value));
+        let tool = gary4local_core::runtime::executable_name("yue2-transcribe.exe");
+        assert_eq!(env("MRT_TRANSCRIBER").unwrap(), manager.native_dir_for("yuey").unwrap().join(tool));
+        assert_eq!(
+            env("MRT_TRANSCRIPTION_MODEL").unwrap(),
+            crate::model_manager::yuey_models_dir_in(&manager.models_dir()).join("sheetsage2-mert2-0.7B-v1.0-F16.gguf")
+        );
+        // yuey may run on CUDA while darius doesn't.
+        let yuey = manager.native_service("yuey").unwrap().0;
+        let path = env("PATH").map(|path| std::env::split_paths(&path).collect::<Vec<_>>()).unwrap_or_default();
+        for runtime in yuey.required_runtimes(native_runtime::current_platform()) {
+            assert!(path.contains(&root.join("native-runtimes").join(runtime)));
+        }
     }
 
     #[test]

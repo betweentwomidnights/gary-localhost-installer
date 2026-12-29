@@ -677,6 +677,7 @@ impl ModelManager {
         models.extend(self.get_native_models("acemusic"));
         if self.darius_available {
             models.extend(self.get_native_models("darius"));
+            models.push(self.darius_audio_model());
         }
         for service in &crate::manifest::bundled().services {
             if service.migration.is_some() {
@@ -731,6 +732,29 @@ impl ModelManager {
                 }
             })
             .collect()
+    }
+
+    /// darius's audio tools, whose model is one of yuey's and sits in its folder.
+    fn darius_audio_model(&self) -> ModelEntry {
+        let id = crate::darius_audio::COMPONENT;
+        let status = match self.downloads.get(id) {
+            Some(download) if matches!(download.status, ModelStatus::Downloading | ModelStatus::Failed) => {
+                download.status.clone()
+            }
+            _ if crate::darius_audio::model_present(&self.yuey_models_dir()) => ModelStatus::Downloaded,
+            _ => ModelStatus::Available,
+        };
+        let files = gary4local_core::model_catalog::darius_yuey_files();
+        ModelEntry {
+            id: id.into(),
+            display_name: "Audio tools".into(),
+            service: "darius".into(),
+            size_category: Some("native".into()),
+            group: Some("Turns recordings into notes for MRT2, with yuey's transcriber".into()),
+            epoch: None,
+            downloaded_bytes: matches!(status, ModelStatus::Downloaded).then(|| files.iter().map(|file| file.bytes).sum()),
+            status,
+        }
     }
 
     pub fn get_yuey_models(&self) -> Vec<ModelEntry> {

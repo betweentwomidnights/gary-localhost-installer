@@ -21,6 +21,7 @@
   import DariusGenerationPanel, { type DariusGenerationSettings } from "./lib/DariusGenerationPanel.svelte";
   import AceMusicAudioPanel from "./lib/AceMusicAudioPanel.svelte";
   import AceMusicGenerationPanel, { type AceMusicGenerationSettings } from "./lib/AceMusicGenerationPanel.svelte";
+  import DariusAudioPanel from "./lib/DariusAudioPanel.svelte";
   import DariusJamBanner from "./lib/DariusJamBanner.svelte";
   import CareyLoraModal from "./lib/CareyLoraModal.svelte";
   import CareyAceTrainingModal from "./lib/CareyAceTrainingModal.svelte";
@@ -1069,6 +1070,7 @@
             serviceStatus={selectedService.status}
             onUpdated={onDariusGenerationSettingUpdated}
           />
+          <DariusAudioPanel yueyStep={yueyBuild?.building ? yueyBuild.step_label : null} />
         {:else if selectedServiceId === "acemusic" && selectedService}
           <NativeRuntimeBanner
             serviceId="acemusic"

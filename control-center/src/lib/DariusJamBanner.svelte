@@ -1,14 +1,15 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
 
-  // MRTIPlug2Demo connects to darius on port 8008, the port gary4local runs it on.
-  const releaseUrl = "https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.6.0";
+  // One release has both. MRTIPlug2Demo connects to darius on port 8008, the port gary4local
+  // runs it on. MRT2Keys brings its own runtime.
+  const pluginsUrl = "https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.8.0";
 
-  async function openRelease() {
+  async function openLink(url: string) {
     try {
-      await invoke("open_url", { url: releaseUrl });
+      await invoke("open_url", { url });
     } catch (e) {
-      console.error("Failed to open the MRTIPlug2 release:", e);
+      console.error("Failed to open", url, e);
     }
   }
 </script>
@@ -21,7 +22,18 @@
       No setup: it connects to gary4local on its own.
     </div>
   </div>
-  <button class="link-btn" onclick={openRelease}>get MRTIPlug2</button>
+  <button class="link-btn" onclick={() => openLink(pluginsUrl)}>get MRTIPlug2</button>
+</div>
+
+<div class="jam-banner">
+  <div class="copy">
+    <div class="banner-title">play MRT2 from your midi keys</div>
+    <div class="banner-subtitle">
+      MRT2Keys, a VST3 and standalone app, runs magenta realtime 2 as an instrument.
+      It downloads its own models, or can use darius's.
+    </div>
+  </div>
+  <button class="link-btn" onclick={() => openLink(pluginsUrl)}>get MRT2Keys</button>
 </div>
 
 <style>

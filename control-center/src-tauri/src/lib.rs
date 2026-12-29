@@ -10,6 +10,7 @@ use gary4local_core::dataset::{
 };
 mod ace_client;
 mod acemusic_audio;
+mod darius_audio;
 mod carey_migration;
 mod carey_caption;
 mod carey_models;
@@ -6027,6 +6028,8 @@ pub fn run() {
             download_yuey_default_models,
             acemusic_audio::get_acemusic_audio_status,
             acemusic_audio::install_acemusic_audio_tools,
+            darius_audio::get_darius_audio_status,
+            darius_audio::install_darius_audio_tools,
             yuey_training::yuey_training_status,
             yuey_training::yuey_training_log,
             yuey_training::yuey_training_delete_run,
@@ -6923,6 +6926,9 @@ async fn download_model(
     if model_id == acemusic_audio::COMPONENT {
         return acemusic_audio::install(app_handle).await;
     }
+    if model_id == darius_audio::COMPONENT {
+        return darius_audio::install(app_handle).await;
+    }
     if let Some((owner, label, catalog, component)) = native_component(&model_id) {
         if storage::storage_info(repo_root.inner()).pending_restart {
             return Err(format!("Restart to use your chosen storage before preparing {label} models."));
@@ -7091,6 +7097,10 @@ async fn remove_model(
     app_handle: tauri::AppHandle,
 ) -> Result<ModelRemovalResult, String> {
     storage::ensure_mutations_allowed(repo_root.inner())?;
+    if model_id == darius_audio::COMPONENT {
+        let removed_bytes = darius_audio::remove(model_mgr.inner(), &app_handle).await?;
+        return Ok(ModelRemovalResult { model_id, removed_bytes });
+    }
     if let Some((owner, label, catalog, component)) =
         native_component(&model_id).filter(|(owner, _, _, _)| *owner == service_id)
     {

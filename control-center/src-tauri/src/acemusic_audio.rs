@@ -5,7 +5,7 @@
 use crate::{model_manager, native_models, storage, ManagerState, ModelState};
 use gary4local_core::model_catalog::{self, PinnedHfFile};
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::{Emitter, Manager};
 
 /// The catalog entry for ACE Music's encoders. It stands for the whole install:
@@ -26,7 +26,7 @@ pub struct Status {
     restart_needed: bool,
 }
 
-fn missing<'a>(files: impl IntoIterator<Item = &'a PinnedHfFile>, dir: &Path) -> Vec<PinnedHfFile> {
+pub(crate) fn missing<'a>(files: impl IntoIterator<Item = &'a PinnedHfFile>, dir: &Path) -> Vec<PinnedHfFile> {
     // The launch arguments look for the same thing: a nonempty regular file.
     files
         .into_iter()
@@ -94,6 +94,27 @@ pub async fn install_acemusic_audio_tools(app_handle: tauri::AppHandle) -> Resul
 /// Fetch whatever is missing in the background. ACE Music keeps running: the
 /// panel offers the restart it needs, rather than this ending a generation.
 pub async fn install(handle: tauri::AppHandle) -> Result<(), String> {
+    install_borrowed(handle, COMPONENT, "acemusic", |root, yuey_dir| {
+        let ace_dir = native_models::acemusic_catalog().checked_models_dir(root)?;
+        Ok(vec![
+            (yuey_dir.to_path_buf(), missing(model_catalog::acemusic_yuey_files(), yuey_dir)),
+            (ace_dir.clone(), missing(encoders(), &ace_dir)),
+        ])
+    })
+    .await
+}
+
+/// Files to fetch into each folder, given the runtime root and yuey's models folder.
+type MissingFiles = fn(&Path, &Path) -> Result<Vec<(PathBuf, Vec<PinnedHfFile>)>, String>;
+
+/// Install yuey's runtime if it isn't there, then `files`, for a service that
+/// borrows yuey's tools. All of it is reported as the download `component`.
+pub(crate) async fn install_borrowed(
+    handle: tauri::AppHandle,
+    component: &'static str,
+    service_id: &'static str,
+    files: MissingFiles,
+) -> Result<(), String> {
     let manager = handle.state::<ManagerState>().inner().clone();
     let model_mgr = handle.state::<ModelState>().inner().clone();
     let build = {
@@ -104,7 +125,8 @@ pub async fn install(handle: tauri::AppHandle) -> Result<(), String> {
         if storage::storage_info(&root).pending_restart {
             return Err("Restart to use your chosen storage before adding the audio tools.".into());
         }
-        if models.is_downloading(COMPONENT) {
+        // ACE Music and darius borrow the same transcriber, so one at a time.
+        if models.is_downloading(COMPONENT) || models.is_downloading(crate::darius_audio::COMPONENT) {
             return Err("The audio tools are already downloading.".into());
         }
         if models.is_downloading(model_manager::YUEY_SHARED_MODEL_ID) {
@@ -113,14 +135,14 @@ pub async fn install(handle: tauri::AppHandle) -> Result<(), String> {
         let build = if services.yuey_has_audio_tools() {
             None
         } else {
-            follow_acemusic_backend()?;
+            follow_backend(service_id)?;
             let info = services.get_build_info("yuey")?;
             services.set_build_started("yuey", info.total_steps());
             Some(info)
         };
-        models.set_download_started(COMPONENT);
+        models.set_download_started(component);
         if build.is_some() {
-            models.set_download_progress(COMPONENT, 0.0, "Installing yuey's runtime...");
+            models.set_download_progress(component, 0.0, "Installing yuey's runtime...");
         }
         build
     };
@@ -139,25 +161,20 @@ pub async fn install(handle: tauri::AppHandle) -> Result<(), String> {
                 let models = model_mgr.lock().await;
                 (models.runtime_root(), models.yuey_models_dir())
             };
-            let ace_dir = native_models::acemusic_catalog().checked_models_dir(&root)?;
-            let sets = vec![
-                (yuey_dir.clone(), missing(model_catalog::acemusic_yuey_files(), &yuey_dir)),
-                (ace_dir.clone(), missing(encoders(), &ace_dir)),
-            ];
-            native_models::fetch_pinned_sets(COMPONENT, sets, &model_mgr, &handle).await
+            native_models::fetch_pinned_sets(component, files(&root, &yuey_dir)?, &model_mgr, &handle).await
         }
         .await;
-        let _ = native_models::finish_download(COMPONENT, result, &model_mgr, &handle).await;
+        let _ = native_models::finish_download(component, result, &model_mgr, &handle).await;
         let _ = handle.emit("services-updated", manager.lock().await.get_service_info());
     });
     Ok(())
 }
 
-/// Install yuey's runtime for the backend picked for ACE Music, unless one was
+/// Install yuey's runtime for the backend picked for `service_id`, unless one was
 /// picked for yuey. Someone who chose Vulkan shouldn't get the CUDA download.
-fn follow_acemusic_backend() -> Result<(), String> {
+fn follow_backend(service_id: &str) -> Result<(), String> {
     let mut settings = crate::read_app_settings();
-    if let Some(backend) = settings.native_backends.get("acemusic").cloned() {
+    if let Some(backend) = settings.native_backends.get(service_id).cloned() {
         if !settings.native_backends.contains_key("yuey") {
             settings.native_backends.insert("yuey".into(), backend);
             crate::save_app_settings_file(&settings)?;

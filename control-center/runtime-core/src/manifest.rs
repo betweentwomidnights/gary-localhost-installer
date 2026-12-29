@@ -176,6 +176,22 @@ pub struct NativeDef {
     pub platforms: HashMap<String, NativePlatform>,
 }
 
+impl NativeDef {
+    /// The shared runtimes any of the platform's backends needs on PATH.
+    pub fn required_runtimes(&self, platform: &str) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .platforms
+            .get(platform)
+            .into_iter()
+            .flat_map(|platform| platform.backends.values())
+            .flat_map(|package| package.requires.iter().cloned())
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NativeBundle {

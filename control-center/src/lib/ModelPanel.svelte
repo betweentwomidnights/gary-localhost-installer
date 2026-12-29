@@ -327,7 +327,7 @@
     serviceId === "carey" ? "carey (ace-step)" :
     serviceId === "foundation" ? "foundation-1" :
     serviceId === "yuey" ? "yuey (yue2)" :
-    serviceId === "darius" ? "darius (magenta realtime 3)" :
+    serviceId === "darius" ? "darius (magenta realtime)" :
     serviceId
   );
 
