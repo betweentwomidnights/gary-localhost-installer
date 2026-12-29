@@ -723,48 +723,48 @@
       "native": {
         "executable": "yue2-server.exe",
         "modelsDir": "yuey",
-        "version": "v0.3.12",
+        "version": "v0.3.13",
         "platforms": {
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-macos-universal.zip",
-              "sha256": "8c8d02faa007ba526ddea3df02a7ffd6111fef14111ff71fd15fa5c61f95e1c6"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-macos-universal.zip",
+              "sha256": "d270685abbe308c86e0e3fa8daf33b61228edd906879378c2c462ddfad38c8f9"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-macos-universal.zip",
-                "sha256": "8c8d02faa007ba526ddea3df02a7ffd6111fef14111ff71fd15fa5c61f95e1c6"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-macos-universal.zip",
+                "sha256": "d270685abbe308c86e0e3fa8daf33b61228edd906879378c2c462ddfad38c8f9"
               }
             },
             "prefer": ["metal"]
           },
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-windows-x64-core.zip",
-              "sha256": "668782241648d5860d057c03f102a8d5e7153fadd896299e94b57ed4c05f8128"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-windows-x64-core.zip",
+              "sha256": "44eb916c11e4d4b0c4b0d5538bbcef32f7cb89c77c014630299b673fda63a7bd"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-windows-x64-cuda.zip",
-                "sha256": "f62c618dd02d5780fa1f77f7f15c8002483230ab5da879c48e785dd9279c65be",
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-windows-x64-cuda.zip",
+                "sha256": "6449e487144e7be763d51cadb4205fbdab8bdacada6c2267bc6277c23f821ba3",
                 "requires": ["cudart-12.8"]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-windows-x64-vulkan.zip",
-                "sha256": "6c7daf61609dada2a1c3343eca0ec9d557bf7f5f41f80aa6af8af8554ab18c66"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-windows-x64-vulkan.zip",
+                "sha256": "cb9deea9af23bee974ff7d6ff8350d0c22c8cc485aa74b32ae8af91d3ba04f36"
               }
             },
             "prefer": ["cuda", "vulkan"]
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-linux-x64-core.zip",
-              "sha256": "af6dde3255c2e17f7a81e18a3f0e1caba08d7ce4088e9b0be681d1dee38e351d"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-linux-x64-core.zip",
+              "sha256": "0775a45383a8ccc8cfeee3110df56cbea5135dc581884193b4d9818ba5ef7787"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-linux-x64-vulkan.zip",
-                "sha256": "bfed7c314f3b2607582594100a468d8db531232a62863ddb1a41bed006cea482"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-linux-x64-vulkan.zip",
+                "sha256": "9c76159abbbf507535cd6851daf22480662606a88b986fbf4557ca3019aa3193"
               }
             },
             "prefer": [
@@ -773,13 +773,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-linux-arm64-core.zip",
-              "sha256": "6ccdad8f4415675f551b5c6e9c7f42131aeb81f4b6a2e495dfc929e582b92616"
+              "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-linux-arm64-core.zip",
+              "sha256": "aaf4bf00d02c7f2668c6fb5afb4d005725948d03692da09eccd17c186b4b94ee"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.12/yuey-v0.3.12-linux-arm64-vulkan.zip",
-                "sha256": "27a3d4427eb834e58af4914422bfd3b99f07bf7ed5e806213581328e4226f325"
+                "url": "https://github.com/betweentwomidnights/yuey.cpp/releases/download/v0.3.13/yuey-v0.3.13-linux-arm64-vulkan.zip",
+                "sha256": "7a0b2d1591a3919e86642069b808df3586710b238d6d85856cf63120af1180cf"
               }
             },
             "prefer": [
@@ -909,24 +909,24 @@
       "native": {
         "executable": "bin/acemusic-server.exe",
         "modelsDir": "acemusic",
-        "version": "v0.1.13",
+        "version": "v0.1.14",
         "platforms": {
           "windows-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-windows-x64-core.zip",
-              "sha256": "a101f65e3e2c91caf00c7de63c9a845ce641685b60462e22f130e08bc7c3c543"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-windows-x64-core.zip",
+              "sha256": "f878eb4c4a9cc59d178da6fa7c77b4500a620d92990256d4fe5d893642b4771d"
             },
             "backends": {
               "cuda": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-windows-x64-cuda.zip",
-                "sha256": "8d710929ad36b16d11a38d9e43dd0eaedf23658dacc7cef3e1c51aff3309df13",
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-windows-x64-cuda.zip",
+                "sha256": "04fb6c6b813600fd00f7297d72a0967ded39eca5e95591e3cf9f215c4e91ba00",
                 "requires": [
                   "cudart-12.8"
                 ]
               },
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-windows-x64-vulkan.zip",
-                "sha256": "4727fac52a936de1177f2bc2bad3a3d46c5c7c8b41bb8d1c79cd28d5cdb2e33d"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-windows-x64-vulkan.zip",
+                "sha256": "a95536fcfa148e020ca74737eb38c809dd1d6200f44646464adab63e0fd5323c"
               }
             },
             "prefer": [
@@ -936,13 +936,13 @@
           },
           "macos-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-macos-arm64.tar.gz",
-              "sha256": "a01b1445690ab2bb5254adcef59359df66d5c508f0bef75313d36995e5edbc9b"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-macos-arm64.tar.gz",
+              "sha256": "1d96fa2e256f3d2e460b068e26f982acc7a3b28b2de4334dd0da0d14a5854042"
             },
             "backends": {
               "metal": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-macos-arm64.tar.gz",
-                "sha256": "a01b1445690ab2bb5254adcef59359df66d5c508f0bef75313d36995e5edbc9b"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-macos-arm64.tar.gz",
+                "sha256": "1d96fa2e256f3d2e460b068e26f982acc7a3b28b2de4334dd0da0d14a5854042"
               }
             },
             "prefer": [
@@ -951,13 +951,13 @@
           },
           "linux-x64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-linux-x64-core.zip",
-              "sha256": "a0055603de46be3da953c88aebdc473c257c83845f7af192172ddd243ee5562b"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-linux-x64-core.zip",
+              "sha256": "9ee8a474bd6b1ee162b8879319595772eb26db9a705b5c1e859e8640202c6a46"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-linux-x64-vulkan.zip",
-                "sha256": "ec2d9a9dead15c2e85bfb296854e4260061699b3e25d2d15356df97fc24758c6"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-linux-x64-vulkan.zip",
+                "sha256": "cf8c3afc66a6bafc32a803c67bcdcea1b4bddf67a59dbd0d1e948b53c5074d68"
               }
             },
             "prefer": [
@@ -966,13 +966,13 @@
           },
           "linux-arm64": {
             "core": {
-              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-linux-arm64-core.zip",
-              "sha256": "90c97158bb21747c49f830e556d832466db02542abb1eeb7ae0aab2ce030165e"
+              "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-linux-arm64-core.zip",
+              "sha256": "75c927f2c1648aa99d73deb465b45775a5a5fa5efecd4e0bf5aa7d9ee292ac01"
             },
             "backends": {
               "vulkan": {
-                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.13/acemusic-v0.1.13-linux-arm64-vulkan.zip",
-                "sha256": "0460d345825de099a639fd628e7b6728d44b39856a053eac803a46d9e26f9107"
+                "url": "https://github.com/betweentwomidnights/acemusic.cpp/releases/download/v0.1.14/acemusic-v0.1.14-linux-arm64-vulkan.zip",
+                "sha256": "a62e830bf69c4f8f7ca1b3f9470d2ecc04dd1b391b2c842b35729054eb97909f"
               }
             },
             "prefer": [
