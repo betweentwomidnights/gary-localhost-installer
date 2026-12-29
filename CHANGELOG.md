@@ -4,6 +4,69 @@ this is where we're keeping the version history that used to live at the top
 of the main README. the README should stay focused on what gary4local is now;
 this file gets to remember how we got here.
 
+## v0.10.0 - 2026-12-29
+
+darius plays your midi now, and scores can change meter.
+
+[magenta realtime 2](https://github.com/magenta/magenta-realtime) joins MRT3 in
+the darius row. MRT3 listens to a recording and accompanies it. MRT2 plays the
+notes you give it, in the styles you describe, and gary4juce v5.3.0's new
+**MRT2** sub-tab sends it midi. it runs on the same port, 8008, through
+[mrt.cpp v0.6.0](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/v0.6.0).
+
+**models** has three versions of it: base Q4_K_M (1.7 GB), base Q8_0 (2.7 GB) and
+small Q8_0 (0.3 GB). they share about 0.8 GB of files with MRT3, and either one
+works without the other. so far we've only used MRT2 in gary4local on Windows.
+
+MRT2 can also play along with a recording. it mostly ignores the harmony of
+audio you hand it but follows notes closely, so darius writes out the melody and
+chords first. **add audio tools** in the darius panel gets what that takes:
+yuey's runtime and the SheetSage2 model, minus anything you already have. you
+don't have to set up or start yuey.
+
+if you'd rather play MRT2 live,
+[MRT2Keys](https://github.com/betweentwomidnights/mrt.cpp/releases/tag/mrtiplug2-v0.8.0)
+is a VST3 and standalone app that runs it as an instrument. the darius panel
+links to it beside MRTIPlug2. it brings its own runtime, and can use the models
+you've already downloaded for darius.
+
+yuey and ACE Music can rephrase a score in another meter, from gary4juce's score
+window. yuey does 4/4 and 6/8, and ACE Music does 7/8 as well.
+[acemusic.cpp v0.1.15](https://github.com/betweentwomidnights/acemusic.cpp/releases/tag/v0.1.15)
+also recognizes a song in seven that got transcribed in 3/4 or 4/4, which is how
+they arrive, since SheetSage2 never writes 7/8. how well ACE Music stays in seven
+depends on the transcription, so try another seed if one drifts.
+
+transcriptions keep their beat. SheetSage2 sometimes lost or repeated one, which
+left a stray short bar in a 4/4 song and put every later note a beat off the
+recording. it happened in 11 of the 19 recordings we tried.
+[yuey v0.3.14](https://github.com/betweentwomidnights/yuey.cpp/releases/tag/v0.3.14)
+puts that beat back, for ACE Music and darius too.
+
+on a laptop with two GPUs, darius picks the discrete one on Vulkan now.
+
+gary and terry move to
+[audiocraft.cpp v0.1.8](https://github.com/betweentwomidnights/audiocraft.cpp/releases/tag/v0.1.8)
+and carey to
+[acestep.cpp v0.1.10](https://github.com/betweentwomidnights/acestep.cpp/releases/tag/v0.1.10).
+both only pick up a newer ggml, so they should sound and run about the same.
+
+every row but jerry, SA3 and foundation-1 shows **update runtime** until you
+install its new one. update yuey even if you only use ACE Music, since it does
+the transcribing.
+
+on a mac, updating from the mounted disk image or another read-only place now
+tells you to move gary4local to Applications first, instead of failing partway.
+**add lora** in the yuey row links
+[a LoRA](https://huggingface.co/monsterovich/yue2-keygen-music-lora) you can try
+it with, and says which file goes where.
+
+headless gary is v0.7.0, with the same runtimes. set a darius profile's `model`
+to `mrt2-base` or `mrt2-small` to run MRT2. it can't install darius's audio tools
+yet, so MRT2 there takes midi only. `gary update` installs it.
+
+compatible with gary4juce v5.3.0.
+
 ## v0.9.1 - 2026-12-24
 
 a hotfix for ACE Music on older macs, with two new choices for yuey's audio
